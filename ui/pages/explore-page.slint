@@ -1,0 +1,9 @@
+import { FeedPage } from "../components/feed-page.slint";
+import { ExploreView } from "../state.slint";
+
+export component ExplorePage inherits FeedPage {
+    modules: ExploreView.modules;
+    is-loading: ExploreView.loading;
+    load-error: ExploreView.error;
+    context-kind: "explore";
+}

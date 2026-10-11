@@ -1,0 +1,769 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { SearchBar } from "components/search-bar.slint";
+import { SearchPopup } from "components/search-popup.slint";
+import { TitleBarButton } from "components/title-bar-button.slint";
+import { Sidebar } from "components/sidebar.slint";
+import { LibraryMenu } from "components/library-menu.slint";
+import { RailTooltip } from "components/rail-tooltip.slint";
+import { PlayerDock } from "components/player-dock.slint";
+import { LyricsPanel } from "components/lyrics-panel.slint";
+import { AccountButton } from "components/account-button.slint";
+import { PlaylistEditorDialog } from "components/playlist-editor-dialog.slint";
+import { ConfirmDialogView } from "components/confirm-dialog.slint";
+import { PlaylistPage } from "pages/playlist-page.slint";
+import { HomePage } from "pages/home-page.slint";
+import { ExplorePage } from "pages/explore-page.slint";
+import { UploadsPage } from "pages/uploads-page.slint";
+import { AlbumPage } from "pages/album-page.slint";
+import { ArtistPage } from "pages/artist-page.slint";
+import { ArtistTopTracksPage } from "pages/artist-top-tracks-page.slint";
+import { SearchResultsPage } from "pages/search-page.slint";
+import { LibraryTracksPage } from "pages/library-tracks-page.slint";
+import { LibraryCollectionPage } from "pages/library-collection-page.slint";
+
+import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef } from "state.slint";
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef }
+
+export component MainWindow inherits Window {
+    no-frame: true;
+    title: "Slidal";
+    background: transparent;
+
+    default-font-size: Theme.body-size;
+    default-font-family: Theme.font-primary;
+    default-font-weight: Theme.font-weight-body;
+
+    preferred-width: 1000px;
+    preferred-height: 600px;
+    min-width: 760px;
+    min-height: 300px;
+
+    resize-border-width: root.maximized ? 0px : 6px;
+
+    in-out property <bool> login-busy: false;
+    in-out property <bool> is-logged-in: false;
+    in-out property <bool> login-result-visible: false;
+
+    private property <bool> login-active: root.login-busy || root.login-result-visible;
+
+    callback open-login();
+    callback open-profile();
+    callback logout();
+    callback share-url(string);
+    callback activate(string);
+    callback open-album(int, string);
+    callback open-artist(int, string);
+    callback open-artist-top-tracks();
+    callback open-playlist(string, string);
+    callback open-card(int, string);
+    callback search-requested(string);
+    callback search-cleared();
+    callback search-hit(int, string);
+    callback open-search-results(string);
+    callback open-library(string);
+    callback toggle-track-favorite(int);
+    callback toggle-album-favorite();
+    callback toggle-artist-follow();
+    callback toggle-playlist-favorite();
+    callback toggle-playlist-visibility();
+
+    private property <length> dock-margin: Theme.spacing-lg;
+    private property <bool> search-keynav: false;
+
+    function move-search-selection(delta: int) {
+        let count = SearchView.suggestions.length + SearchView.hits.length;
+        if count == 0 {
+            SearchView.active-index = -1;
+            return;
+        }
+        search-keynav = true;
+        if SearchView.active-index < 0 {
+            SearchView.active-index = 0;
+            return;
+        }
+        SearchView.active-index = Math.mod(SearchView.active-index + delta + count, count);
+    }
+
+    function activate-search() {
+        if search-keynav
+                && SearchView.suggestions.length > 0
+                && SearchView.active-index >= 0
+                && SearchView.active-index < SearchView.suggestions.length {
+            let chosen = SearchView.suggestions[SearchView.active-index];
+            top-search.text = chosen;
+            SearchView.query = chosen;
+            search-keynav = false;
+            root.arm-search-debounce();
+            return;
+        }
+
+        let hit-index = SearchView.active-index - SearchView.suggestions.length;
+        if search-keynav && hit-index >= 0 && hit-index < SearchView.hits.length {
+            let kind = SearchView.hits[hit-index].kind;
+            let id = SearchView.hits[hit-index].id;
+            search-keynav = false;
+            root.dismiss-search();
+            root.search-hit(kind, id);
+            return;
+        }
+
+        if top-search.text != "" {
+            search-keynav = false;
+            root.dismiss-search();
+            root.open-search-results(top-search.text);
+        }
+    }
+
+    function arm-search-debounce() {
+        search-debounce.stop();
+        search-debounce.start();
+    }
+
+    function dismiss-search() {
+        search-debounce.stop();
+        SearchView.visible = false;
+        SearchView.active-index = -1;
+        search-keynav = false;
+        top-search.blur();
+    }
+
+    function clear-search() {
+        search-debounce.stop();
+        SearchView.visible = false;
+        SearchView.active-index = -1;
+        root.search-cleared();
+    }
+
+    function reopen-search() {
+        if top-search.text == "" {
+            return;
+        }
+        search-keynav = false;
+        SearchView.query = top-search.text;
+        SearchView.visible = true;
+        if SearchView.hits.length == 0 && SearchView.suggestions.length == 0 {
+            root.arm-search-debounce();
+        }
+    }
+
+    Rectangle {
+        background: Theme.app-bg;
+        
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+        border-radius: root.maximized ? 0px : Theme.radius-l;
+        clip: true;
+
+        search-backdrop := TouchArea {
+            width: 100%;
+            height: 100%;
+            visible: SearchView.visible;
+            clicked => { root.dismiss-search(); }
+        }
+
+        VerticalLayout {
+            Rectangle {
+                height: Theme.control-xl;
+                background: Theme.app-bg;
+                accessible-role: window-title-bar;
+                accessible-label: root.title;
+
+                WindowMoveArea {
+                    TouchArea {
+                        double-clicked => { root.maximized = !root.maximized; }
+                    }
+                    HorizontalLayout {
+                        padding-left: Theme.spacing-md;
+                        Text {
+                            text: root.title;
+                            font-size: Theme.small-size;
+                            font-weight: Theme.font-weight-bold;
+                            color: Theme.text-tertiary;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        AccountButton {
+                            is-logged-in: root.is-logged-in;
+                            open-login => { root.dismiss-search(); root.open-login(); }
+                            open-profile => { root.dismiss-search(); root.open-profile(); }
+                            logout => { root.dismiss-search(); root.logout(); }
+                        }
+                        TitleBarButton {
+                            label: "Minimize";
+                            icon-commands: Icons.window-minimize;
+                            clicked => { root.minimized = true; }
+                        }
+                        TitleBarButton {
+                            label: root.maximized ? "Restore" : "Maximize";
+                            icon-commands: root.maximized ? Icons.window-restore : Icons.window-maximize;
+                            clicked => { root.maximized = !root.maximized; }
+                        }
+                        TitleBarButton {
+                            label: "Close";
+                            hover-background: Theme.title-bar-close-hover;
+                            icon-commands: Icons.window-close;
+                            clicked => { root.close(); }
+                        }
+                    }
+                    
+                    top-search := SearchBar {
+                        y: (parent.height - self.height) / 2;
+                        x: (parent.width - self.width) / 2;
+                        width: parent.width / 2;
+
+                        edited(text) => {
+                            search-keynav = false;
+                            SearchView.query = text;
+                            if text == "" {
+                                root.clear-search();
+                            } else {
+                                SearchView.visible = true;
+                                root.arm-search-debounce();
+                            }
+                        }
+                        accepted(text) => { root.activate-search(); }
+                        move-selection(delta) => { root.move-search-selection(delta); }
+                        dismissed() => { root.dismiss-search(); }
+                        focused() => { root.reopen-search(); }
+                        blurred() => { root.dismiss-search(); }
+                        interacted() => { root.reopen-search(); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+
+                sidebar := Sidebar {
+                    activate(id) => {
+                        library-menu.dismiss();
+                        root.activate(id);
+                    }
+                    create-playlist => { PlaylistEditor.start-create(); }
+                    library-menu-toggled => { library-menu.toggle(); }
+                }
+
+                content-panel := Rectangle {
+                    background: Theme.page-bg;
+                    horizontal-stretch: 1;
+                    border-top-left-radius: Theme.radius-xl;
+                    clip: true;
+                    accessible-role: main;
+
+                    home-page := HomePage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "home";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        open-card(kind, id) => { root.open-card(kind, id); }
+                    }
+
+                    explore-page := ExplorePage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "explore";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        open-card(kind, id) => { root.open-card(kind, id); }
+                    }
+
+                    uploads-page := UploadsPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "uploads";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        open-card(kind, id) => { root.open-card(kind, id); }
+                    }
+
+                    playlist-page := PlaylistPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "playlist";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        playlist-title: PlaylistView.title;
+                        playlist-description: PlaylistView.description;
+                        owner-name: PlaylistView.owner-name;
+                        owner-artist-id: PlaylistView.owner-artist-id;
+                        cover: PlaylistView.cover;
+                        duration-seconds: PlaylistView.duration-seconds;
+                        is-owned: PlaylistView.is-owned;
+                        is-public <=> PlaylistView.is-public;
+                        is-favorite <=> PlaylistView.is-favorite;
+                        share-url: PlaylistView.share-url;
+                        songs <=> PlaylistView.songs;
+                        is-loading: PlaylistView.loading;
+                        load-error: PlaylistView.error;
+
+                        play-playlist => { Player.play-context(playlist-page.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
+                        shuffle-playlist => { Player.play-context-shuffled(playlist-page.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
+                        edit-playlist => { PlaylistEditor.start-edit(); }
+                        visibility-changed(is-public) => {
+                            root.toggle-playlist-visibility();
+                        }
+                        favorite-changed(is-favorite) => {
+                            root.toggle-playlist-favorite();
+                        }
+                        share(url) => { root.share-url(url); }
+                        add-to-queue => { Player.add-songs-to-queue(playlist-page.songs); }
+                        delete-playlist => {
+                            ConfirmDialog.title = "Delete playlist";
+                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
+                            ConfirmDialog.confirm-label = "Delete";
+                            ConfirmDialog.destructive = true;
+                            ConfirmDialog.visible = true;
+                        }
+                        open-owner(artist-id, name) => { root.open-artist(artist-id, name); }
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        track-favorite-changed(track-id, is-favorite) => {
+                            root.toggle-track-favorite(track-id);
+                        }
+                    }
+
+                    album-page := AlbumPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "album";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+
+                        album-title: AlbumView.title;
+                        album-version: AlbumView.version;
+                        album-type: AlbumView.album-type;
+                        artists: AlbumView.artists;
+                        cover: AlbumView.cover;
+                        track-count: AlbumView.track-count;
+                        duration-seconds: AlbumView.duration-seconds;
+                        disc-count: AlbumView.disc-count;
+                        release-date: AlbumView.release-date;
+                        copyright: AlbumView.copyright;
+                        label: AlbumView.label;
+                        is-favorite <=> AlbumView.is-favorite;
+                        share-url: AlbumView.share-url;
+                        songs <=> AlbumView.songs;
+                        other-versions: AlbumView.other-versions;
+                        more-albums: AlbumView.more-albums;
+                        related-artists: AlbumView.related-artists;
+                        related-albums: AlbumView.related-albums;
+                        versions-loading: AlbumView.versions-loading;
+                        more-albums-loading: AlbumView.more-albums-loading;
+                        related-artists-loading: AlbumView.related-artists-loading;
+                        related-albums-loading: AlbumView.related-albums-loading;
+                        is-loading: AlbumView.loading;
+                        load-error: AlbumView.error;
+
+                        play-album => { Player.play-context(album-page.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
+                        shuffle-album => { Player.play-context-shuffled(album-page.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
+                        favorite-changed(is-favorite) => {
+                            root.toggle-album-favorite();
+                        }
+                        share(url) => { root.share-url(url); }
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        open-card(kind, id) => { root.open-card(kind, id); }
+                        track-favorite-changed(track-id, is-favorite) => {
+                            root.toggle-track-favorite(track-id);
+                        }
+                    }
+
+                    artist-page := ArtistPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "artist";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+
+                        artist-name: ArtistView.name;
+                        fan-count-text: ArtistView.fan-count-text;
+                        biography: ArtistView.biography;
+                        biography-short: ArtistView.biography-short;
+                        biography-expandable: ArtistView.biography-expandable;
+                        portrait: ArtistView.portrait;
+                        share-url: ArtistView.share-url;
+                        top-tracks <=> ArtistView.top-tracks;
+                        albums: ArtistView.albums;
+                        eps-singles: ArtistView.eps-singles;
+                        similar-artists: ArtistView.similar-artists;
+                        is-loading: ArtistView.loading;
+                        load-error: ArtistView.error;
+                        is-following <=> ArtistView.is-following;
+
+                        play-artist => { Player.play-context(artist-page.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
+                        shuffle-artist => { Player.play-context-shuffled(artist-page.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
+                        follow-changed(is-following) => {
+                            root.toggle-artist-follow();
+                        }
+                        share(url) => { root.share-url(url); }
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        open-card(kind, id) => { root.open-card(kind, id); }
+                        track-favorite-changed(track-id, is-favorite) => {
+                            root.toggle-track-favorite(track-id);
+                        }
+                        view-all(section) => {
+                            if (section == "top-tracks") {
+                                root.open-artist-top-tracks();
+                            }
+                        }
+                    }
+
+                    artist-top-tracks-page := ArtistTopTracksPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "artist-top-tracks";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        songs <=> ArtistTopTracksView.songs;
+                        artist-name: ArtistTopTracksView.artist-name;
+                        artist-id: ArtistTopTracksView.artist-id;
+                        is-loading: ArtistTopTracksView.loading;
+                        load-error: ArtistTopTracksView.error;
+
+                        back-to-artist => { Navigation.page = "artist"; }
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        track-favorite-changed(track-id, is-favorite) => {
+                            root.toggle-track-favorite(track-id);
+                        }
+                    }
+
+                    search-page := SearchResultsPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "search";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+
+                        query: SearchResultsView.query;
+                        did-you-mean: SearchResultsView.did-you-mean;
+                        top-result: SearchResultsView.top-result;
+                        tracks <=> SearchResultsView.tracks;
+                        albums: SearchResultsView.albums;
+                        artists: SearchResultsView.artists;
+                        playlists: SearchResultsView.playlists;
+                        is-loading: SearchResultsView.loading;
+                        load-error: SearchResultsView.error;
+
+                        search-again(text) => {
+                            top-search.text = text;
+                            root.open-search-results(text);
+                        }
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        open-card(kind, id) => { root.open-card(kind, id); }
+                        track-favorite-changed(track-id, is-favorite) => {
+                            root.toggle-track-favorite(track-id);
+                        }
+                    }
+
+                    library-tracks-page := LibraryTracksPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "library-tracks";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        songs <=> LibraryTracksView.songs;
+                        is-loading: LibraryTracksView.loading;
+                        load-error: LibraryTracksView.error;
+
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-album(album-id, album) => { root.open-album(album-id, album); }
+                        track-favorite-changed(track-id, is-favorite) => {
+                            root.toggle-track-favorite(track-id);
+                        }
+                    }
+
+                    library-albums-page := LibraryCollectionPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "library-albums";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page-title: "Albums";
+                        empty-text: "No albums saved yet.";
+                        filter-placeholder: "Search in albums…";
+                        cards: LibraryAlbumsView.cards;
+                        rows: LibraryAlbumsView.rows;
+                        columns <=> LibraryAlbumsView.columns;
+                        filter-text <=> LibraryAlbumsView.filter;
+                        is-loading: LibraryAlbumsView.loading;
+                        load-error: LibraryAlbumsView.error;
+
+                        activated(index) => {
+                            root.open-card(LibraryAlbumsView.cards[index].kind, LibraryAlbumsView.cards[index].id);
+                        }
+                        columns-changed(count) => { LibraryAlbumsView.columns-changed(count); }
+                        filter-changed(text) => { LibraryAlbumsView.filter-changed(text); }
+                    }
+
+                    library-profiles-page := LibraryCollectionPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "library-profiles";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page-title: "Profiles";
+                        empty-text: "No profiles saved yet.";
+                        filter-placeholder: "Search in profiles…";
+                        cards: LibraryProfilesView.cards;
+                        rows: LibraryProfilesView.rows;
+                        columns <=> LibraryProfilesView.columns;
+                        filter-text <=> LibraryProfilesView.filter;
+                        is-loading: LibraryProfilesView.loading;
+                        load-error: LibraryProfilesView.error;
+
+                        activated(index) => {
+                            root.open-card(LibraryProfilesView.cards[index].kind, LibraryProfilesView.cards[index].id);
+                        }
+                        columns-changed(count) => { LibraryProfilesView.columns-changed(count); }
+                        filter-changed(text) => { LibraryProfilesView.filter-changed(text); }
+                    }
+
+                    library-playlists-page := LibraryCollectionPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "library-playlists";
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page-title: "Playlists";
+                        empty-text: "No playlists saved yet.";
+                        filter-placeholder: "Search in playlists…";
+                        cards: LibraryPlaylistsView.cards;
+                        rows: LibraryPlaylistsView.rows;
+                        columns <=> LibraryPlaylistsView.columns;
+                        filter-text <=> LibraryPlaylistsView.filter;
+                        is-loading: LibraryPlaylistsView.loading;
+                        load-error: LibraryPlaylistsView.error;
+
+                        activated(index) => {
+                            root.open-card(LibraryPlaylistsView.cards[index].kind, LibraryPlaylistsView.cards[index].id);
+                        }
+                        columns-changed(count) => { LibraryPlaylistsView.columns-changed(count); }
+                        filter-changed(text) => { LibraryPlaylistsView.filter-changed(text); }
+                    }
+
+                    dock := PlayerDock {
+                        x: (content-panel.width - self.width) / 2;
+                        y: content-panel.height - self.height - root.dock-margin;
+                        available-width: content-panel.width;
+
+                        open-artist(id, name) => { root.open-artist(id, name); }
+                        open-album(id, title) => { root.open-album(id, title); }
+                        open-playlist(id, title) => { root.open-playlist(id, title); }
+                    }
+                }
+
+                Rectangle {
+                    background: Theme.page-bg;
+                    width: lyrics-panel.width;
+                    clip: true;
+
+                    lyrics-panel := LyricsPanel {
+                        y: 0;
+                        height: 100%;
+                        width: Lyrics.visible ? 360px : 0px;
+                        animate width { duration: 250ms; easing: spring(0.3); }
+                        bottom-inset: dock.height + 2 * root.dock-margin;
+                    }
+                }
+            }
+            }
+
+            search-debounce := Timer {
+                interval: 220ms;
+                running: false;
+                triggered => {
+                    self.running = false;
+                    root.search-requested(top-search.text);
+                }
+            }
+
+            search-popup := SearchPopup {
+                anchor-x: top-search.anchor-x;
+                anchor-y: top-search.anchor-y + Theme.spacing-xs;
+                popup-width: top-search.width;
+                available-height: Math.max(Theme.control-xl, parent.height - (top-search.anchor-y + Theme.spacing-xs) - Theme.spacing-md);
+                suggestions: SearchView.suggestions;
+                hits: SearchView.hits;
+                active-index: SearchView.active-index;
+                loading: SearchView.loading;
+                error: SearchView.error;
+                query: SearchView.query;
+                visible: SearchView.visible && SearchView.query != "";
+
+                suggestion-activated(text) => {
+                    top-search.text = text;
+                    SearchView.query = text;
+                    SearchView.visible = true;
+                    root.arm-search-debounce();
+                }
+                hit-activated(kind, id) => {
+                    root.dismiss-search();
+                    root.search-hit(kind, id);
+                }
+                see-all-activated => {
+                    root.dismiss-search();
+                    root.open-search-results(top-search.text);
+                }
+            }
+
+            library-menu-backdrop := TouchArea {
+                x: sidebar.width;
+                y: Theme.control-xl;
+                width: parent.width - sidebar.width;
+                height: parent.height - Theme.control-xl;
+                visible: library-menu.open;
+                clicked => { library-menu.dismiss(); }
+            }
+
+            library-menu := LibraryMenu {
+                anchor-x: sidebar.library-anchor-x + sidebar.library-anchor-width + Theme.spacing-xs;
+                anchor-y: sidebar.library-anchor-y;
+                max-y: parent.height - Theme.spacing-sm;
+                activator-hovered: sidebar.library-hovered;
+                selected(id) => { root.open-library(id); }
+            }
+        }
+
+    rail-tooltip := RailTooltip {
+        anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
+        max-y: parent.height - Theme.spacing-sm;
+    }
+
+    notification-toast := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 104px;
+        width: toast-text.preferred-width + 2 * Theme.spacing-lg;
+        height: Theme.control-xl;
+        border-radius: Theme.radius-xl;
+        background: Theme.panel-bg;
+        border-width: 1px;
+        border-color: Theme.border;
+        visible: Notifier.visible;
+
+        toast-text := Text {
+            text: Notifier.message;
+            font-size: Theme.small-size;
+            color: Theme.text-primary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    notifier-timer := Timer {
+        interval: 2600ms;
+        running: Notifier.visible;
+        triggered => { Notifier.visible = false; }
+    }
+
+    playlist-editor-dialog := PlaylistEditorDialog {}
+
+    confirm-dialog-view := ConfirmDialogView {}
+
+    login-result-timer := Timer {
+        interval: 1000ms;
+        running: root.login-result-visible;
+        triggered => { debug("hidden"); root.login-result-visible = false; }
+    }
+
+    login-overlay := Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.scrim;
+        opacity: root.login-active ? 1 : 0;
+        visible: root.login-active || self.opacity > 0;
+        animate opacity { duration: 1000ms; }
+
+        TouchArea {
+            width: 100%;
+            height: 100%;
+        }
+
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            alignment: center;
+            spacing: Theme.spacing-md;
+
+            if root.login-busy : Text {
+                text: "Login in progress…";
+                font-size: Theme.body-size;
+                color: Theme.text-secondary;
+                horizontal-alignment: center;
+            }
+
+            if root.login-busy : HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: 176px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: Theme.border;
+                    clip: true;
+
+                    Rectangle {
+                        width: 64px;
+                        height: 100%;
+                        border-radius: 2px;
+                        background: Theme.accent;
+                        x: (parent.width - self.width) * abs(sin(180deg * animation-tick() / 900ms));
+                    }
+                }
+            }
+
+            if !root.login-busy && root.login-result-visible : HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: Theme.cover-xl;
+                    height: Theme.cover-xl;
+                    border-radius: self.width / 2;
+                    background: root.is-logged-in ? Theme.accent.with-alpha(0.5) : Theme.danger.with-alpha(0.5);
+
+                    Path {
+                        width: 128px;
+                        height: 128px;
+                        viewbox-width: 16;
+                        viewbox-height: 16;
+                        commands: root.is-logged-in ? Icons.success : Icons.cancel;
+                        fill: Theme.on-accent;
+                    }
+                }
+            }
+
+            if !root.login-busy && root.login-result-visible : Text {
+                text: root.is-logged-in ? "Signed in" : "Sign in failed";
+                font-size: Theme.body-size;
+                color: root.is-logged-in ? Theme.text-primary : Theme.danger;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}

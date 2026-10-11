@@ -1,0 +1,792 @@
+#include "models.h"
+
+#include <ada.h>
+
+#include <charconv>
+#include <utility>
+
+namespace slidal::tidal {
+
+namespace {
+
+int numeric_id(std::string_view text)
+{
+    int value = 0;
+    std::from_chars(text.data(), text.data() + text.size(), value);
+    return value;
+}
+
+std::string next_page_cursor(simdjson::dom::element root)
+{
+    const auto links = json::field(root, "links");
+    if (!links)
+        return {};
+
+    const std::string next = json::str(*links, "next");
+    const auto query_pos   = next.find('?');
+    if (query_pos == std::string::npos)
+        return {};
+
+    ada::url_search_params params{std::string_view{next}.substr(query_pos + 1)};
+    if (auto cursor = params.get("page[cursor]"))
+        return std::string{*cursor};
+    return {};
+}
+
+std::vector<TrackArtist> parse_artists(simdjson::dom::element resource,
+                                       const IncludedMap &included)
+{
+    std::vector<TrackArtist> artists;
+
+    const auto relationships = json::field(resource, "relationships");
+    if (!relationships)
+        return artists;
+    const auto relation = json::field(*relationships, "artists");
+    if (!relation)
+        return artists;
+    const auto data = json::array(*relation, "data");
+    if (!data)
+        return artists;
+
+    for (auto reference : *data) {
+        const std::string type = json::str(reference, "type");
+        const std::string id   = json::str(reference, "id");
+        const auto artist      = resolve(included, type, id);
+        if (!artist)
+            continue;
+
+        TrackArtist entry;
+        entry.id = numeric_id(id);
+        if (const auto attributes = json::field(*artist, "attributes"))
+            entry.name = json::str(*attributes, "name");
+        artists.push_back(std::move(entry));
+    }
+
+    return artists;
+}
+
+MediaCard album_card(simdjson::dom::element resource, const IncludedMap &included)
+{
+    MediaCard card;
+    card.id   = json::str(resource, "id");
+    card.kind = 0;
+
+    std::string release_date;
+    if (const auto attributes = json::field(resource, "attributes")) {
+        card.title      = json::str(*attributes, "title");
+        card.album_type = json::str(*attributes, "albumType");
+        release_date    = json::str(*attributes, "releaseDate");
+    }
+
+    card.cover_id = artwork_id(resource, "coverArt", included);
+
+    if (const auto artist = relationship_first(resource, "artists", included)) {
+        card.artist_id = numeric_id(json::str(*artist, "id"));
+        if (const auto attributes = json::field(*artist, "attributes"))
+            card.subtitle = json::str(*attributes, "name");
+    }
+    if (card.subtitle.empty() && release_date.size() >= 4)
+        card.subtitle = release_date.substr(0, 4);
+    if (card.title.empty())
+        card.title = "Unknown Album";
+
+    return card;
+}
+
+MediaCard artist_card(simdjson::dom::element resource, const IncludedMap &included)
+{
+    MediaCard card;
+    card.id   = json::str(resource, "id");
+    card.kind = 1;
+    if (const auto attributes = json::field(resource, "attributes"))
+        card.title = json::str(*attributes, "name");
+    card.cover_id = artwork_id(resource, "profileArt", included);
+    card.subtitle = "Artist";
+    if (card.title.empty())
+        card.title = "Unknown Artist";
+    return card;
+}
+
+MediaCard playlist_card(simdjson::dom::element resource, const IncludedMap &included)
+{
+    MediaCard card;
+    card.id   = json::str(resource, "id");
+    card.kind = 2;
+    if (const auto attributes = json::field(resource, "attributes"))
+        card.title = json::str(*attributes, "name");
+    card.cover_id = artwork_id(resource, "coverArt", included);
+    card.subtitle = "Playlist";
+    if (card.title.empty())
+        card.title = "Untitled Playlist";
+    return card;
+}
+
+MediaCard track_card(simdjson::dom::element resource, const IncludedMap &included)
+{
+    MediaCard card;
+    card.id   = json::str(resource, "id");
+    card.kind = 3;
+    if (const auto attributes = json::field(resource, "attributes"))
+        card.title = json::str(*attributes, "title");
+
+    if (const auto artist = relationship_first(resource, "artists", included)) {
+        if (const auto attributes = json::field(*artist, "attributes"))
+            card.subtitle = json::str(*attributes, "name");
+    }
+    if (card.subtitle.empty())
+        card.subtitle = "Song";
+
+    if (const auto album = relationship_first(resource, "albums", included))
+        card.cover_id = artwork_id(*album, "coverArt", included);
+
+    if (card.title.empty())
+        card.title = "Unknown Track";
+    return card;
+}
+
+using CardFactory = MediaCard (*)(simdjson::dom::element, const IncludedMap &);
+
+std::vector<MediaCard> relationship_cards(simdjson::dom::element root, std::string_view type,
+                                          CardFactory make)
+{
+    std::vector<MediaCard> cards;
+    const IncludedMap included = build_included_map(root);
+    const auto data = json::array(root, "data");
+    if (!data)
+        return cards;
+
+    for (auto reference : *data) {
+        const auto resource = resolve(included, type, json::str(reference, "id"));
+        if (resource)
+            cards.push_back(make(*resource, included));
+    }
+    return cards;
+}
+
+} // namespace
+
+Playlist Playlist::from_v2(simdjson::dom::element resource, const IncludedMap &included)
+{
+    Playlist playlist;
+    playlist.id = json::str(resource, "id");
+
+    if (const auto attributes = json::field(resource, "attributes")) {
+        playlist.title             = json::str(*attributes, "name");
+        playlist.description       = json::str(*attributes, "description");
+        playlist.number_of_items   = static_cast<int>(json::integer(*attributes, "numberOfItems"));
+        playlist.number_of_followers =
+            static_cast<int>(json::integer(*attributes, "numberOfFollowers"));
+        playlist.bounded       = json::boolean(*attributes, "bounded");
+        playlist.access_type   = json::str(*attributes, "accessType");
+        playlist.playlist_type = json::str(*attributes, "playlistType");
+        playlist.duration      = iso_duration_seconds(json::str(*attributes, "duration"));
+
+        if (const auto links = json::array(*attributes, "externalLinks")) {
+            for (auto link : *links) {
+                const auto meta = json::field(link, "meta");
+                if (meta && json::str(*meta, "type") == "TIDAL_SHARING") {
+                    playlist.share_url = json::str(link, "href");
+                    break;
+                }
+            }
+        }
+    }
+
+    if (playlist.title.empty())
+        playlist.title = "Untitled Playlist";
+    if (playlist.share_url.empty())
+        playlist.share_url = "https://listen.tidal.com/playlist/" + playlist.id;
+
+    playlist.cover_id = artwork_id(resource, "coverArt", included);
+
+    if (const auto owner = relationship_first(resource, "ownerProfiles", included)) {
+        if (const auto attributes = json::field(*owner, "attributes"))
+            playlist.owner_name = json::str(*attributes, "name");
+        if (json::str(*owner, "type") == "artists")
+            playlist.owner_artist_id = numeric_id(json::str(*owner, "id"));
+    }
+    if (playlist.owner_name.empty()) {
+        if (const auto owner = relationship_first(resource, "owners", included)) {
+            if (const auto attributes = json::field(*owner, "attributes"))
+                playlist.owner_name = json::str(*attributes, "username");
+        }
+    }
+
+    return playlist;
+}
+
+Folder Folder::from_v2(simdjson::dom::element resource, const IncludedMap &included)
+{
+    (void)included;
+
+    Folder folder;
+    folder.id = json::str(resource, "id");
+    if (const auto attributes = json::field(resource, "attributes")) {
+        folder.name            = json::str(*attributes, "name");
+        folder.number_of_items = static_cast<int>(json::integer(*attributes, "numberOfItems"));
+    }
+    return folder;
+}
+
+Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &included)
+{
+    Track track;
+    track.id      = numeric_id(json::str(resource, "id"));
+    track.artists = parse_artists(resource, included);
+
+    if (const auto attributes = json::field(resource, "attributes")) {
+        track.title       = json::str(*attributes, "title");
+        track.version     = json::str(*attributes, "version");
+        track.duration    = iso_duration_seconds(json::str(*attributes, "duration"));
+        track.is_explicit = json::boolean(*attributes, "explicit");
+    }
+
+    if (const auto album = relationship_first(resource, "albums", included)) {
+        track.album_id = numeric_id(json::str(*album, "id"));
+        if (const auto attributes = json::field(*album, "attributes"))
+            track.album = json::str(*attributes, "title");
+        track.cover_id = artwork_id(*album, "coverArt", included);
+    }
+
+    if (track.title.empty())
+        track.title = "Unknown Track";
+
+    return track;
+}
+
+Album Album::from_v2(simdjson::dom::element resource, const IncludedMap &included)
+{
+    Album album;
+    album.id = json::str(resource, "id");
+
+    if (const auto attributes = json::field(resource, "attributes")) {
+        album.title             = json::str(*attributes, "title");
+        album.version           = json::str(*attributes, "version");
+        album.album_type        = json::str(*attributes, "albumType");
+        album.release_date      = json::str(*attributes, "releaseDate");
+        album.number_of_items   = static_cast<int>(json::integer(*attributes, "numberOfItems"));
+        album.number_of_volumes = static_cast<int>(json::integer(*attributes, "numberOfVolumes", 1));
+        album.duration          = iso_duration_seconds(json::str(*attributes, "duration"));
+        album.is_explicit       = json::boolean(*attributes, "explicit");
+
+        if (const auto copyright = json::field(*attributes, "copyright"))
+            album.copyright = json::str(*copyright, "text");
+    }
+
+    if (album.number_of_volumes < 1)
+        album.number_of_volumes = 1;
+    album.cover_id = artwork_id(resource, "coverArt", included);
+    if (album.title.empty())
+        album.title = "Unknown Album";
+
+    return album;
+}
+
+Artist Artist::from_v2(simdjson::dom::element resource, const IncludedMap &included)
+{
+    Artist artist;
+    artist.id = json::str(resource, "id");
+
+    if (const auto attributes = json::field(resource, "attributes")) {
+        artist.name               = json::str(*attributes, "name");
+        artist.number_of_followers =
+            static_cast<int>(json::integer(*attributes, "numberOfFollowers"));
+    }
+
+    artist.cover_id = artwork_id(resource, "profileArt", included);
+    if (artist.name.empty())
+        artist.name = "Unknown Artist";
+
+    return artist;
+}
+
+std::optional<LibrarySnapshot> parse_library(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    LibrarySnapshot snapshot;
+    const IncludedMap included = build_included_map(root);
+
+    const auto data = json::array(root, "data");
+    if (!data)
+        return snapshot;
+
+    for (auto entry : *data) {
+        const std::string type = json::str(entry, "type");
+        const std::string id   = json::str(entry, "id");
+
+        if (type == "playlists") {
+            const auto resource = resolve(included, type, id);
+            snapshot.playlists.push_back(Playlist::from_v2(resource ? *resource : entry, included));
+        } else if (type == "userCollectionFolders") {
+            if (const auto resource = resolve(included, type, id))
+                snapshot.folders.push_back(Folder::from_v2(*resource, included));
+        }
+    }
+
+    snapshot.next_cursor = next_page_cursor(root);
+    return snapshot;
+}
+
+std::optional<Playlist> parse_playlist_detail(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    return Playlist::from_v2(*data, included);
+}
+
+std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    PlaylistItemsPage page;
+
+    if (const auto data = json::array(root, "data")) {
+        for (auto entry : *data) {
+            const std::string type = json::str(entry, "type");
+            const std::string id   = json::str(entry, "id");
+            const auto resource    = resolve(included, type, id);
+            page.tracks.push_back(Track::from_v2(resource ? *resource : entry, included));
+        }
+    }
+
+    page.next_cursor = next_page_cursor(root);
+    return page;
+}
+
+std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    AlbumDetail detail;
+    detail.album   = Album::from_v2(*data, included);
+    detail.artists = parse_artists(*data, included);
+
+    if (const auto provider = relationship_first(*data, "providers", included)) {
+        if (const auto attributes = json::field(*provider, "attributes"))
+            detail.label = json::str(*attributes, "name");
+    }
+
+    const auto relationships = json::field(*data, "relationships");
+    if (!relationships)
+        return detail;
+    const auto items = json::field(*relationships, "items");
+    if (!items)
+        return detail;
+    const auto entries = json::array(*items, "data");
+    if (!entries)
+        return detail;
+
+    int current_disc = 0;
+    for (auto entry : *entries) {
+        const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
+        if (!resource)
+            continue;
+
+        Track track = Track::from_v2(*resource, included);
+        if (const auto meta = json::field(entry, "meta")) {
+            track.track_number = static_cast<int>(json::integer(*meta, "trackNumber"));
+            track.disc_number  = static_cast<int>(json::integer(*meta, "volumeNumber", 1));
+        }
+        if (track.disc_number != current_disc) {
+            track.disc_start = true;
+            current_disc     = track.disc_number;
+        }
+        detail.tracks.push_back(std::move(track));
+    }
+
+    for (auto &track : detail.tracks) {
+        if (track.album_id == 0)
+            track.album_id = numeric_id(detail.album.id);
+        if (track.album.empty())
+            track.album = detail.album.title;
+        if (track.cover_id.empty())
+            track.cover_id = detail.album.cover_id;
+    }
+
+    return detail;
+}
+
+std::optional<ArtistDetail> parse_artist_detail(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    ArtistDetail detail;
+    detail.artist = Artist::from_v2(*data, included);
+
+    if (const auto biography = relationship_first(*data, "biography", included)) {
+        if (const auto attributes = json::field(*biography, "attributes"))
+            detail.biography = json::str(*attributes, "text");
+    }
+
+    return detail;
+}
+
+std::optional<std::vector<MediaCard>> parse_similar_albums(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+    return relationship_cards(root, "albums", &album_card);
+}
+
+std::optional<MediaCardPage> parse_artist_albums_page(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+    MediaCardPage page;
+    page.cards       = relationship_cards(root, "albums", &album_card);
+    page.next_cursor = next_page_cursor(root);
+    return page;
+}
+
+std::optional<MediaCardPage> parse_collection_albums(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    MediaCardPage page;
+    const IncludedMap included = build_included_map(root);
+    if (const auto data = json::array(root, "data")) {
+        page.cards.reserve((*data).size());
+        for (auto entry : *data) {
+            const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
+            page.cards.push_back(album_card(resource ? *resource : entry, included));
+        }
+    }
+    page.next_cursor = next_page_cursor(root);
+    return page;
+}
+
+std::optional<MediaCardPage> parse_collection_artists(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    MediaCardPage page;
+    const IncludedMap included = build_included_map(root);
+    if (const auto data = json::array(root, "data")) {
+        page.cards.reserve((*data).size());
+        for (auto entry : *data) {
+            const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
+            page.cards.push_back(artist_card(resource ? *resource : entry, included));
+        }
+    }
+    page.next_cursor = next_page_cursor(root);
+    return page;
+}
+
+std::optional<std::vector<MediaCard>> parse_similar_artists(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+    return relationship_cards(root, "artists", &artist_card);
+}
+
+std::optional<std::vector<MediaCard>> parse_search_albums(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    std::vector<MediaCard> cards;
+    const IncludedMap included = build_included_map(root);
+    if (const auto items = json::array(root, "included")) {
+        for (auto item : *items) {
+            if (json::str(item, "type") != "albums")
+                continue;
+            cards.push_back(album_card(item, included));
+        }
+    }
+    return cards;
+}
+
+std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::array(root, "data");
+    if (!data)
+        return std::nullopt;
+    const auto resource = json::first(*data);
+    if (!resource)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    SearchSuggestions result;
+
+    if (const auto attributes = json::field(*resource, "attributes")) {
+        if (const auto suggestions = json::array(*attributes, "suggestions")) {
+            for (auto suggestion : *suggestions)
+                result.queries.push_back(json::str(suggestion, "query"));
+        }
+    }
+
+    const auto relationships = json::field(*resource, "relationships");
+    if (!relationships)
+        return result;
+    const auto direct = json::field(*relationships, "directHits");
+    if (!direct)
+        return result;
+    const auto references = json::array(*direct, "data");
+    if (!references)
+        return result;
+
+    for (auto reference : *references) {
+        const std::string type = json::str(reference, "type");
+        const auto hit         = resolve(included, type, json::str(reference, "id"));
+        if (!hit)
+            continue;
+        if (type == "albums")
+            result.direct_hits.push_back(album_card(*hit, included));
+        else if (type == "artists")
+            result.direct_hits.push_back(artist_card(*hit, included));
+        else if (type == "playlists")
+            result.direct_hits.push_back(playlist_card(*hit, included));
+        else if (type == "tracks") {
+            result.direct_hits.push_back(track_card(*hit, included));
+            result.direct_tracks.push_back(Track::from_v2(*hit, included));
+        }
+    }
+
+    return result;
+}
+
+std::optional<SearchResults> parse_search_results(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::array(root, "data");
+    if (!data)
+        return std::nullopt;
+    const auto resource = json::first(*data);
+    if (!resource)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    SearchResults result;
+
+    if (const auto attributes = json::field(*resource, "attributes"))
+        result.did_you_mean = json::str(*attributes, "didYouMean");
+
+    const auto relationships = json::field(*resource, "relationships");
+    if (!relationships)
+        return result;
+
+    const auto references = [&](std::string_view name) -> std::optional<simdjson::dom::array> {
+        const auto relation = json::field(*relationships, name);
+        if (!relation)
+            return std::nullopt;
+        return json::array(*relation, "data");
+    };
+
+    const auto collect = [&](std::string_view name, CardFactory make) {
+        std::vector<MediaCard> cards;
+        if (const auto entries = references(name)) {
+            for (auto reference : *entries) {
+                const auto card = resolve(included, json::str(reference, "type"),
+                                          json::str(reference, "id"));
+                if (card)
+                    cards.push_back(make(*card, included));
+            }
+        }
+        return cards;
+    };
+
+    if (const auto entries = references("tracks")) {
+        for (auto reference : *entries) {
+            if (json::str(reference, "type") != "tracks")
+                continue;
+            const auto track = resolve(included, "tracks", json::str(reference, "id"));
+            if (track)
+                result.tracks.push_back(Track::from_v2(*track, included));
+        }
+    }
+
+    result.albums    = collect("albums", &album_card);
+    result.artists   = collect("artists", &artist_card);
+    result.playlists = collect("playlists", &playlist_card);
+
+    if (const auto entries = references("topHits")) {
+        for (auto reference : *entries) {
+            const std::string type = json::str(reference, "type");
+            CardFactory make       = nullptr;
+            if (type == "albums")
+                make = &album_card;
+            else if (type == "artists")
+                make = &artist_card;
+            else if (type == "playlists")
+                make = &playlist_card;
+            else
+                continue;
+            const auto card = resolve(included, type, json::str(reference, "id"));
+            if (card) {
+                result.top_result = make(*card, included);
+                break;
+            }
+        }
+    }
+
+    return result;
+}
+
+namespace {
+
+DynamicLayout module_layout(std::string_view preview_layout)
+{
+    if (preview_layout == "GRID")
+        return DynamicLayout::grid;
+    if (preview_layout == "LIST")
+        return DynamicLayout::list;
+    if (preview_layout == "SHORTCUT")
+        return DynamicLayout::shortcut;
+    return DynamicLayout::unknown;
+}
+
+DynamicItem module_item(simdjson::dom::element reference, const IncludedMap &included)
+{
+    DynamicItem item;
+
+    const std::string type = json::str(reference, "type");
+    const auto resource    = resolve(included, type, json::str(reference, "id"));
+    if (!resource)
+        return item;
+
+    if (type == "tracks") {
+        item.is_track = true;
+        item.track    = Track::from_v2(*resource, included);
+        return item;
+    }
+
+    if (type == "albums")
+        item.card = album_card(*resource, included);
+    else if (type == "artists")
+        item.card = artist_card(*resource, included);
+    else if (type == "playlists")
+        item.card = playlist_card(*resource, included);
+
+    return item;
+}
+
+DynamicModule module_from(simdjson::dom::element resource, const IncludedMap &included)
+{
+    DynamicModule module;
+    module.id = json::str(resource, "id");
+
+    if (const auto attributes = json::field(resource, "attributes")) {
+        module.title  = json::str(*attributes, "title");
+        module.layout = module_layout(json::str(*attributes, "previewLayout"));
+    }
+
+    const auto relationships = json::field(resource, "relationships");
+    if (!relationships)
+        return module;
+
+    const auto relation = json::field(*relationships, "items");
+    if (!relation)
+        return module;
+
+    if (const auto data = json::array(*relation, "data")) {
+        for (auto reference : *data) {
+            DynamicItem item = module_item(reference, included);
+            if (item.is_track || !item.card.id.empty())
+                module.items.push_back(std::move(item));
+        }
+    }
+
+    return module;
+}
+
+} // namespace
+
+std::optional<DynamicPage> parse_dynamic_page(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::array(root, "data");
+    if (!data)
+        return std::nullopt;
+    const auto resource = json::first(*data);
+    if (!resource)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+
+    DynamicPage page;
+    page.id = json::str(*resource, "id");
+
+    const auto attributes = json::field(*resource, "attributes");
+    if (!attributes)
+        return std::nullopt;
+    page.page_type = json::str(*attributes, "pageType");
+
+    const auto relationships = json::field(*resource, "relationships");
+    if (!relationships)
+        return page;
+
+    const auto modules = json::field(*relationships, "modules");
+    if (!modules)
+        return page;
+
+    if (const auto references = json::array(*modules, "data")) {
+        for (auto reference : *references) {
+            const auto module =
+                resolve(included, "dynamicModules", json::str(reference, "id"));
+            if (module)
+                page.modules.push_back(module_from(*module, included));
+        }
+    }
+
+    if (const auto links = json::field(*modules, "links")) {
+        if (const auto meta = json::field(*links, "meta"))
+            page.next_cursor = json::str(*meta, "nextCursor");
+    }
+
+    return page;
+}
+
+std::optional<DynamicModule> parse_dynamic_module(simdjson::dom::element root)
+{
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    return module_from(*data, included);
+}
+
+std::optional<std::string> parse_user_id(simdjson::dom::element root)
+{
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    std::string id = json::str(*data, "id");
+    if (id.empty())
+        return std::nullopt;
+    return id;
+}
+
+} // namespace slidal::tidal

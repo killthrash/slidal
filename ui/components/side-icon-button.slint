@@ -1,0 +1,33 @@
+import { Theme } from "../theme.slint";
+import { SideClickable } from "side-clickable.slint";
+
+export component SideIconButton inherits SideClickable {
+    in property <string> icon-commands;
+    in property <int> icon-viewbox: 16;
+    in property <string> label;
+    in property <color> icon-color: Theme.text-secondary;
+    in property <color> icon-hover-color: Theme.text-primary;
+
+    rail-text: root.label;
+
+    width: Theme.control-sm;
+    height: Theme.control-sm;
+    border-radius: Theme.radius-s;
+    border-width: 1px;
+    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    background: root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent);
+    animate background { duration: 120ms; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Path {
+        width: Theme.icon-sm;
+        height: Theme.icon-sm;
+        viewbox-width: root.icon-viewbox;
+        viewbox-height: root.icon-viewbox;
+        commands: root.icon-commands;
+        fill: root.has-hover ? root.icon-hover-color : root.icon-color;
+    }
+}

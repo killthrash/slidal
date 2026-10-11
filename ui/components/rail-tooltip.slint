@@ -1,0 +1,63 @@
+import { Theme } from "../theme.slint";
+import { SideRail } from "../state.slint";
+import { PopupPanel } from "popup-panel.slint";
+
+export component RailTooltip inherits PopupPanel {
+    in property <length> anchor-x;
+    in property <length> max-y;
+
+    private property <bool> wanted: SideRail.wanted;
+    private property <bool> shown: false;
+
+    x: root.anchor-x;
+    y: Math.max(Theme.spacing-sm, Math.min(SideRail.y, root.max-y - self.height));
+    width: Math.min(Theme.popup-width, label.preferred-width + 2 * Theme.spacing-sm);
+    height: Theme.control-sm;
+    visible: root.shown;
+
+    label := Text {
+        x: Theme.spacing-sm;
+        width: parent.width - 2 * Theme.spacing-sm;
+        height: 100%;
+        text: SideRail.text;
+        font-size: Theme.small-size;
+        color: Theme.text-primary;
+        overflow: elide;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    delay-timer := Timer {
+        interval: 250ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.shown = true;
+        }
+    }
+
+    close-timer := Timer {
+        interval: 80ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.shown = false;
+        }
+    }
+
+    changed wanted => {
+        if (root.wanted) {
+            close-timer.stop();
+            if (!root.shown) {
+                delay-timer.stop();
+                delay-timer.start();
+            }
+        } else {
+            delay-timer.stop();
+            if (root.shown) {
+                close-timer.stop();
+                close-timer.start();
+            }
+        }
+    }
+}

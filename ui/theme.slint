@@ -1,0 +1,90 @@
+import "../resources/fonts/Quicksand-Medium.ttf";
+import "../resources/fonts/Quicksand-SemiBold.ttf";
+import "../resources/fonts/Quicksand-Bold.ttf";
+import "../resources/fonts/JetbrainsMono-SemiBold.ttf";
+
+export global Theme {
+    out property <color> app-bg:        #080605;
+    out property <color> page-bg:       #0F0A08;
+    out property <color> page-bg-raised: #140D0A;
+    out property <color> panel-bg:      #17100C;
+    out property <color> card-bg:       #1F1510;
+
+    out property <color> hover-bg:      #2E1D14;
+    out property <color> selected-bg:   #4A2814;
+    out property <color> selected-bg-dim: selected-bg.with-alpha(0.45);
+    out property <color> row-alt-bg:    #ffffff05;
+    out property <color> on-accent:     #080605;
+    out property <color> title-bar-hover: #ffffff26;
+    out property <color> title-bar-close-hover: #e81123;
+
+    out property <color> border:        #382015;
+    out property <color> border-subtle: #24140D;
+
+    out property <color> text-primary:  #F7EBE1;
+    out property <color> text-secondary:#A69385;
+    out property <color> text-tertiary: #91806F;
+
+    out property <color> accent:        #FF7518;
+    out property <color> accent-bright: #FFA347;
+    out property <color> accent-dim:    #993D00;
+
+    out property <color> danger:        #D62222;
+    out property <color> danger-bright: #F06060;
+
+    out property <color> scrim:         app-bg.with-alpha(0.72);
+    out property <color> shadow-color:  app-bg.with-alpha(0.55);
+
+    out property <length> spacing-xs: 4px;
+    out property <length> spacing-sm: 8px;
+    out property <length> spacing-md: 16px;
+    out property <length> spacing-lg: 24px;
+    out property <length> spacing-xl: 32px;
+
+    out property <length> scrollbar-rail-width: 12px;
+
+    out property <length> radius-s: 4px;
+    out property <length> radius-m: 6px;
+    out property <length> radius-l: 8px;
+    out property <length> radius-xl: 12px;
+
+    out property <length> title-size: 28px;
+    out property <length> section-size: 18px;
+    out property <length> body-size: 14px;
+    out property <length> small-size: 13px;
+    out property <length> caption-size: 12px;
+    out property <length> badge-size: 10px;
+
+    out property <int> font-weight-body: 500;
+    out property <int> font-weight-medium: 500;
+    out property <int> font-weight-semibold: 600;
+    out property <int> font-weight-bold: 700;
+
+    out property <length> compact-width-threshold: 720px;
+
+    out property <length> control-sm: 24px;
+    out property <length> control-md: 32px;
+    out property <length> control-lg: 40px;
+    out property <length> control-xl: 48px;
+
+    out property <length> icon-sm: 16px;
+    out property <length> icon-md: 24px;
+    out property <length> icon-lg: 32px;
+    out property <length> icon-xl: 64px;
+
+    out property <length> cover-sm: 32px;
+    out property <length> cover-md: 40px;
+    out property <length> cover-lg: 96px;
+    out property <length> cover-xl: 160px;
+
+    out property <length> card-width: 144px;
+
+    out property <length> sidebar-width: 232px;
+    out property <length> sidebar-compact-width: 64px;
+
+    out property <length> menu-width: 200px;
+    out property <length> popup-width: 320px;
+
+    out property <string> font-primary: "Quicksand";
+    out property <string> font-mono: "JetBrains Mono";
+}

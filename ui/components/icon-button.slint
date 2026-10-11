@@ -1,0 +1,78 @@
+import { Theme } from "../theme.slint";
+import { Clickable } from "clickable.slint";
+
+export component IconButton inherits Clickable {
+    in property <string> icon-commands;
+    in property <int> icon-viewbox: 16;
+    in property <string> label;
+    in property <bool> is-active: false;
+    in property <bool> prominent: false;
+    in property <bool> compact: false;
+    in property <bool> flat: false;
+    in property <color> active-color: Theme.accent-bright;
+    in property <color> idle-color: Theme.text-secondary;
+    in property <string> badge-text: "";
+
+    private property <length> size:
+        root.compact
+            ? (root.prominent ? Theme.control-md : Theme.control-sm)
+            : (root.prominent ? Theme.control-lg : Theme.control-md);
+    private property <length> glyph-size:
+        root.compact
+            ? Theme.icon-sm
+            : (root.prominent ? Theme.icon-md : Theme.icon-sm);
+
+    width: self.size;
+    height: self.size;
+    border-radius: root.prominent ? self.height / 2 : Theme.radius-m;
+    border-width: 1px;
+    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    background: root.flat
+        ? transparent
+        : root.prominent
+            ? (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : Theme.card-bg))
+            : (root.is-active
+                ? Theme.selected-bg
+                : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent)));
+    animate background { duration: 120ms; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.glyph-size;
+        height: root.glyph-size;
+        viewbox-width: root.icon-viewbox;
+        viewbox-height: root.icon-viewbox;
+        commands: root.icon-commands;
+        fill: root.is-active
+            ? root.active-color
+            : root.prominent
+                ? Theme.text-primary
+                : (root.has-hover ? Theme.text-primary : root.idle-color);
+    }
+
+    if root.badge-text != "" : Rectangle {
+        x: parent.width - self.width + 3px;
+        y: parent.height - self.height + 3px;
+        width: max(13px, badge-label.preferred-width + 4px);
+        height: 13px;
+        border-radius: self.height / 2;
+        background: Theme.accent;
+
+        badge-label := Text {
+            width: 100%;
+            height: 100%;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            text: root.badge-text;
+            font-size: Theme.badge-size;
+            font-weight: Theme.font-weight-bold;
+            color: Theme.app-bg;
+            accessible-role: none;
+        }
+    }
+}

@@ -1,0 +1,142 @@
+#pragma once
+
+#include "auth.h"
+#include "config.h"
+
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace slidal::tidal {
+
+struct Route {
+    std::string_view base;
+    std::string path;
+    std::string_view accept;
+    bool authenticated{true};
+    std::vector<std::pair<std::string, std::string>> extra_headers;
+};
+
+namespace routes {
+
+inline constexpr std::string_view openapi_base = "https://openapi.tidal.com/v2/";
+inline constexpr std::string_view jsonapi_accept = "application/vnd.api+json";
+inline constexpr std::string_view desktop_base = "https://desktop.tidal.com/v1/";
+inline constexpr std::string_view stream_user_agent = "TIDAL_NATIVE_PLAYER/WIN/3.1.4.221";
+
+inline Route playback_info(std::string_view track_id, std::string_view quality)
+{
+    return {desktop_base,
+            "tracks/" + std::string{track_id} + "/playbackinfo",
+            "*/*",
+            true,
+            {{"x-tidal-token", std::string{config::client_id}},
+             {"x-tidal-streamingsessionid", generate_uuid()}}};
+}
+
+inline Route user_playlists()
+{
+    return {openapi_base, "userCollectionPlaylists/me/relationships/items", jsonapi_accept, true};
+}
+
+inline Route user_tracks()
+{
+    return {openapi_base, "userCollectionTracks/me/relationships/items", jsonapi_accept, true};
+}
+
+inline Route user_albums()
+{
+    return {openapi_base, "userCollectionAlbums/me/relationships/items", jsonapi_accept, true};
+}
+
+inline Route user_artists()
+{
+    return {openapi_base, "userCollectionArtists/me/relationships/items", jsonapi_accept, true};
+}
+
+    inline Route me_user()
+    {
+        return {openapi_base, "users/me", jsonapi_accept, true};
+    }
+
+    inline Route playlist(std::string_view id)
+    {
+        return {openapi_base, "playlists/" + std::string{id}, jsonapi_accept, true};
+    }
+
+    inline Route playlist_create()
+    {
+        return {openapi_base, "playlists", jsonapi_accept, true};
+    }
+
+    inline Route playlist_items(std::string_view id)
+    {
+        return {openapi_base, "playlists/" + std::string{id} + "/relationships/items", jsonapi_accept,
+                true};
+    }
+
+    inline Route album(std::string_view id)
+    {
+        return {openapi_base, "albums/" + std::string{id}, jsonapi_accept, true};
+    }
+
+    inline Route artist(std::string_view id)
+    {
+        return {openapi_base, "artists/" + std::string{id}, jsonapi_accept, true};
+    }
+
+    inline Route artist_tracks(std::string_view id)
+    {
+        return {openapi_base, "artists/" + std::string{id} + "/relationships/tracks",
+                jsonapi_accept, true};
+    }
+
+    inline Route album_similar(std::string_view id)
+    {
+        return {openapi_base, "albums/" + std::string{id} + "/relationships/similarAlbums",
+                jsonapi_accept, true};
+    }
+
+    inline Route artist_albums(std::string_view id)
+    {
+        return {openapi_base, "artists/" + std::string{id} + "/relationships/albums",
+                jsonapi_accept, true};
+    }
+
+    inline Route artist_similar(std::string_view id)
+    {
+        return {openapi_base, "artists/" + std::string{id} + "/relationships/similarArtists",
+                jsonapi_accept, true};
+    }
+
+    inline Route track_lyrics(std::string_view id)
+    {
+        return {openapi_base,
+                "tracks/" + std::string{id} + "/relationships/lyrics",
+                jsonapi_accept,
+                true};
+    }
+
+    inline Route search_results()
+    {
+        return {openapi_base, "searchResults", jsonapi_accept, true};
+    }
+
+    inline Route dynamic_pages()
+    {
+        return {openapi_base, "dynamicPages", jsonapi_accept, true};
+    }
+
+    inline Route dynamic_module(std::string_view module_id)
+    {
+        return {openapi_base, "dynamicModules/" + std::string{module_id}, jsonapi_accept, true};
+    }
+
+    inline Route search_suggestions()
+    {
+        return {openapi_base, "searchSuggestions", jsonapi_accept, true};
+    }
+
+} // namespace routes
+} // namespace slidal::tidal

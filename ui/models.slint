@@ -1,0 +1,31 @@
+export struct ArtistRef {
+    id: int = 0,
+    name: string = "",
+}
+
+export struct Track {
+    id: int = 0,
+    title: string = "",
+    version: string = "",
+    artists: [ArtistRef] = [],
+    album: string = "",
+    album-id: int = 0,
+    cover-id: string = "",
+    duration: int = 0,
+    is-explicit: bool = false,
+    track-number: int = 0,
+    disc-number: int = 1,
+    disc-start: bool = false,
+}
+
+export struct Song {
+    track: Track,
+    is-favorite: bool,
+    cover: image,
+}
+
+export struct PlayContext {
+    kind: string = "",
+    id: string = "",
+    title: string = "",
+}

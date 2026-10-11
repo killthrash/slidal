@@ -1,0 +1,656 @@
+#include "core/tidal/models.h"
+#include "core/tidal/playback.h"
+#include "core/tidal/routes.h"
+#include "core/tidal/token_store.h"
+#include "core/tidal/lyrics.h"
+
+#include <cpr/cpr.h>
+#include <simdjson.h>
+
+#include <cstdio>
+#include <chrono>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+#include <string>
+#include <thread>
+
+using namespace slidal::tidal;
+
+namespace {
+
+std::string fetch(const TokenStore &tokens, const Route &route,
+                  const std::vector<std::pair<std::string, std::string>> &params)
+{
+    cpr::Url url{std::string{route.base} + std::string{route.path}};
+    cpr::Parameters p;
+    for (const auto &[key, value] : params)
+        p.Add({key, value});
+    cpr::Header headers{{"Accept", std::string{route.accept}},
+                        {"User-Agent", "slidal-probe/1.0"},
+                        {"Authorization", "Bearer " + tokens.access_token()}};
+    const auto response = cpr::Get(url, p, headers);
+    if (response.status_code != 200) {
+        std::printf("HTTP %ld: %s\n", response.status_code, response.text.c_str());
+        return {};
+    }
+    return response.text;
+}
+
+} // namespace
+
+int probe_playlists()
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::user_playlists(),
+                                   {{"collectionView", "FOLDERS"},
+                                    {"sort", "-lastModifiedAt"},
+                                    {"include", "items.coverArt, items.owners, items.ownerProfiles"}});
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    if (const auto snapshot = parse_library(root)) {
+        for (const auto &playlist : snapshot->playlists)
+            std::printf("playlist %-40s cover_id='%s' owner='%s' artist_id=%d\n",
+                        playlist.title.c_str(), playlist.cover_id.c_str(),
+                        playlist.owner_name.c_str(), playlist.owner_artist_id);
+        for (const auto &folder : snapshot->folders)
+            std::printf("folder   %-40s items=%d\n", folder.name.c_str(),
+                        folder.number_of_items);
+    }
+    return 0;
+}
+
+int probe_artist_raw(const std::string &artist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::artist(artist_id),
+                                   {{"include", "profileArt"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_user_playlists_raw()
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::user_playlists(),
+                                   {{"collectionView", "FOLDERS"},
+                                    {"sort", "-lastModifiedAt"},
+                                    {"include", "items.coverArt, items.owners, items.ownerProfiles"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_playlist_raw(const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::playlist(playlist_id),
+                                   {{"include", "coverArt,owners,ownerProfiles"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_me_user_raw()
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::me_user(), {{"include", "artist"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_lyrics_v2_raw(const std::string &track_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body =
+        fetch(tokens, routes::track_lyrics(track_id), {{"include", "lyrics"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_lyrics_parse(const std::string &track_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body =
+        fetch(tokens, routes::track_lyrics(track_id), {{"include", "lyrics"}});
+    if (body.empty())
+        return 1;
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    const Lyrics lyrics = parse_lyrics_response(root);
+    std::printf("rtl=%d lines=%zu\n", lyrics.right_to_left ? 1 : 0, lyrics.lines.size());
+    for (const LyricLine &line : lyrics.lines)
+        std::printf("%8lldms gap=%d '%s'\n", static_cast<long long>(line.time_ms),
+                    line.is_gap ? 1 : 0, line.text.c_str());
+    return 0;
+}
+
+int probe_playback_raw(const std::string &track_id, const std::string &quality)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const Route route = routes::playback_info(track_id, quality);
+    cpr::Header headers{{"Accept", std::string{route.accept}},
+                        {"User-Agent", std::string{config::user_agent}},
+                        {"Authorization", "Bearer " + tokens.access_token()}};
+    for (const auto &[key, value] : route.extra_headers)
+        headers[key] = value;
+
+    cpr::Session session;
+    session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::gzip}});
+    session.SetUrl(cpr::Url{std::string{route.base} + std::string{route.path}});
+    session.SetHeader(headers);
+    session.SetParameters(cpr::Parameters{{"audioquality", quality},
+                                          {"playbackmode", "STREAM"},
+                                          {"assetpresentation", "FULL"}});
+    session.SetTimeout(cpr::Timeout{30000});
+    const auto response = session.Get();
+    if (response.status_code != 200) {
+        std::printf("HTTP %ld: %s\n", response.status_code, response.text.c_str());
+        return 1;
+    }
+    if (response.error.code != cpr::ErrorCode::OK) {
+        std::printf("transport: %s\n", response.error.message.c_str());
+        return 1;
+    }
+
+    const std::string body = response.text;
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_playback_parse(const std::string &path)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        std::printf("cannot open %s\n", path.c_str());
+        return 1;
+    }
+    const std::string body{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+
+    const auto resolved = parse_playback_info(body);
+    if (!resolved) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::printf("url=%s\n", resolved->url.c_str());
+    std::printf("bit_depth=%d sample_rate=%d duration_ms=%llu segments=%zu starts=%zu\n",
+                resolved->bit_depth, resolved->sample_rate,
+                static_cast<unsigned long long>(resolved->dash_duration_ms),
+                resolved->dash_segments.size(), resolved->dash_segment_starts_ms.size());
+
+    const std::size_t media_offset =
+        resolved->dash_segments.size() - resolved->dash_segment_starts_ms.size();
+    for (std::size_t index = 0; index < resolved->dash_segments.size(); ++index) {
+        if (index < media_offset) {
+            std::printf("[%zu] init %s\n", index, resolved->dash_segments[index].c_str());
+            continue;
+        }
+        const std::uint64_t start = resolved->dash_segment_starts_ms[index - media_offset];
+        std::printf("[%zu] %llums %s\n", index, static_cast<unsigned long long>(start),
+                    resolved->dash_segments[index].c_str());
+    }
+    return 0;
+}
+
+int probe_dynamic_pages_raw(const std::string &page_type, const std::string &subject_id,
+                            const std::string &include, const std::string &refresh_seed)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    std::vector<std::pair<std::string, std::string>> params = {
+        {"deviceType", "DESKTOP"},
+        {"systemType", "DESKTOP"},
+        {"clientVersion", std::string{config::client_version}},
+        {"filter[pageType]", page_type},
+        {"locale", "en-US"},
+        {"include", include}};
+    if (!subject_id.empty())
+        params.emplace_back("filter[subject.id]", subject_id);
+    if (!refresh_seed.empty())
+        params.emplace_back("refreshSeed", refresh_seed);
+
+    const std::string body = fetch(tokens, routes::dynamic_pages(), params);
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_dynamic_module_raw(const std::string &module_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(
+        tokens, Route{routes::openapi_base, "dynamicModules/" + module_id, routes::jsonapi_accept, true},
+        {{"deviceType", "DESKTOP"},
+         {"systemType", "DESKTOP"},
+         {"clientVersion", std::string{config::client_version}},
+         {"locale", "en-US"},
+         {"include", "items"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_dynamic_module_items_raw(const std::string &module_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(
+        tokens,
+        Route{routes::openapi_base, "dynamicModules/" + module_id + "/relationships/items",
+              routes::jsonapi_accept, true},
+        {{"deviceType", "DESKTOP"},
+         {"systemType", "DESKTOP"},
+         {"clientVersion", std::string{config::client_version}},
+         {"locale", "en-US"},
+         {"include", "items.coverArt,items.artists,items.albums,items.albums.coverArt"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_dynamic_page_parse(const std::string &page_type, const std::string &subject_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    std::vector<std::pair<std::string, std::string>> params = {
+        {"deviceType", "DESKTOP"},
+        {"systemType", "DESKTOP"},
+        {"clientVersion", std::string{config::client_version}},
+        {"filter[pageType]", page_type},
+        {"locale", "en-US"},
+        {"include",
+         "modules.items,modules.items.coverArt,modules.items.artists,"
+         "modules.items.albums,modules.items.albums.coverArt,modules.items.profileArt"}};
+    if (!subject_id.empty())
+        params.emplace_back("filter[subject.id]", subject_id);
+
+    const std::string body = fetch(tokens, routes::dynamic_pages(), params);
+    if (body.empty())
+        return 1;
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    const auto page = parse_dynamic_page(root);
+    if (!page) {
+        std::printf("parse_dynamic_page returned nothing\n");
+        return 1;
+    }
+
+    std::printf("page id=%s type=%s modules=%zu next='%s'\n", page->id.c_str(),
+                page->page_type.c_str(), page->modules.size(), page->next_cursor.c_str());
+
+    for (const auto &module : page->modules) {
+        std::size_t cards = 0;
+        std::size_t tracks = 0;
+        for (const auto &item : module.items) {
+            if (item.is_track)
+                ++tracks;
+            else
+                ++cards;
+        }
+        std::printf("  module '%s' layout=%d items=%zu (cards=%zu tracks=%zu)\n",
+                    module.title.c_str(), static_cast<int>(module.layout), module.items.size(),
+                    cards, tracks);
+
+        for (const auto &item : module.items) {
+            if (item.is_track) {
+                std::printf("      track  %-38s album='%s' cover='%s' artists=%zu dur=%d\n",
+                            item.track.title.c_str(), item.track.album.c_str(),
+                            item.track.cover_id.c_str(), item.track.artists.size(),
+                            item.track.duration);
+                continue;
+            }
+            std::printf("      card   kind=%d %-34s sub='%s' cover='%s'\n", item.card.kind,
+                        item.card.title.c_str(), item.card.subtitle.c_str(),
+                        item.card.cover_id.c_str());
+        }
+    }
+
+    return 0;
+}
+
+int probe_dynamic_feed_check(const std::string &page_type, const std::string &subject_id,
+                             int runs, bool force_fallback)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    simdjson::dom::parser parser;
+
+    const auto page_params = [&](std::vector<std::pair<std::string, std::string>> &params)
+    {
+        params.push_back({"deviceType", "DESKTOP"});
+        params.push_back({"systemType", "DESKTOP"});
+        params.push_back({"clientVersion", std::string{config::client_version}});
+        params.push_back({"locale", "en-US"});
+        params.push_back({"filter[pageType]", page_type});
+        params.push_back({"include", force_fallback
+                                           ? "modules"
+                                           : "modules.items,modules.items.coverArt,"
+                                             "modules.items.artists,modules.items.albums,"
+                                             "modules.items.albums.coverArt,"
+                                             "modules.items.profileArt"});
+        if (!subject_id.empty())
+            params.push_back({"filter[subject.id]", subject_id});
+    };
+
+    for (int run = 0; run < runs; ++run) {
+        std::vector<std::pair<std::string, std::string>> params;
+        page_params(params);
+
+        const std::string body = fetch(tokens, routes::dynamic_pages(), params);
+        if (body.empty())
+            return 1;
+
+        simdjson::dom::element root;
+        if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+            std::printf("run %d: parse failed\n", run);
+            continue;
+        }
+
+        auto page = parse_dynamic_page(root);
+        if (!page) {
+            std::printf("run %d: no page\n", run);
+            continue;
+        }
+
+        std::size_t inlined = 0;
+        std::size_t fallback = 0;
+        std::size_t rendered = 0;
+
+        for (auto &module : page->modules) {
+            const bool wanted = module.layout == DynamicLayout::grid
+                || module.layout == DynamicLayout::list;
+            if (!wanted)
+                continue;
+
+            if (!module.items.empty()) {
+                ++inlined;
+                ++rendered;
+                continue;
+            }
+
+            std::vector<std::pair<std::string, std::string>> module_params = {
+                {"deviceType", "DESKTOP"},
+                {"systemType", "DESKTOP"},
+                {"clientVersion", std::string{config::client_version}},
+                {"locale", "en-US"},
+                {"include", "items.coverArt,items.artists,items.albums,"
+                            "items.albums.coverArt,items.profileArt"}};
+
+            const std::string module_body =
+                fetch(tokens, routes::dynamic_module(module.id), module_params);
+            if (module_body.empty())
+                continue;
+
+            simdjson::dom::element module_root;
+            if (parser.parse(module_body).get(module_root) != simdjson::SUCCESS)
+                continue;
+
+            if (const auto fetched = parse_dynamic_module(module_root)) {
+                module.items = fetched->items;
+                if (!module.items.empty()) {
+                    ++fallback;
+                    ++rendered;
+                }
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        }
+
+        std::printf("run %d: modules=%zu rendered=%zu (inlined=%zu fallback=%zu)\n", run,
+                    page->modules.size(), rendered, inlined, fallback);
+        std::this_thread::sleep_for(std::chrono::milliseconds(600));
+    }
+
+    return 0;
+}
+
+int probe_dynamic_cover_check(const std::string &page_type, const std::string &subject_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    std::vector<std::pair<std::string, std::string>> params = {
+        {"deviceType", "DESKTOP"},
+        {"systemType", "DESKTOP"},
+        {"clientVersion", std::string{config::client_version}},
+        {"locale", "en-US"},
+        {"filter[pageType]", page_type},
+        {"include",
+         "modules.items,modules.items.coverArt,modules.items.artists,"
+         "modules.items.albums,modules.items.albums.coverArt,modules.items.profileArt"}};
+    if (!subject_id.empty())
+        params.emplace_back("filter[subject.id]", subject_id);
+
+    const std::string body = fetch(tokens, routes::dynamic_pages(), params);
+    if (body.empty())
+        return 1;
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    const auto page = parse_dynamic_page(root);
+    if (!page)
+        return 1;
+
+    int failures = 0;
+    for (const auto &module : page->modules) {
+        for (const auto &item : module.items) {
+            if (item.is_track || item.card.cover_id.empty())
+                continue;
+
+            const std::string url = cover_url(item.card.cover_id, 160);
+            const auto response   = cpr::Get(cpr::Url{url}, cpr::Timeout{15000});
+            const bool ok         = response.status_code == 200 && !response.text.empty();
+            if (!ok)
+                ++failures;
+
+            std::printf("%-28s kind=%d %-34s -> %ld %s\n", module.title.c_str(), item.card.kind,
+                        item.card.title.c_str(), response.status_code,
+                        ok ? "ok" : "FAIL");
+            std::this_thread::sleep_for(std::chrono::milliseconds(80));
+        }
+    }
+
+    std::printf("failures=%d\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc > 2 && std::string{argv[1]} == "playback-raw")
+        return probe_playback_raw(argv[2], argc > 3 ? argv[3] : "HI_RES_LOSSLESS");
+
+    if (argc > 2 && std::string{argv[1]} == "playback-parse")
+        return probe_playback_parse(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "lyrics-v2-raw")
+        return probe_lyrics_v2_raw(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "lyrics-parse")
+        return probe_lyrics_parse(argv[2]);
+
+    if (argc > 1 && std::string{argv[1]} == "playlists")
+        return probe_playlists();
+
+    if (argc > 1 && std::string{argv[1]} == "me-user-raw")
+        return probe_me_user_raw();
+
+    if (argc > 2 && std::string{argv[1]} == "playlist-raw")
+        return probe_playlist_raw(argv[2]);
+
+    if (argc > 1 && std::string{argv[1]} == "user-playlists-raw")
+        return probe_user_playlists_raw();
+
+    if (argc > 2 && std::string{argv[1]} == "artist-raw")
+        return probe_artist_raw(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "dynamic-pages-raw")
+        return probe_dynamic_pages_raw(argv[2], argc > 3 ? argv[3] : "",
+                                      argc > 4 ? argv[4] : "modules",
+                                      argc > 5 ? argv[5] : "");
+
+    if (argc > 2 && std::string{argv[1]} == "dynamic-page-parse")
+        return probe_dynamic_page_parse(argv[2], argc > 3 ? argv[3] : "");
+
+    if (argc > 2 && std::string{argv[1]} == "dynamic-cover-check")
+        return probe_dynamic_cover_check(argv[2], argc > 3 ? argv[3] : "");
+
+    if (argc > 2 && std::string{argv[1]} == "dynamic-feed-check")
+        return probe_dynamic_feed_check(argv[2], argc > 3 ? argv[3] : "",
+                                        argc > 4 ? std::atoi(argv[4]) : 5,
+                                        argc > 5 && std::string{argv[5]} == "force");
+
+    if (argc > 2 && std::string{argv[1]} == "dynamic-module-raw")
+        return probe_dynamic_module_raw(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "dynamic-module-items-raw")
+        return probe_dynamic_module_items_raw(argv[2]);
+
+    const std::string album_id = argc > 1 ? argv[1] : "77640617";
+
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(
+        tokens, routes::album(album_id),
+        {{"include",
+          "items,items.artists,items.albums,items.albums.coverArt,artists,coverArt,providers"}});
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::printf("--- data[0] ---\n");
+    simdjson::dom::element first;
+    if (root["data"].at(0).get(first) == simdjson::SUCCESS) {
+        std::printf("%s\n", simdjson::minify(first).c_str());
+    }
+
+    simdjson::dom::array included;
+    if (root["included"].get_array().get(included) != simdjson::SUCCESS)
+        return 0;
+
+    std::printf("--- included types ---\n");
+    std::string last;
+    for (auto entry : included) {
+        std::string type{std::string_view(entry["type"].get_string().value())};
+        if (type != last) {
+            std::printf("%s\n", type.c_str());
+            last = type;
+        }
+    }
+
+    std::printf("--- first albums resource ---\n");
+    for (auto entry : included) {
+        std::string type{std::string_view(entry["type"].get_string().value())};
+        if (type == "albums") {
+            std::printf("%s\n", simdjson::minify(entry).c_str());
+            break;
+        }
+    }
+
+    std::printf("--- first track resource ---\n");
+    for (auto entry : included) {
+        std::string type{std::string_view(entry["type"].get_string().value())};
+        if (type == "tracks") {
+            std::printf("%s\n", simdjson::minify(entry).c_str());
+            break;
+        }
+    }
+
+    if (const auto detail = parse_album_detail(root)) {
+        for (std::size_t i = 0; i < detail->tracks.size() && i < 5; ++i)
+            std::printf("track %-40s album_id=%d album='%s' cover_id='%s'\n",
+                        detail->tracks[i].title.c_str(), detail->tracks[i].album_id,
+                        detail->tracks[i].album.c_str(), detail->tracks[i].cover_id.c_str());
+    }
+
+    return 0;
+}

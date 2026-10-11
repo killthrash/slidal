@@ -1,0 +1,220 @@
+#include "playback.h"
+
+#include "json.h"
+
+#include <mbedtls/base64.h>
+#include <psa/crypto.h>
+#include <pugixml.hpp>
+#include <simdjson.h>
+
+namespace slidal::tidal {
+
+namespace {
+
+constexpr std::string_view k_master_key_b64 = "UIlTTEMmmLfGowo/UC60x2H45W6MdGgTRfo/umg4754=";
+constexpr std::size_t k_max_dash_segments = 1000;
+
+std::optional<std::vector<unsigned char>> base64_decode(std::string_view text)
+{
+    std::vector<unsigned char> out(text.size() * 3 / 4 + 4);
+    std::size_t written = 0;
+    if (mbedtls_base64_decode(out.data(), out.size(), &written,
+                              reinterpret_cast<const unsigned char *>(text.data()), text.size()) != 0)
+        return std::nullopt;
+    out.resize(written);
+    return out;
+}
+
+std::optional<std::vector<unsigned char>> aes_cbc_decrypt(const std::vector<unsigned char> &payload,
+                                                          const std::vector<unsigned char> &key)
+{
+    static const bool psa_ready = psa_crypto_init() == PSA_SUCCESS;
+    if (!psa_ready || payload.size() < 32 || (payload.size() - 16) % 16 != 0 || key.size() != 32)
+        return std::nullopt;
+
+    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DECRYPT);
+    psa_set_key_algorithm(&attributes, PSA_ALG_CBC_NO_PADDING);
+    psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
+    psa_set_key_bits(&attributes, 256);
+
+    mbedtls_svc_key_id_t key_id = 0;
+    if (psa_import_key(&attributes, key.data(), key.size(), &key_id) != PSA_SUCCESS)
+        return std::nullopt;
+
+    std::vector<unsigned char> plain(payload.size() - 16);
+    std::size_t plain_length = 0;
+    const psa_status_t status =
+        psa_cipher_decrypt(key_id, PSA_ALG_CBC_NO_PADDING, payload.data(), payload.size(),
+                           plain.data(), plain.size(), &plain_length);
+    psa_destroy_key(key_id);
+
+    if (status != PSA_SUCCESS || plain_length != payload.size() - 16)
+        return std::nullopt;
+    return plain;
+}
+
+std::string trimmed(std::string_view text)
+{
+    const std::size_t first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string_view::npos)
+        return {};
+    const std::size_t last = text.find_last_not_of(" \t\r\n");
+    return std::string{text.substr(first, last - first + 1)};
+}
+
+std::string join_url(const std::string &base, const std::string &reference)
+{
+    if (reference.rfind("http://", 0) == 0 || reference.rfind("https://", 0) == 0)
+        return reference;
+    if (base.empty())
+        return reference;
+    if (base.back() == '/')
+        return base + reference;
+    return base + "/" + reference;
+}
+
+std::string substitute_number(const std::string &template_url, std::uint64_t number)
+{
+    const std::size_t position = template_url.find("$Number$");
+    if (position == std::string::npos)
+        return template_url;
+    return template_url.substr(0, position) + std::to_string(number)
+         + template_url.substr(position + 8);
+}
+
+std::vector<std::string> dash_segments(std::string_view mpd,
+                                       std::vector<std::uint64_t> *media_starts_ms,
+                                       std::uint64_t *duration_ms)
+{
+    pugi::xml_document document;
+    if (!document.load_buffer(mpd.data(), mpd.size()))
+        return {};
+
+    const pugi::xpath_node base_url = document.select_node("//BaseURL");
+    const std::string base = base_url ? trimmed(base_url.node().text().as_string()) : std::string{};
+
+    const pugi::xpath_node segment_template = document.select_node("//*[@media]");
+    if (!segment_template)
+        return {};
+
+    const pugi::xml_node template_node = segment_template.node();
+    const std::string media = template_node.attribute("media").as_string();
+    if (media.empty())
+        return {};
+
+    const std::string initialization = template_node.attribute("initialization").as_string();
+    const std::uint64_t start_number = template_node.attribute("startNumber").as_ullong();
+    const std::uint64_t timescale = template_node.attribute("timescale").as_ullong(48000);
+    if (timescale == 0)
+        return {};
+
+    std::vector<std::string> segments;
+    if (!initialization.empty())
+        segments.push_back(join_url(base, initialization));
+
+    std::uint64_t number = start_number;
+    std::uint64_t elapsed_ticks = 0;
+    for (const pugi::xml_node entry : template_node.child("SegmentTimeline").children("S")) {
+        const std::uint64_t segment_ticks = entry.attribute("d").as_ullong();
+        const std::uint64_t repeat =
+            entry.attribute("r").as_ullong() % (k_max_dash_segments + 1);
+        for (std::uint64_t index = 0;
+             index <= repeat && segments.size() < k_max_dash_segments; ++index) {
+            if (media_starts_ms)
+                media_starts_ms->push_back(elapsed_ticks * 1000ULL / timescale);
+            segments.push_back(join_url(base, substitute_number(media, number++)));
+            elapsed_ticks += segment_ticks;
+        }
+    }
+
+    if (duration_ms)
+        *duration_ms = elapsed_ticks * 1000ULL / timescale;
+    return segments;
+}
+
+std::optional<ResolvedTrack> parse_bts(const std::string &manifest)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(manifest).get(root) != simdjson::SUCCESS)
+        return std::nullopt;
+
+    ResolvedTrack resolved;
+    if (const auto urls = json::array(root, "urls")) {
+        if (const auto first = json::first(*urls)) {
+            std::string_view text;
+            if (first->get_string().get(text) == simdjson::SUCCESS)
+                resolved.url = std::string{text};
+        }
+    }
+    if (resolved.url.empty())
+        return std::nullopt;
+
+    const std::string key_id = json::str(root, "keyId");
+    const auto payload = base64_decode(key_id);
+    if (!payload || payload->size() < 40)
+        return std::nullopt;
+
+    const auto master_key = base64_decode(k_master_key_b64);
+    if (!master_key)
+        return std::nullopt;
+
+    const auto decrypted = aes_cbc_decrypt(*payload, *master_key);
+    if (!decrypted || decrypted->size() < 24)
+        return std::nullopt;
+
+    std::copy_n(decrypted->begin(), 16, resolved.key.begin());
+    std::copy_n(decrypted->begin() + 16, 8, resolved.iv.begin());
+    resolved.encrypted = true;
+    return resolved;
+}
+
+} // namespace
+
+std::optional<ResolvedTrack> parse_playback_info(const std::string &body)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return std::nullopt;
+
+    const std::string mime = json::str(root, "manifestMimeType");
+    const std::string manifest_b64 = json::str(root, "manifest");
+    if (mime.empty() || manifest_b64.empty())
+        return std::nullopt;
+
+    const auto manifest_bytes = base64_decode(manifest_b64);
+    if (!manifest_bytes)
+        return std::nullopt;
+    const std::string manifest(reinterpret_cast<const char *>(manifest_bytes->data()),
+                               manifest_bytes->size());
+
+    std::optional<ResolvedTrack> resolved;
+    if (mime == "application/vnd.tidal.bts")
+        resolved = parse_bts(manifest);
+    else if (mime == "application/dash+xml") {
+        resolved = ResolvedTrack{};
+        resolved->dash_segments = dash_segments(manifest, &resolved->dash_segment_starts_ms,
+                                                &resolved->dash_duration_ms);
+        if (resolved->dash_segments.empty())
+            resolved.reset();
+    }
+    if (!resolved)
+        return std::nullopt;
+
+    resolved->bit_depth = static_cast<int>(json::integer(root, "bitDepth"));
+    resolved->sample_rate = static_cast<int>(json::integer(root, "sampleRate"));
+    return resolved;
+}
+
+const char *next_quality(std::string_view quality)
+{
+    if (quality == "HI_RES_LOSSLESS")
+        return "LOSSLESS";
+    if (quality == "LOSSLESS")
+        return "HIGH";
+    return nullptr;
+}
+
+} // namespace slidal::tidal

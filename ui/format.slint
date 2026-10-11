@@ -1,0 +1,30 @@
+export global Format {
+    public pure function track-duration(seconds: int) -> string {
+        let minutes: int = Math.floor(seconds / 60);
+        let remaining: int = Math.mod(seconds, 60);
+        return minutes + ":" + (remaining < 10 ? "0" : "") + remaining;
+    }
+
+    public pure function total-duration(seconds: int) -> string {
+        let hours: int = Math.floor(seconds / 3600);
+        let minutes: int = Math.mod(Math.floor(seconds / 60), 60);
+        let remaining: int = Math.mod(seconds, 60);
+        return hours + ":" + (minutes < 10 ? "0" : "") + minutes + ":" + (remaining < 10 ? "0" : "") + remaining;
+    }
+
+    public pure function runtime-duration(seconds: int) -> string {
+        let hours: int = Math.floor(seconds / 3600);
+        let minutes: int = Math.mod(Math.floor(seconds / 60), 60);
+        if (hours > 0) {
+            return "\{hours}h \{minutes}m";
+        }
+        if (minutes > 0) {
+            return "\{minutes}m";
+        }
+        return "\{seconds}s";
+    }
+
+    public pure function contains(text: string, needle: string) -> bool {
+        return needle == "" || text.replace-all(needle, "") != text;
+    }
+}

@@ -1,0 +1,33 @@
+import { Theme } from "../theme.slint";
+import { LinkText } from "link-text.slint";
+
+export component SectionHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> action-label: "";
+    callback action;
+
+    height: Theme.control-sm;
+    background: transparent;
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+
+        Text {
+            text: root.title;
+            font-size: Theme.section-size;
+            font-weight: Theme.font-weight-semibold;
+            color: Theme.text-primary;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        if root.action-label != "" : LinkText {
+            text: root.action-label;
+            font-weight: Theme.font-weight-semibold;
+            clicked => { root.action(); }
+        }
+    }
+}

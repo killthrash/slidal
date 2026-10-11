@@ -1,0 +1,203 @@
+#include "client.h"
+
+#include "config.h"
+#include "json.h"
+
+#include <cpr/cpr.h>
+
+namespace slidal::tidal {
+
+namespace {
+
+constexpr unsigned k_client_workers = 4;
+
+} // namespace
+
+TidalClient::TidalClient(TokenStore &tokens, Dispatcher dispatch)
+    : tokens_(tokens), dispatch_(std::move(dispatch))
+{
+    workers_.reserve(k_client_workers);
+    for (unsigned index = 0; index < k_client_workers; ++index)
+        workers_.emplace_back([this] { run(); });
+}
+
+TidalClient::~TidalClient()
+{
+    {
+        std::lock_guard lock(mutex_);
+        stopped_ = true;
+    }
+    cv_.notify_all();
+    for (auto &worker : workers_)
+        if (worker.joinable())
+            worker.join();
+}
+
+void TidalClient::submit(std::function<void(cpr::Session &)> task)
+{
+    {
+        std::lock_guard lock(mutex_);
+        if (stopped_)
+            return;
+        tasks_.push_back(std::move(task));
+    }
+    cv_.notify_one();
+}
+
+void TidalClient::run()
+{
+    cpr::Session session;
+    session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::gzip}});
+
+    for (;;) {
+        std::function<void(cpr::Session &)> task;
+        {
+            std::unique_lock lock(mutex_);
+            cv_.wait(lock, [this] { return stopped_ || !tasks_.empty(); });
+            if (tasks_.empty())
+                return;
+            task = std::move(tasks_.front());
+            tasks_.pop_front();
+        }
+        task(session);
+    }
+}
+
+void TidalClient::post(std::function<void()> fn)
+{
+    dispatch_(std::move(fn));
+}
+
+void TidalClient::authenticate(std::function<void(bool)> on_done)
+{
+    submit(
+        [this, on_done = std::move(on_done)](cpr::Session &)
+        {
+            const bool ok = tokens_.load() && tokens_.ensure_fresh();
+            post([on_done, ok] { on_done(ok); });
+        });
+}
+
+TidalClient::Fetched TidalClient::fetch(cpr::Session &session, const Route &route,
+                                        const Params &params, bool authenticated,
+                                        const http_method method, const std::string &body,
+                                        const std::string &idempotency_key)
+{
+    const std::string url = std::string{route.base} + std::string{route.path};
+
+    const auto make_headers = [&]
+    {
+        cpr::Header headers;
+        headers["Accept"]     = std::string{route.accept};
+        headers["User-Agent"] = std::string{config::user_agent};
+        if (authenticated)
+            headers["Authorization"] = "Bearer " + tokens_.access_token();
+        for (const auto &[key, value] : route.extra_headers)
+            headers[key] = value;
+        if (!body.empty()) {
+            headers["Content-Type"]    = std::string{routes::jsonapi_accept};
+            headers["Idempotency-Key"] = idempotency_key;
+        }
+        return headers;
+    };
+
+    if (authenticated && !tokens_.ensure_fresh())
+        return {401, {}, "Not authenticated"};
+
+    cpr::Parameters cpr_params;
+    for (const auto &[key, value] : params)
+        cpr_params.Add(cpr::Parameter{key, value});
+
+    const auto request = [&]
+    {
+        session.RemoveContent();
+        session.SetUrl(cpr::Url{url});
+        session.SetHeader(make_headers());
+        session.SetParameters(cpr_params);
+        session.SetTimeout(cpr::Timeout{30000});
+        if (!body.empty())
+            session.SetBody(cpr::Body{body});
+        else if (method != http_method::get)
+            session.SetBody(cpr::Body{""});
+        switch (method) {
+        case http_method::get: return session.Get();
+        case http_method::post: return session.Post();
+        case http_method::patch: return session.Patch();
+        case http_method::del: return session.Delete();
+        }
+        return session.Get();
+    };
+
+    cpr::Response response = request();
+    if (response.status_code == 401 && authenticated && tokens_.refresh())
+        response = request();
+
+    Fetched fetched;
+    fetched.status = response.status_code;
+    fetched.body   = std::move(response.text);
+    if (response.error.code != cpr::ErrorCode::OK)
+        fetched.transport_error = response.error.message;
+    return fetched;
+}
+
+void TidalClient::get_raw(Route route, Params params, std::function<void(std::string)> on_ok,
+                          std::function<void(Error)> on_err)
+{
+    submit(
+        [this, route, params = std::move(params), on_ok = std::move(on_ok),
+         on_err = std::move(on_err)](cpr::Session &session) mutable
+        {
+            Fetched fetched = fetch(session, route, params, route.authenticated);
+            if (fetched.status != 200) {
+                Error error = make_error(fetched);
+                post([on_err, error] { on_err(error); });
+                return;
+            }
+
+            post([on_ok, body = std::move(fetched.body)]() mutable { on_ok(std::move(body)); });
+        });
+}
+
+Error TidalClient::make_error(const Fetched &fetched)
+{
+    Error error;
+    error.status = fetched.status;
+
+    if (!fetched.transport_error.empty()) {
+        error.message = fetched.transport_error;
+        return error;
+    }
+
+    error.message = "Request failed (HTTP " + std::to_string(fetched.status) + ")";
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(fetched.body).get(root) != simdjson::SUCCESS)
+        return error;
+
+    if (const auto errors = json::array(root, "errors")) {
+        if (const auto first = json::first(*errors)) {
+            error.code = json::str(*first, "code");
+            if (const std::string detail = json::str(*first, "detail"); !detail.empty())
+                error.message = detail;
+            return error;
+        }
+    }
+
+    for (const std::string_view key : {"code", "detail", "message", "error"}) {
+        const std::string value = json::str(root, key);
+        if (value.empty())
+            continue;
+        if (key == "code") {
+            if (error.code.empty())
+                error.code = value;
+            continue;
+        }
+        error.message = value;
+        break;
+    }
+
+    return error;
+}
+
+} // namespace slidal::tidal

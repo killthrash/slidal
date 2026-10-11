@@ -1,0 +1,34 @@
+import { Theme } from "../theme.slint";
+import { Clickable } from "clickable.slint";
+
+export component LinkText inherits Clickable {
+    in property <string> text;
+    in property <length> font-size: Theme.small-size;
+    in property <int> font-weight: Theme.font-weight-medium;
+    in property <color> text-color: Theme.text-secondary;
+    in property <color> hover-color: Theme.text-primary;
+
+    min-width: 0;
+    preferred-width: label.preferred-width;
+    min-height: 0;
+    preferred-height: label.preferred-height;
+    border-radius: Theme.radius-s;
+    border-width: 1px;
+    border-color: root.has-focus ? Theme.accent-dim : transparent;
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    label := Text {
+        width: 100%;
+        height: 100%;
+        text: root.text;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        color: root.has-hover || root.has-focus ? root.hover-color : root.text-color;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}

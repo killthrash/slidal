@@ -1,0 +1,103 @@
+import { Theme } from "../theme.slint";
+import { ArtistRef, Song } from "../models.slint";
+import { Player, ArtistTopTracksView } from "../state.slint";
+import { LinkText } from "../components/link-text.slint";
+import { SongListView } from "../components/song-list-view.slint";
+
+export component ArtistTopTracksPage inherits Rectangle {
+    in-out property <[Song]> songs;
+    in property <string> artist-name: "";
+    in property <string> artist-id: "";
+    in property <length> bottom-inset: 100px;
+    in property <bool> is-loading: false;
+    in property <string> load-error: "";
+
+    callback back-to-artist();
+    callback open-artist(ArtistRef);
+    callback open-album(int, string);
+    callback track-favorite-changed(int, bool);
+
+    private property <bool> loaded: !root.is-loading && root.load-error == "";
+
+    VerticalLayout {
+        padding-left: Theme.spacing-xl;
+        padding-right: Theme.spacing-xl;
+        padding-top: Theme.spacing-xl;
+        spacing: 0;
+
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.spacing-md;
+            vertical-stretch: 0;
+
+            Text {
+                text: "Top tracks for";
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+            }
+
+            LinkText {
+                text: root.artist-name;
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                text-color: Theme.text-secondary;
+                clicked => { root.back-to-artist(); }
+            }
+        }
+
+        Rectangle {
+            height: Theme.spacing-md;
+            vertical-stretch: 0;
+        }
+
+        if root.is-loading : Text {
+            vertical-stretch: 1;
+            text: "Loading tracks…";
+            font-size: Theme.body-size;
+            color: Theme.text-tertiary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        if !root.is-loading && root.load-error != "" : Text {
+            vertical-stretch: 1;
+            text: root.load-error;
+            font-size: Theme.body-size;
+            color: Theme.danger;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        if root.loaded : SongListView {
+            vertical-stretch: 1;
+            songs: root.songs;
+            current-track-id: Player.current-track.id;
+            is-playing: Player.is-playing;
+            bottom-inset: root.bottom-inset;
+            show-covers: true;
+            show-album: true;
+            empty-text: "No top tracks.";
+
+            play(index) => {
+                Player.play-context(root.songs, index, { kind: "artist", id: ArtistTopTracksView.artist-id, title: ArtistTopTracksView.artist-name });
+            }
+
+            toggle-favorite(index) => {
+                root.track-favorite-changed(root.songs[index].track.id, root.songs[index].is-favorite);
+            }
+
+            open-artist(artist) => {
+                root.open-artist(artist);
+            }
+
+            open-album(index) => {
+                root.open-album(root.songs[index].track.album-id, root.songs[index].track.album);
+            }
+        }
+    }
+}

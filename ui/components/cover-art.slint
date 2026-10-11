@@ -1,0 +1,50 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+
+export component CoverArt inherits Rectangle {
+    in property <image> cover;
+    in property <int> kind: -1;
+    in property <string> icon: "";
+    in property <bool> round: root.kind == 1;
+    in property <length> radius: Theme.radius-m;
+    in property <length> icon-size: Theme.icon-md;
+    in property <bool> highlighted: false;
+    in property <bool> bordered: true;
+    in property <bool> show-placeholder: true;
+
+    private property <string> placeholder-icon:
+        root.icon != "" ? root.icon
+        : root.kind == 0 ? Icons.albums
+        : root.kind == 1 ? Icons.account
+        : root.kind == 2 ? Icons.playlists
+        : root.kind == 4 ? Icons.folder
+        : Icons.music-note;
+    private property <int> placeholder-viewbox:
+        root.icon == "" && (root.kind == 0 || root.kind == 2) ? 640 : 16;
+
+    border-width: root.bordered ? 1px : 0px;
+    border-color: root.highlighted ? Theme.border : Theme.border-subtle;
+    border-radius: root.round ? self.width / 2 : root.radius;
+    background: Theme.card-bg;
+    clip: true;
+
+    if root.cover.width == 0 && root.show-placeholder : Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: root.icon-size;
+        height: root.icon-size;
+        viewbox-width: root.placeholder-viewbox;
+        viewbox-height: root.placeholder-viewbox;
+        commands: root.placeholder-icon;
+        fill: Theme.text-tertiary;
+        accessible-role: none;
+    }
+
+    if root.cover.width > 0 : Image {
+        width: 100%;
+        height: 100%;
+        source: root.cover;
+        image-fit: ImageFit.cover;
+        accessible-role: none;
+    }
+}

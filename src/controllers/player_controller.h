@@ -1,0 +1,103 @@
+#pragma once
+
+#include "app-window.h"
+
+#include "controllers/cover_loader.h"
+#include "core/audio/audio_engine.h"
+#include "core/dispatch.h"
+#include "core/tidal/client.h"
+#include "core/tidal/favorites.h"
+#include "core/tidal/models.h"
+
+#include <chrono>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <random>
+#include <string>
+#include <vector>
+
+namespace slidal {
+
+class PlayerController {
+public:
+    PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
+                     CoverLoader &covers, Dispatcher dispatch,
+                     slint::ComponentHandle<MainWindow> window);
+
+    void play_track(const tidal::Track &track);
+    void set_track_favorite(int track_id, bool favorite);
+    void refresh_favorite();
+    void set_position_sink(std::function<void(std::int64_t)> sink);
+    void set_track_sink(std::function<void(int)> sink);
+
+private:
+    void notify_favorite_failure(const tidal::Error &error);
+    void play_context(std::shared_ptr<slint::Model<Song>> songs, int index, bool shuffled_request,
+                      const PlayContext &context);
+    void play_queue_index(int position);
+    void play_history(int position);
+    void start_track(const Track &track);
+    void begin_track_from_queue_front();
+    void refill_context();
+    void remove_context_track(int track_id);
+    void go_back();
+    void skip_forward();
+    void queue_remove(int position);
+    void queue_clear();
+    void toggle_shuffle();
+    void sync_queue_model();
+    void sync_history_model();
+    void invalidate_prefetch();
+    void push_history(const Track &track);
+    [[nodiscard]] bool has_current() const;
+    [[nodiscard]] Track current_track() const;
+    [[nodiscard]] bool is_context_track(int track_id) const;
+    [[nodiscard]] std::optional<std::size_t> next_index() const;
+    void resolve(int track_id, std::string quality, std::uint64_t generation, bool next = false);
+    void on_playback_info(std::string body, int track_id, std::string quality,
+                          std::uint64_t generation, bool next);
+    void fallback_or_stop(int track_id, std::string quality, std::uint64_t generation, bool next,
+                          const tidal::Error &error);
+    void on_engine_error(std::string message);
+    void handle_playback_failure(std::string reason, bool skip);
+    void apply_track(const Track &track, std::uint64_t generation);
+    void on_finished();
+    void on_advanced();
+    void tick();
+
+    tidal::TidalClient &client_;
+    tidal::FavoritesService &favorites_;
+    CoverLoader &covers_;
+    slint::ComponentHandle<MainWindow> window_;
+    audio::AudioEngine engine_;
+    slint::Timer progress_timer_;
+
+    // ponytail: all playback state is session-only PODs; JSON snapshot for
+    // resume-after-restart when wanted.
+    std::vector<Track> queue_;
+    std::vector<Track> context_full_;
+    std::vector<Track> preceding_;
+    std::deque<Track> history_;
+    int manual_count_{0};
+    std::shared_ptr<slint::VectorModel<Song>> queue_model_ =
+        std::make_shared<slint::VectorModel<Song>>();
+    std::shared_ptr<slint::VectorModel<Song>> history_model_ =
+        std::make_shared<slint::VectorModel<Song>>();
+    bool shuffled_{false};
+    int repeat_mode_{0};
+    int volume_{70};
+    bool muted_{false};
+    std::uint64_t generation_{0};
+    std::uint64_t playing_generation_{0};
+    std::function<void(std::int64_t)> position_sink_;
+    std::function<void(int)> track_sink_;
+    int consecutive_failures_{0};
+    std::optional<std::size_t> prefetched_index_;
+    bool prefetch_in_flight_{false};
+    std::mt19937 random_{std::random_device{}()};
+};
+
+} // namespace slidal

@@ -1,0 +1,124 @@
+#pragma once
+
+#include "audio_decoder.h"
+#include "core/dispatch.h"
+
+#include <miniaudio.h>
+
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace slidal::audio {
+
+class AudioEngine {
+public:
+    enum class State { stopped, paused, playing };
+
+    explicit AudioEngine(Dispatcher dispatch);
+    ~AudioEngine();
+
+    void load(std::unique_ptr<AudioDecoder> decoder, bool play);
+    void load_next(std::unique_ptr<AudioDecoder> decoder);
+    void abandon_next();
+    void play();
+    void pause();
+    void stop();
+    void seek_ms(std::uint64_t milliseconds);
+    void set_volume(float volume);
+
+    [[nodiscard]] std::uint64_t position_ms() const;
+    [[nodiscard]] std::uint64_t duration_ms() const
+    {
+        return duration_ms_.load(std::memory_order_relaxed);
+    }
+    [[nodiscard]] State state() const { return state_.load(std::memory_order_relaxed); }
+
+    void set_on_finished(std::function<void()> on_finished);
+    void set_on_advanced(std::function<void()> on_advanced);
+    void set_on_error(std::function<void(std::string)> on_error);
+
+
+private:
+    struct Command {
+        enum class Kind { load, play, pause, stop, seek } kind;
+        std::unique_ptr<AudioDecoder> decoder;
+        bool play{false};
+        std::uint64_t target_ms{0};
+    };
+
+    static void render_trampoline(ma_device *device, void *output, const void *input,
+                                  ma_uint32 frame_count);
+    void render(float *output, ma_uint32 frame_count);
+    void run();
+    bool init_device();
+    void execute(Command command, const std::function<void(std::string)> &on_error);
+    void decode_chunk();
+    bool decode_ready() const;
+    bool configure_converter(std::uint64_t input_rate, std::uint64_t input_channels);
+    void flush_ring();
+    void push_frames(const float *frames, std::size_t count);
+    void prepare_loop();
+    void begin_splice();
+    void complete_splice();
+    void detach_splice();
+    void drain_retired();
+
+    Dispatcher dispatch_;
+    std::function<void()> on_finished_;
+    std::function<void()> on_advanced_;
+    std::function<void(std::string)> on_error_;
+
+    ma_device device_;
+    ma_data_converter converter_;
+    bool converter_active_{false};
+    std::vector<float> input_scratch_;
+    std::vector<float> output_scratch_;
+    std::uint64_t output_rate_{48000};
+    std::uint64_t output_channels_{2};
+    std::uint64_t ring_capacity_{192000};
+    std::vector<float> ring_;
+    std::size_t ring_read_{0};
+    std::atomic<std::size_t> buffered_{0};
+
+    bool prebuffering_{false};
+
+    std::mutex ring_mutex_;
+    std::mutex command_mutex_;
+    std::condition_variable command_cv_;
+    std::deque<Command> commands_;
+    bool stopped_{false};
+
+    std::unique_ptr<AudioDecoder> decoder_;
+    std::unique_ptr<AudioDecoder> pending_next_;
+    std::atomic<bool> pending_present_{false};
+    std::unique_ptr<AudioDecoder> next_decoder_;
+    std::atomic<bool> next_ready_{false};
+    std::atomic<bool> prepare_busy_{false};
+    std::uint64_t prepare_generation_{0};
+    std::condition_variable prepare_cv_;
+    std::thread prepare_;
+    std::vector<std::unique_ptr<AudioDecoder>> retired_;
+
+    std::atomic<bool> splicing_{false};
+    std::uint64_t pending_boundary_{0};
+    std::atomic<std::uint64_t> active_start_{0};
+
+    std::uint64_t decoder_rate_{0};
+    bool decode_done_{false};
+    bool failed_{false};
+    bool finished_posted_{false};
+    std::atomic<std::uint64_t> consumed_{0};
+    std::atomic<std::uint64_t> duration_ms_{0};
+    std::atomic<State> state_{State::stopped};
+    std::thread worker_;
+};
+
+} // namespace slidal::audio

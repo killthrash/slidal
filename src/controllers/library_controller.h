@@ -1,0 +1,55 @@
+#pragma once
+
+#include "app-window.h"
+
+#include "controllers/cover_loader.h"
+#include "core/tidal/client.h"
+#include "core/tidal/favorites.h"
+#include "core/tidal/models.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace slidal {
+
+class LibraryController {
+public:
+    LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
+                      CoverLoader &covers, slint::ComponentHandle<MainWindow> window);
+
+    void refresh();
+    void clear();
+    void select(std::string_view playlist_id);
+    void update_playlist(const tidal::Playlist &playlist);
+    void set_track_favorite(int track_id, bool favorite);
+    void set_playlist_favorite(const std::string &playlist_id, bool favorite);
+    void refresh_favorites();
+
+private:
+    void apply(tidal::LibrarySnapshot snapshot);
+    void apply_playlist(const tidal::Playlist &playlist, bool owned, std::uint64_t generation);
+    void load_items(std::string playlist_id, std::uint64_t generation);
+    void fetch_library_page(std::uint64_t generation, std::string cursor,
+                            std::shared_ptr<tidal::LibrarySnapshot> accumulated);
+    void fetch_page(std::string playlist_id, std::uint64_t generation, std::string cursor,
+                    std::shared_ptr<slint::VectorModel<Song>> model,
+                    std::shared_ptr<std::vector<Song>> accumulated);
+    void attach_covers(const std::shared_ptr<slint::VectorModel<Song>> &model, std::size_t first_row,
+                       std::uint64_t generation);
+
+    tidal::TidalClient &client_;
+    tidal::FavoritesService &favorites_;
+    CoverLoader &covers_;
+    slint::ComponentHandle<MainWindow> window_;
+    std::vector<tidal::Playlist> playlists_;
+    std::unordered_map<std::string, std::vector<Song>> items_cache_;
+    std::uint64_t request_generation_{0};
+    std::uint64_t library_generation_{0};
+};
+
+} // namespace slidal

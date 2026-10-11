@@ -1,0 +1,33 @@
+import { Theme } from "../theme.slint";
+import { SideRail } from "../state.slint";
+import { Clickable } from "clickable.slint";
+
+export component SideClickable inherits Clickable {
+    in property <bool> compact: false;
+    in property <bool> rail-enabled: true;
+    in property <string> rail-text: "";
+
+    private property <int> rail-token: 0;
+
+    changed has-hover => {
+        if (root.compact && root.rail-enabled) {
+            if (root.has-hover || root.has-focus) {
+                rail-token = SideRail.token + 1;
+                SideRail.show(root.rail-text, root.absolute-position.y + (root.height - Theme.control-sm) / 2);
+            } else {
+                SideRail.hide(rail-token);
+            }
+        }
+    }
+
+    changed has-focus => {
+        if (root.compact && root.rail-enabled) {
+            if (root.has-hover || root.has-focus) {
+                rail-token = SideRail.token + 1;
+                SideRail.show(root.rail-text, root.absolute-position.y + (root.height - Theme.control-sm) / 2);
+            } else {
+                SideRail.hide(rail-token);
+            }
+        }
+    }
+}

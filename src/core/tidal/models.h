@@ -1,0 +1,203 @@
+#pragma once
+
+#include "json_api.h"
+
+#include <simdjson.h>
+
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace slidal::tidal {
+
+struct Playlist {
+    std::string id;
+    std::string title;
+    std::string description;
+    std::string cover_id;
+    std::string owner_name;
+    int owner_artist_id{0};
+    std::string share_url;
+    std::string access_type;
+    std::string playlist_type;
+    int number_of_items{0};
+    int number_of_followers{0};
+    int duration{0};
+    bool bounded{false};
+
+    [[nodiscard]] static Playlist from_v2(simdjson::dom::element resource,
+                                          const IncludedMap &included);
+};
+
+struct Folder {
+    std::string id;
+    std::string name;
+    int number_of_items{0};
+
+    [[nodiscard]] static Folder from_v2(simdjson::dom::element resource,
+                                        const IncludedMap &included);
+};
+
+struct TrackArtist {
+    int id{0};
+    std::string name;
+};
+
+struct Track {
+    int id{0};
+    std::string title;
+    std::string version;
+    std::vector<TrackArtist> artists;
+    std::string album;
+    int album_id{0};
+    std::string cover_id;
+    int duration{0};
+    bool is_explicit{false};
+    int track_number{0};
+    int disc_number{1};
+    bool disc_start{false};
+
+    [[nodiscard]] static Track from_v2(simdjson::dom::element resource,
+                                       const IncludedMap &included);
+};
+
+struct Album {
+    std::string id;
+    std::string title;
+    std::string version;
+    std::string album_type;
+    std::string cover_id;
+    std::string release_date;
+    std::string copyright;
+    int number_of_items{0};
+    int number_of_volumes{1};
+    int duration{0};
+    bool is_explicit{false};
+
+    [[nodiscard]] static Album from_v2(simdjson::dom::element resource,
+                                       const IncludedMap &included);
+};
+
+struct AlbumDetail {
+    Album album;
+    std::vector<TrackArtist> artists;
+    std::string label;
+    std::vector<Track> tracks;
+};
+
+struct Artist {
+    std::string id;
+    std::string name;
+    int number_of_followers{0};
+    std::string cover_id;
+
+    [[nodiscard]] static Artist from_v2(simdjson::dom::element resource,
+                                        const IncludedMap &included);
+};
+
+struct ArtistDetail {
+    Artist artist;
+    std::string biography;
+};
+
+struct MediaCard {
+    std::string id;
+    std::string title;
+    std::string subtitle;
+    std::string cover_id;
+    std::string album_type;
+    int artist_id{0};
+    int kind{0};
+};
+
+struct SearchSuggestions {
+    std::vector<std::string> queries;
+    std::vector<MediaCard> direct_hits;
+    std::vector<Track> direct_tracks;
+};
+
+struct SearchResults {
+    MediaCard top_result;
+    std::vector<Track> tracks;
+    std::vector<MediaCard> albums;
+    std::vector<MediaCard> artists;
+    std::vector<MediaCard> playlists;
+    std::string did_you_mean;
+};
+
+struct MediaCardPage {
+    std::vector<MediaCard> cards;
+    std::string next_cursor;
+};
+
+struct LibrarySnapshot {
+    std::vector<Playlist> playlists;
+    std::vector<Folder> folders;
+    std::string next_cursor;
+};
+
+struct PlaylistItemsPage {
+    std::vector<Track> tracks;
+    std::string next_cursor;
+};
+
+struct DynamicItem {
+    MediaCard card;
+    Track track;
+    bool is_track{false};
+};
+
+enum class DynamicLayout : int {
+    grid     = 0,
+    list     = 1,
+    shortcut = 2,
+    unknown  = 3,
+};
+
+struct DynamicModule {
+    std::string id;
+    std::string title;
+    DynamicLayout layout{DynamicLayout::unknown};
+    std::vector<DynamicItem> items;
+};
+
+struct DynamicPage {
+    std::string id;
+    std::string page_type;
+    std::vector<DynamicModule> modules;
+    std::string next_cursor;
+};
+
+[[nodiscard]] std::optional<LibrarySnapshot> parse_library(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<Playlist> parse_playlist_detail(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<ArtistDetail> parse_artist_detail(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<std::vector<MediaCard>> parse_similar_albums(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<MediaCardPage> parse_artist_albums_page(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<MediaCardPage> parse_collection_albums(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<MediaCardPage> parse_collection_artists(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<std::vector<MediaCard>> parse_similar_artists(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<std::vector<MediaCard>> parse_search_albums(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<SearchResults> parse_search_results(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<DynamicPage> parse_dynamic_page(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<DynamicModule> parse_dynamic_module(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<std::string> parse_user_id(simdjson::dom::element root);
+
+} // namespace slidal::tidal
