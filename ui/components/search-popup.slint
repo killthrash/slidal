@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { MediaCardRef } from "../state.slint";
+import { MediaCardRef, SearchView } from "../state.slint";
 import { MediaInfo } from "media-info.slint";
 import { PopupPanel } from "popup-panel.slint";
 import { ScrollBar } from "scroll-bar.slint";
@@ -103,19 +103,13 @@ export component SearchPopup inherits PopupPanel {
     in property <length> anchor-y;
     in property <length> popup-width: Theme.popup-width;
     in property <length> available-height: 100000px;
-    in property <[string]> suggestions;
-    in property <[MediaCardRef]> hits;
-    in property <int> active-index: -1;
-    in property <bool> loading: false;
-    in property <string> error;
-    in property <string> query: "";
 
     callback suggestion-activated(string);
     callback hit-activated(int, string);
     callback see-all-activated();
 
-    private property <bool> show-see-all: !root.loading && root.error == ""
-        && root.query != "" && (root.suggestions.length > 0 || root.hits.length > 0);
+    private property <bool> show-see-all: !SearchView.loading && SearchView.error == ""
+        && SearchView.query != "" && (SearchView.suggestions.length > 0 || SearchView.hits.length > 0);
 
     private property <length> content-padding: Theme.spacing-sm;
     private property <length> row-gap: Theme.spacing-xs;
@@ -129,25 +123,25 @@ export component SearchPopup inherits PopupPanel {
     clip: true;
 
     function row-offset(index: int) -> length {
-        if index < root.suggestions.length {
+        if index < SearchView.suggestions.length {
             return root.content-padding + index * (root.suggestion-height + root.row-gap);
         }
         return root.content-padding
-            + root.suggestions.length * (root.suggestion-height + root.row-gap)
-            + (index - root.suggestions.length) * (root.hit-height + root.row-gap);
+            + SearchView.suggestions.length * (root.suggestion-height + root.row-gap)
+            + (index - SearchView.suggestions.length) * (root.hit-height + root.row-gap);
     }
 
     function row-height(index: int) -> length {
-        return index < root.suggestions.length ? root.suggestion-height : root.hit-height;
+        return index < SearchView.suggestions.length ? root.suggestion-height : root.hit-height;
     }
 
     function reveal-active() {
-        if root.active-index < 0 {
+        if SearchView.active-index < 0 {
             scroll.content-y = 0px;
             return;
         }
-        let y: length = root.row-offset(root.active-index);
-        let h: length = root.row-height(root.active-index);
+        let y: length = root.row-offset(SearchView.active-index);
+        let h: length = root.row-height(SearchView.active-index);
         let max-scroll: length = Math.max(0px, scroll.content-height - scroll.height);
         let current: length = -scroll.content-y;
         let target: length = y < current
@@ -156,8 +150,11 @@ export component SearchPopup inherits PopupPanel {
         scroll.content-y = -Math.min(max-scroll, Math.max(0px, target));
     }
 
-    changed active-index => { root.reveal-active(); }
-    changed query => { scroll.content-y = 0px; }
+    private property <int> active-index-mirror: SearchView.active-index;
+    private property <string> query-mirror: SearchView.query;
+
+    changed active-index-mirror => { root.reveal-active(); }
+    changed query-mirror => { scroll.content-y = 0px; }
 
     scroll := Flickable {
         x: 0;
@@ -172,7 +169,7 @@ export component SearchPopup inherits PopupPanel {
             padding: root.content-padding;
             spacing: root.row-gap;
 
-            if root.loading && root.suggestions.length == 0 && root.hits.length == 0 : HorizontalLayout {
+            if SearchView.loading && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
                 height: Theme.control-md;
                 padding-left: Theme.spacing-sm;
                 padding-right: Theme.spacing-sm;
@@ -186,12 +183,12 @@ export component SearchPopup inherits PopupPanel {
                 }
             }
 
-            if root.error != "" : HorizontalLayout {
+            if SearchView.error != "" : HorizontalLayout {
                 padding: Theme.spacing-sm;
                 cross-axis-alignment: center;
 
                 Text {
-                    text: root.error;
+                    text: SearchView.error;
                     font-size: Theme.small-size;
                     color: Theme.danger;
                     wrap: word-wrap;
@@ -199,7 +196,7 @@ export component SearchPopup inherits PopupPanel {
                 }
             }
 
-            if !root.loading && root.error == "" && root.suggestions.length == 0 && root.hits.length == 0 : HorizontalLayout {
+            if !SearchView.loading && SearchView.error == "" && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
                 height: Theme.control-md;
                 padding-left: Theme.spacing-sm;
                 padding-right: Theme.spacing-sm;
@@ -213,23 +210,23 @@ export component SearchPopup inherits PopupPanel {
                 }
             }
 
-            for suggestion[index] in root.suggestions : SuggestionRow {
+            for suggestion[index] in SearchView.suggestions : SuggestionRow {
                 text: suggestion;
-                is-active: root.active-index == index;
+                is-active: SearchView.active-index == index;
                 activated => { root.suggestion-activated(suggestion); }
             }
 
-            for hit[index] in root.hits : HitRow {
+            for hit[index] in SearchView.hits : HitRow {
                 title: hit.title;
                 subtitle: hit.subtitle;
                 cover: hit.cover;
                 kind: hit.kind;
-                is-active: root.active-index == root.suggestions.length + index;
+                is-active: SearchView.active-index == SearchView.suggestions.length + index;
                 activated => { root.hit-activated(hit.kind, hit.id); }
             }
 
             if root.show-see-all : SuggestionRow {
-                text: "See all results for \"" + root.query + "\"";
+                text: "See all results for \"" + SearchView.query + "\"";
                 activated => { root.see-all-activated(); }
             }
         }

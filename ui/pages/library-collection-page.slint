@@ -2,6 +2,7 @@ import { Theme } from "../theme.slint";
 import { MediaCardRef, LibraryGridRow } from "../state.slint";
 import { SearchBar } from "../components/search-bar.slint";
 import { MediaGrid } from "../components/media-grid.slint";
+import { LoadState } from "../components/load-state.slint";
 
 export component LibraryCollectionPage inherits Rectangle {
     in property <string> page-title;
@@ -79,45 +80,12 @@ export component LibraryCollectionPage inherits Rectangle {
 
         Rectangle { height: Theme.spacing-lg; }
 
-        if root.is-loading : Text {
+        if root.is-loading || root.load-error != "" || root.cards.length == 0 : LoadState {
             height: 96px;
-            text: "Loading " + root.page-title + "…";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if !root.is-loading && root.load-error != "" : Text {
-            height: 96px;
-            text: root.load-error;
-            font-size: Theme.body-size;
-            color: Theme.danger;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if root.loaded && root.cards.length == 0 && root.filter-text == "" : Text {
-            height: 96px;
-            text: root.empty-text;
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if root.loaded && root.cards.length == 0 && root.filter-text != "" : Text {
-            height: 96px;
-            text: "No results match your search.";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+            loading: root.is-loading;
+            loading-text: "Loading " + root.page-title + "…";
+            error: root.load-error;
+            empty-text: root.filter-text == "" ? root.empty-text : "No results match your search.";
         }
 
         if root.loaded && root.cards.length > 0 : MediaGrid {

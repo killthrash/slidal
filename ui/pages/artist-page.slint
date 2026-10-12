@@ -1,8 +1,8 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { ArtistRef, Track, Song, PlayContext } from "../models.slint";
-import { MediaCardRef, Player, ArtistView } from "../state.slint";
+import { ArtistRef } from "../models.slint";
+import { Player, ArtistView } from "../state.slint";
 import { ActionButton } from "../components/action-button.slint";
 import { CopyLinkButton } from "../components/copy-link-button.slint";
 import { CoverArt } from "../components/cover-art.slint";
@@ -10,24 +10,11 @@ import { LinkText } from "../components/link-text.slint";
 import { SectionHeader } from "../components/section-header.slint";
 import { SongListView } from "../components/song-list-view.slint";
 import { CardShelf } from "../components/card-shelf.slint";
+import { LoadState } from "../components/load-state.slint";
 import { ScrollBar } from "../components/scroll-bar.slint";
 
 export component ArtistPage inherits Rectangle {
-    in property <string> artist-name: "";
-    in property <string> fan-count-text: "";
-    in property <string> biography: "";
-    in property <string> biography-short: "";
-    in property <bool> biography-expandable: false;
-    in property <image> portrait;
-    in property <string> share-url: "";
-    in-out property <[Song]> top-tracks: [];
-    in property <[MediaCardRef]> albums: [];
-    in property <[MediaCardRef]> eps-singles: [];
-    in property <[MediaCardRef]> similar-artists: [];
     in property <length> bottom-inset: 100px;
-    in property <bool> is-loading: false;
-    in property <string> load-error: "";
-    in-out property <bool> is-following: false;
 
     callback play-artist;
     callback shuffle-artist;
@@ -69,7 +56,7 @@ export component ArtistPage inherits Rectangle {
                     round: true;
                     icon-size: Theme.icon-xl;
                     icon: Icons.account;
-                    cover: root.portrait;
+                    cover: ArtistView.portrait;
                 }
 
                 info := VerticalLayout {
@@ -78,7 +65,7 @@ export component ArtistPage inherits Rectangle {
                     alignment: center;
 
                     Text {
-                        text: root.artist-name;
+                        text: ArtistView.name;
                         font-size: Theme.title-size;
                         font-weight: Theme.font-weight-bold;
                         color: Theme.text-primary;
@@ -87,15 +74,15 @@ export component ArtistPage inherits Rectangle {
                         overflow: elide;
                     }
 
-                    if root.fan-count-text != "" : Text {
-                        text: root.fan-count-text;
+                    if ArtistView.fan-count-text != "" : Text {
+                        text: ArtistView.fan-count-text;
                         font-size: Theme.small-size;
                         color: Theme.text-secondary;
                         accessible-role: none;
                     }
 
-                    if root.biography-short != "" : Text {
-                        text: root.bio-expanded ? root.biography : root.biography-short;
+                    if ArtistView.biography-short != "" : Text {
+                        text: root.bio-expanded ? ArtistView.biography : ArtistView.biography-short;
                         max-height: root.bio-expanded ? 100000px : 64px;
                         font-size: Theme.small-size;
                         color: Theme.text-secondary;
@@ -103,7 +90,7 @@ export component ArtistPage inherits Rectangle {
                         overflow: elide;
                     }
 
-                    if root.biography-expandable : HorizontalLayout {
+                    if ArtistView.biography-expandable : HorizontalLayout {
                         alignment: start;
 
                         LinkText {
@@ -127,7 +114,7 @@ export component ArtistPage inherits Rectangle {
                     icon-commands: Icons.play;
                     primary: true;
                     icon-only: root.compact-mode;
-                    is-disabled: root.top-tracks.length == 0;
+                    is-disabled: ArtistView.top-tracks.length == 0;
                     clicked => { root.play-artist(); }
                 }
 
@@ -135,17 +122,17 @@ export component ArtistPage inherits Rectangle {
                     label: "Shuffle";
                     icon-commands: Icons.shuffle;
                     icon-only: root.compact-mode;
-                    is-disabled: root.top-tracks.length == 0;
+                    is-disabled: ArtistView.top-tracks.length == 0;
                     clicked => { root.shuffle-artist(); }
                 }
 
                 ActionButton {
-                    label: root.is-following ? "Following" : "Follow";
+                    label: ArtistView.is-following ? "Following" : "Follow";
                     icon-commands: Icons.account;
                     icon-only: root.compact-mode;
-                    is-active: root.is-following;
+                    is-active: ArtistView.is-following;
                     clicked => {
-                        root.follow-changed(root.is-following);
+                        root.follow-changed(ArtistView.is-following);
                     }
                 }
 
@@ -153,7 +140,7 @@ export component ArtistPage inherits Rectangle {
 
                 CopyLinkButton {
                     copy-label: "Copy artist link";
-                    share-url: root.share-url;
+                    share-url: ArtistView.share-url;
 
                     share(url) => { root.share(url); }
                 }
@@ -161,36 +148,22 @@ export component ArtistPage inherits Rectangle {
 
             Rectangle { height: Theme.spacing-md; }
 
-            if root.is-loading : Text {
+            if ArtistView.loading || ArtistView.error != "" : LoadState {
                 height: 96px;
-                text: "Loading artist…";
-                font-size: Theme.body-size;
-                color: Theme.text-tertiary;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
+                loading: ArtistView.loading;
+                loading-text: "Loading artist…";
+                error: ArtistView.error;
             }
 
-            if !root.is-loading && root.load-error != "" : Text {
-                height: 96px;
-                text: root.load-error;
-                font-size: Theme.body-size;
-                color: Theme.danger;
-                wrap: word-wrap;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-
-            if !root.is-loading && root.load-error == "" && root.top-tracks.length > 0 : SectionHeader {
+            if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SectionHeader {
                 title: "Top tracks";
                 action-label: "View all";
                 action => { root.view-all("top-tracks"); }
             }
 
-            if !root.is-loading && root.load-error == "" && root.top-tracks.length > 0 : SongListView {
+            if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SongListView {
                 embedded: true;
-                songs: root.top-tracks;
+                songs: ArtistView.top-tracks;
                 current-track-id: Player.current-track.id;
                 is-playing: Player.is-playing;
                 bottom-inset: 0px;
@@ -199,11 +172,11 @@ export component ArtistPage inherits Rectangle {
                 empty-text: "No top tracks.";
 
                 play(index) => {
-                    Player.play-context(root.top-tracks, index, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name });
+                    Player.play-context(ArtistView.top-tracks, index, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name });
                 }
 
                 toggle-favorite(index) => {
-                    root.track-favorite-changed(root.top-tracks[index].track.id, root.top-tracks[index].is-favorite);
+                    root.track-favorite-changed(ArtistView.top-tracks[index].track.id, ArtistView.top-tracks[index].is-favorite);
                 }
 
                 open-artist(artist) => {
@@ -211,29 +184,29 @@ export component ArtistPage inherits Rectangle {
                 }
 
                 open-album(index) => {
-                    root.open-album(root.top-tracks[index].track.album-id, root.top-tracks[index].track.album);
+                    root.open-album(ArtistView.top-tracks[index].track.album-id, ArtistView.top-tracks[index].track.album);
                 }
             }
 
-            if root.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if root.albums.length > 0 : CardShelf {
+            if ArtistView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
+            if ArtistView.albums.length > 0 : CardShelf {
                 title: "Albums";
-                items: root.albums;
-                activated(index) => { root.open-card(root.albums[index].kind, root.albums[index].id); }
+                items: ArtistView.albums;
+                activated(index) => { root.open-card(ArtistView.albums[index].kind, ArtistView.albums[index].id); }
             }
 
-            if root.eps-singles.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if root.eps-singles.length > 0 : CardShelf {
+            if ArtistView.eps-singles.length > 0 : Rectangle { height: Theme.spacing-lg; }
+            if ArtistView.eps-singles.length > 0 : CardShelf {
                 title: "EPs & Singles";
-                items: root.eps-singles;
-                activated(index) => { root.open-card(root.eps-singles[index].kind, root.eps-singles[index].id); }
+                items: ArtistView.eps-singles;
+                activated(index) => { root.open-card(ArtistView.eps-singles[index].kind, ArtistView.eps-singles[index].id); }
             }
 
-            if root.similar-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if root.similar-artists.length > 0 : CardShelf {
+            if ArtistView.similar-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
+            if ArtistView.similar-artists.length > 0 : CardShelf {
                 title: "Fans also like";
-                items: root.similar-artists;
-                activated(index) => { root.open-card(root.similar-artists[index].kind, root.similar-artists[index].id); }
+                items: ArtistView.similar-artists;
+                activated(index) => { root.open-card(ArtistView.similar-artists[index].kind, ArtistView.similar-artists[index].id); }
             }
 
             Rectangle { height: root.bottom-inset; }

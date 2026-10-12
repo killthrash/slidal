@@ -3,6 +3,7 @@ import { Theme } from "../theme.slint";
 import { ArtistRef } from "../models.slint";
 import { HomeModuleRef, HomeRowRef, Player } from "../state.slint";
 import { ModuleFeed } from "module-feed.slint";
+import { LoadState } from "load-state.slint";
 import { ScrollBar } from "scroll-bar.slint";
 
 export component FeedPage inherits Rectangle {
@@ -40,35 +41,11 @@ export component FeedPage inherits Rectangle {
             spacing: 0;
             alignment: start;
 
-            if root.is-loading : Text {
+            if root.is-loading || root.load-error != "" || root.modules.length == 0 : LoadState {
                 height: 96px;
-                text: "Loading…";
-                font-size: Theme.body-size;
-                color: Theme.text-tertiary;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-
-            if !root.is-loading && root.load-error != "" : Text {
-                height: 96px;
-                text: root.load-error;
-                font-size: Theme.body-size;
-                color: Theme.danger;
-                wrap: word-wrap;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
-            }
-
-            if root.loaded && root.modules.length == 0 : Text {
-                height: 96px;
-                text: "Nothing to show right now.";
-                font-size: Theme.body-size;
-                color: Theme.text-tertiary;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                accessible-role: none;
+                loading: root.is-loading;
+                error: root.load-error;
+                empty-text: "Nothing to show right now.";
             }
 
             if root.loaded : ModuleFeed {

@@ -34,8 +34,8 @@ export component MainWindow inherits Window {
     default-font-family: Theme.font-primary;
     default-font-weight: Theme.font-weight-body;
 
-    preferred-width: 1000px;
-    preferred-height: 600px;
+    preferred-width: 800px;
+    preferred-height: 800px;
     min-width: 760px;
     min-height: 300px;
 
@@ -69,6 +69,7 @@ export component MainWindow inherits Window {
     callback toggle-playlist-visibility();
 
     private property <length> dock-margin: Theme.spacing-lg;
+    private property <length> page-bottom-inset: dock.height + 2 * root.dock-margin;
     private property <bool> search-keynav: false;
 
     function move-search-selection(delta: int) {
@@ -257,7 +258,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "home";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
 
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                         open-album(album-id, album) => { root.open-album(album-id, album); }
@@ -270,7 +271,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "explore";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
 
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                         open-album(album-id, album) => { root.open-album(album-id, album); }
@@ -283,7 +284,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "uploads";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
 
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                         open-album(album-id, album) => { root.open-album(album-id, album); }
@@ -296,23 +297,10 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "playlist";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-                        playlist-title: PlaylistView.title;
-                        playlist-description: PlaylistView.description;
-                        owner-name: PlaylistView.owner-name;
-                        owner-artist-id: PlaylistView.owner-artist-id;
-                        cover: PlaylistView.cover;
-                        duration-seconds: PlaylistView.duration-seconds;
-                        is-owned: PlaylistView.is-owned;
-                        is-public <=> PlaylistView.is-public;
-                        is-favorite <=> PlaylistView.is-favorite;
-                        share-url: PlaylistView.share-url;
-                        songs <=> PlaylistView.songs;
-                        is-loading: PlaylistView.loading;
-                        load-error: PlaylistView.error;
+                        bottom-inset: root.page-bottom-inset;
 
-                        play-playlist => { Player.play-context(playlist-page.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
-                        shuffle-playlist => { Player.play-context-shuffled(playlist-page.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
+                        play-playlist => { Player.play-context(PlaylistView.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
+                        shuffle-playlist => { Player.play-context-shuffled(PlaylistView.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         edit-playlist => { PlaylistEditor.start-edit(); }
                         visibility-changed(is-public) => {
                             root.toggle-playlist-visibility();
@@ -321,7 +309,7 @@ export component MainWindow inherits Window {
                             root.toggle-playlist-favorite();
                         }
                         share(url) => { root.share-url(url); }
-                        add-to-queue => { Player.add-songs-to-queue(playlist-page.songs); }
+                        add-to-queue => { Player.add-songs-to-queue(PlaylistView.songs); }
                         delete-playlist => {
                             ConfirmDialog.title = "Delete playlist";
                             ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
@@ -343,35 +331,10 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "album";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
 
-                        album-title: AlbumView.title;
-                        album-version: AlbumView.version;
-                        album-type: AlbumView.album-type;
-                        artists: AlbumView.artists;
-                        cover: AlbumView.cover;
-                        track-count: AlbumView.track-count;
-                        duration-seconds: AlbumView.duration-seconds;
-                        disc-count: AlbumView.disc-count;
-                        release-date: AlbumView.release-date;
-                        copyright: AlbumView.copyright;
-                        label: AlbumView.label;
-                        is-favorite <=> AlbumView.is-favorite;
-                        share-url: AlbumView.share-url;
-                        songs <=> AlbumView.songs;
-                        other-versions: AlbumView.other-versions;
-                        more-albums: AlbumView.more-albums;
-                        related-artists: AlbumView.related-artists;
-                        related-albums: AlbumView.related-albums;
-                        versions-loading: AlbumView.versions-loading;
-                        more-albums-loading: AlbumView.more-albums-loading;
-                        related-artists-loading: AlbumView.related-artists-loading;
-                        related-albums-loading: AlbumView.related-albums-loading;
-                        is-loading: AlbumView.loading;
-                        load-error: AlbumView.error;
-
-                        play-album => { Player.play-context(album-page.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
-                        shuffle-album => { Player.play-context-shuffled(album-page.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
+                        play-album => { Player.play-context(AlbumView.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
+                        shuffle-album => { Player.play-context-shuffled(AlbumView.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
                         favorite-changed(is-favorite) => {
                             root.toggle-album-favorite();
                         }
@@ -390,25 +353,10 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "artist";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
 
-                        artist-name: ArtistView.name;
-                        fan-count-text: ArtistView.fan-count-text;
-                        biography: ArtistView.biography;
-                        biography-short: ArtistView.biography-short;
-                        biography-expandable: ArtistView.biography-expandable;
-                        portrait: ArtistView.portrait;
-                        share-url: ArtistView.share-url;
-                        top-tracks <=> ArtistView.top-tracks;
-                        albums: ArtistView.albums;
-                        eps-singles: ArtistView.eps-singles;
-                        similar-artists: ArtistView.similar-artists;
-                        is-loading: ArtistView.loading;
-                        load-error: ArtistView.error;
-                        is-following <=> ArtistView.is-following;
-
-                        play-artist => { Player.play-context(artist-page.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
-                        shuffle-artist => { Player.play-context-shuffled(artist-page.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
+                        play-artist => { Player.play-context(ArtistView.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
+                        shuffle-artist => { Player.play-context-shuffled(ArtistView.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
                         follow-changed(is-following) => {
                             root.toggle-artist-follow();
                         }
@@ -432,12 +380,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "artist-top-tracks";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-                        songs <=> ArtistTopTracksView.songs;
-                        artist-name: ArtistTopTracksView.artist-name;
-                        artist-id: ArtistTopTracksView.artist-id;
-                        is-loading: ArtistTopTracksView.loading;
-                        load-error: ArtistTopTracksView.error;
+                        bottom-inset: root.page-bottom-inset;
 
                         back-to-artist => { Navigation.page = "artist"; }
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
@@ -453,17 +396,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "search";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-
-                        query: SearchResultsView.query;
-                        did-you-mean: SearchResultsView.did-you-mean;
-                        top-result: SearchResultsView.top-result;
-                        tracks <=> SearchResultsView.tracks;
-                        albums: SearchResultsView.albums;
-                        artists: SearchResultsView.artists;
-                        playlists: SearchResultsView.playlists;
-                        is-loading: SearchResultsView.loading;
-                        load-error: SearchResultsView.error;
+                        bottom-inset: root.page-bottom-inset;
 
                         search-again(text) => {
                             top-search.text = text;
@@ -483,10 +416,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "library-tracks";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-                        songs <=> LibraryTracksView.songs;
-                        is-loading: LibraryTracksView.loading;
-                        load-error: LibraryTracksView.error;
+                        bottom-inset: root.page-bottom-inset;
 
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                         open-album(album-id, album) => { root.open-album(album-id, album); }
@@ -501,7 +431,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "library-albums";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
                         page-title: "Albums";
                         empty-text: "No albums saved yet.";
                         filter-placeholder: "Search in albums…";
@@ -525,7 +455,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "library-profiles";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
                         page-title: "Profiles";
                         empty-text: "No profiles saved yet.";
                         filter-placeholder: "Search in profiles…";
@@ -549,7 +479,7 @@ export component MainWindow inherits Window {
                         width: 100%;
                         height: 100%;
                         visible: Navigation.page == "library-playlists";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
                         page-title: "Playlists";
                         empty-text: "No playlists saved yet.";
                         filter-placeholder: "Search in playlists…";
@@ -588,7 +518,7 @@ export component MainWindow inherits Window {
                         height: 100%;
                         width: Lyrics.visible ? 360px : 0px;
                         animate width { duration: 250ms; easing: spring(0.3); }
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        bottom-inset: root.page-bottom-inset;
                     }
                 }
             }
@@ -608,12 +538,6 @@ export component MainWindow inherits Window {
                 anchor-y: top-search.anchor-y + Theme.spacing-xs;
                 popup-width: top-search.width;
                 available-height: Math.max(Theme.control-xl, parent.height - (top-search.anchor-y + Theme.spacing-xs) - Theme.spacing-md);
-                suggestions: SearchView.suggestions;
-                hits: SearchView.hits;
-                active-index: SearchView.active-index;
-                loading: SearchView.loading;
-                error: SearchView.error;
-                query: SearchView.query;
                 visible: SearchView.visible && SearchView.query != "";
 
                 suggestion-activated(text) => {
