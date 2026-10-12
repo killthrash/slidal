@@ -70,6 +70,23 @@ inline Route user_artists()
         return {openapi_base, "playlists", jsonapi_accept, true};
     }
 
+    inline Route folder_items(std::string_view id)
+    {
+        return {openapi_base,
+                "userCollectionFolders/" + std::string{id} + "/relationships/items",
+                jsonapi_accept, true};
+    }
+
+    inline Route folder_create()
+    {
+        return {openapi_base, "userCollectionFolders", jsonapi_accept, true};
+    }
+
+    inline Route user_collection_playlists()
+    {
+        return {openapi_base, "userCollectionPlaylists/me", jsonapi_accept, true};
+    }
+
     inline Route playlist_items(std::string_view id)
     {
         return {openapi_base, "playlists/" + std::string{id} + "/relationships/items", jsonapi_accept,

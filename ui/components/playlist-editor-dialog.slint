@@ -29,7 +29,9 @@ export component PlaylistEditorDialog inherits Rectangle {
             spacing: Theme.spacing-md;
 
             Text {
-                text: PlaylistEditor.editing ? "Edit playlist" : "New playlist";
+                text: PlaylistEditor.folder-mode
+                    ? "New folder"
+                    : (PlaylistEditor.editing ? "Edit playlist" : "New playlist");
                 font-size: Theme.section-size;
                 font-weight: Theme.font-weight-semibold;
                 color: Theme.text-primary;
@@ -72,7 +74,7 @@ export component PlaylistEditorDialog inherits Rectangle {
                         x: Theme.spacing-sm;
                         height: 100%;
                         vertical-alignment: center;
-                        text: "Playlist name";
+                        text: PlaylistEditor.folder-mode ? "Folder name" : "Playlist name";
                         font-size: Theme.body-size;
                         color: Theme.text-tertiary;
                         accessible-role: none;
@@ -80,7 +82,7 @@ export component PlaylistEditorDialog inherits Rectangle {
                 }
             }
 
-            VerticalLayout {
+            if !PlaylistEditor.folder-mode : VerticalLayout {
                 spacing: Theme.spacing-xs;
 
                 Text {
@@ -123,7 +125,7 @@ export component PlaylistEditorDialog inherits Rectangle {
                 }
             }
 
-            HorizontalLayout {
+            if !PlaylistEditor.folder-mode : HorizontalLayout {
                 spacing: Theme.spacing-sm;
 
                 Text {
@@ -172,8 +174,11 @@ export component PlaylistEditorDialog inherits Rectangle {
                 }
 
                 ActionButton {
-                    label: PlaylistEditor.busy ? "Saving…"
-                        : (PlaylistEditor.editing ? "Save" : "Create");
+                    label: PlaylistEditor.busy
+                        ? "Saving…"
+                        : (PlaylistEditor.editing
+                            ? "Save"
+                            : (PlaylistEditor.folder-mode ? "Create folder" : "Create"));
                     primary: true;
                     is-disabled: PlaylistEditor.busy || PlaylistEditor.name == "";
                     clicked => { PlaylistEditor.confirmed(); }

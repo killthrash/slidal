@@ -16,6 +16,7 @@ struct Playlist {
     std::string description;
     std::string cover_id;
     std::string owner_name;
+    std::string owner_id;
     int owner_artist_id{0};
     std::string share_url;
     std::string access_type;

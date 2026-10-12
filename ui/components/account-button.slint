@@ -33,6 +33,7 @@ export component AccountButton inherits Clickable {
     }
 
     menu := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
         x: root.width - self.width;
         y: root.height + Theme.spacing-xs;
         width: Theme.menu-width;

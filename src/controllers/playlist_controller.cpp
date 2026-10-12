@@ -12,6 +12,30 @@
 
 namespace slidal {
 
+namespace {
+
+std::optional<std::string> parse_created_id(simdjson::dom::element root)
+{
+    simdjson::dom::element data;
+    const char *id = nullptr;
+    if (root["data"].get(data) != simdjson::SUCCESS
+        || data["id"].get_c_str().get(id) != simdjson::SUCCESS)
+        return std::nullopt;
+    return std::string{id};
+}
+
+std::optional<bool> parse_ok(simdjson::dom::element)
+{
+    return true;
+}
+
+std::string playlist_ref_body(const std::string &playlist_id)
+{
+    return "{\"data\":[{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\"}]}";
+}
+
+} // namespace
+
 PlaylistController::PlaylistController(tidal::TidalClient &client,
                                        slint::ComponentHandle<MainWindow> window,
                                        LibraryController &library,
@@ -25,20 +49,29 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
 void PlaylistController::confirm_editor()
 {
     auto &editor = window_->global<PlaylistEditor>();
-    if (editor.get_busy() || editor.get_name().empty())
+    if (editor.get_busy())
         return;
 
-    editor.set_busy(true);
-    editor.set_error(slint::SharedString{});
+    if (editor.get_folder_mode()) {
+        if (editor.get_name().empty())
+            return;
+        create_folder(std::string{editor.get_name()});
+        return;
+    }
+
+    if (editor.get_name().empty())
+        return;
 
     if (editor.get_editing())
         edit_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
                       editor.get_is_public());
     else
-        create_playlist(std::string{editor.get_name()}, std::string{editor.get_description()});
+        create_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
+                        std::string{editor.get_folder_id()});
 }
 
-void PlaylistController::create_playlist(std::string name, std::string description)
+void PlaylistController::create_playlist(std::string name, std::string description,
+                                         std::string folder_id)
 {
     std::string attributes = "{\"name\":\"" + tidal::json::escape_json(name) + "\"";
     if (!description.empty())
@@ -47,31 +80,104 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
 
     client_.mutate_json<std::string>(
         tidal::http_method::post, tidal::routes::playlist_create(), {},
-        "{\"data\":{\"type\":\"playlists\",\"attributes\":" + attributes + "}}",
-        [](simdjson::dom::element root) -> std::optional<std::string>
-        {
-            simdjson::dom::element data;
-            const char *id = nullptr;
-            if (root["data"].get(data) != simdjson::SUCCESS
-                || data["id"].get_c_str().get(id) != simdjson::SUCCESS)
-                return std::nullopt;
-            return std::string{id};
-        },
-        [this](std::string playlist_id)
+        "{\"data\":{\"type\":\"playlists\",\"attributes\":" + attributes + "}}", parse_created_id,
+        [this, folder_id = std::move(folder_id)](std::string playlist_id)
         {
             auto &editor = window_->global<PlaylistEditor>();
             editor.set_busy(false);
             editor.set_visible(false);
-            library_.refresh();
+
+            if (folder_id.empty()) {
+                refresh_views();
+                return;
+            }
+            add_to_folder(std::move(playlist_id), folder_id, [this] { refresh_views(); });
         },
-        [this](tidal::Error error)
+        [this](tidal::Error error) { fail_editor("Could not create playlist", error); });
+}
+
+void PlaylistController::create_folder(std::string name)
+{
+    auto &editor = window_->global<PlaylistEditor>();
+    editor.set_busy(true);
+    editor.set_error(slint::SharedString{});
+
+    with_collection_id(
+        [this, name = std::move(name)](std::string collection_id)
         {
-            auto &editor = window_->global<PlaylistEditor>();
-            editor.set_busy(false);
-            editor.set_error(slint::SharedString{error.message.empty()
-                                                     ? "Could not create playlist"
-                                                     : error.message});
-        });
+            const std::string body =
+                "{\"data\":{\"type\":\"userCollectionFolders\",\"attributes\":{\"name\":\""
+                + tidal::json::escape_json(name)
+                + "\"},\"relationships\":{\"userCollection\":{\"data\":{\"type\":"
+                  "\"userCollectionPlaylists\",\"id\":\""
+                + collection_id + "\"}}}}}";
+
+            client_.mutate_json<std::string>(
+                tidal::http_method::post, tidal::routes::folder_create(), {}, body,
+                parse_created_id,
+                [this](std::string)
+                {
+                    auto &editor = window_->global<PlaylistEditor>();
+                    editor.set_busy(false);
+                    editor.set_visible(false);
+                    refresh_views();
+                },
+                [this](tidal::Error error) { fail_editor("Could not create folder", error); });
+        },
+        [this](tidal::Error error) { fail_editor("Could not create folder", error); });
+}
+
+void PlaylistController::with_collection_id(std::function<void(std::string)> on_ready,
+                                            std::function<void(tidal::Error)> on_error)
+{
+    if (!collection_id_.empty()) {
+        on_ready(collection_id_);
+        return;
+    }
+
+    client_.get_json<std::string>(
+        tidal::routes::user_collection_playlists(), {}, parse_created_id,
+        [this, on_ready = std::move(on_ready)](std::string id)
+        {
+            collection_id_ = std::move(id);
+            on_ready(collection_id_);
+        },
+        std::move(on_error));
+}
+
+void PlaylistController::move_to_folder(std::string playlist_id, std::string folder_id)
+{
+    if (playlist_id.empty() || folder_id.empty())
+        return;
+
+    add_to_folder(std::move(playlist_id), std::move(folder_id), [this] { refresh_views(); });
+}
+
+void PlaylistController::remove_from_folder(std::string playlist_id, std::string folder_id)
+{
+    if (playlist_id.empty() || folder_id.empty())
+        return;
+
+    client_.mutate_json<bool>(
+        tidal::http_method::del, tidal::routes::folder_items(folder_id), {},
+        playlist_ref_body(playlist_id), parse_ok, [this](bool) { refresh_views(); },
+        [this](tidal::Error error) { notify_failure(error, "Could not remove playlist"); });
+}
+
+void PlaylistController::add_to_folder(std::string playlist_id, std::string folder_id,
+                                       std::function<void()> on_done)
+{
+    client_.mutate_json<bool>(
+        tidal::http_method::post, tidal::routes::folder_items(folder_id), {},
+        playlist_ref_body(playlist_id), parse_ok,
+        [on_done = std::move(on_done)](bool) { on_done(); },
+        [this](tidal::Error error) { notify_failure(error, "Could not move playlist"); });
+}
+
+void PlaylistController::refresh_views()
+{
+    library_.refresh();
+    library_pages_.refresh_current();
 }
 
 void PlaylistController::edit_playlist(std::string name, std::string description, bool is_public)
@@ -93,14 +199,7 @@ void PlaylistController::edit_playlist(std::string name, std::string description
             editor.set_visible(false);
             library_.update_playlist(playlist);
         },
-        [this](tidal::Error error)
-        {
-            auto &editor = window_->global<PlaylistEditor>();
-            editor.set_busy(false);
-            editor.set_error(slint::SharedString{error.message.empty()
-                                                     ? "Could not save playlist"
-                                                     : error.message});
-        });
+        [this](tidal::Error error) { fail_editor("Could not save playlist", error); });
 }
 
 void PlaylistController::toggle_visibility()
@@ -132,21 +231,29 @@ void PlaylistController::confirm_delete()
         return;
 
     client_.mutate_json<bool>(
-        tidal::http_method::del, tidal::routes::playlist(playlist_id), {}, "",
-        [](simdjson::dom::element) { return std::optional<bool>{true}; },
+        tidal::http_method::del, tidal::routes::playlist(playlist_id), {}, "", parse_ok,
         [this](bool)
         {
-            library_.refresh();
-            library_pages_.open("library-playlists");
+            refresh_views();
+            window_->global<Navigation>().set_page(slint::SharedString{"home"});
+            window_->global<Library>().set_active_id(slint::SharedString{"music"});
         },
         [this](tidal::Error error) { notify_failure(error, "Could not delete playlist"); });
+}
+
+void PlaylistController::fail_editor(std::string_view fallback, const tidal::Error &error)
+{
+    auto &editor = window_->global<PlaylistEditor>();
+    editor.set_busy(false);
+    editor.set_error(slint::SharedString{error.message.empty() ? std::string{fallback}
+                                                               : error.message});
 }
 
 void PlaylistController::notify_failure(const tidal::Error &error, std::string_view fallback)
 {
     auto &notifier = window_->global<Notifier>();
     notifier.set_message(slint::SharedString{error.message.empty() ? std::string{fallback}
-                                                                   : error.message});
+                                                                  : error.message});
     notifier.set_visible(true);
 }
 

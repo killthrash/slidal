@@ -1,12 +1,14 @@
 #include "library_controller.h"
 
 #include "controllers/song_rows.h"
+#include "core/tidal/json.h"
 #include "core/tidal/routes.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -15,6 +17,17 @@ namespace slidal {
 namespace {
 
 constexpr int k_song_cover_size = 80;
+
+std::optional<std::string> parse_user_id(simdjson::dom::element root)
+{
+    const auto data = tidal::json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+    const std::string id = tidal::json::str(*data, "id");
+    if (id.empty())
+        return std::nullopt;
+    return id;
+}
 
 slint::Image load_cover(CoverLoader &covers, const tidal::Playlist &playlist, int size)
 {
@@ -38,11 +51,28 @@ void LibraryController::refresh()
 {
     const std::uint64_t generation = ++library_generation_;
 
+    if (user_id_.empty())
+        fetch_user_id();
+
     auto &library = window_->global<Library>();
     library.set_loading(true);
     library.set_error(slint::SharedString{});
 
     fetch_library_page(generation, {}, std::make_shared<tidal::LibrarySnapshot>());
+}
+
+void LibraryController::fetch_user_id()
+{
+    client_.get_json<std::string>(
+        tidal::routes::me_user(), {}, parse_user_id,
+        [this](std::string id)
+        {
+            user_id_ = std::move(id);
+            if (!current_owner_id_.empty()
+                && std::string_view{window_->global<Navigation>().get_page()} == "playlist")
+                window_->global<PlaylistView>().set_is_owned(current_owner_id_ == user_id_);
+        },
+        [](tidal::Error) {});
 }
 
 void LibraryController::fetch_library_page(std::uint64_t generation, std::string cursor,
@@ -154,7 +184,7 @@ void LibraryController::select(std::string_view playlist_id)
                                     { return playlist.id == playlist_id; });
 
     if (found != playlists_.end()) {
-        apply_playlist(*found, true, generation);
+        apply_playlist(*found, generation);
         load_items(found->id, generation);
         return;
     }
@@ -183,7 +213,7 @@ void LibraryController::select(std::string_view playlist_id)
         {
             if (generation != request_generation_)
                 return;
-            apply_playlist(playlist, false, generation);
+            apply_playlist(playlist, generation);
             load_items(playlist.id, generation);
         },
         [this, generation](tidal::Error error)
@@ -197,8 +227,7 @@ void LibraryController::select(std::string_view playlist_id)
         });
 }
 
-void LibraryController::apply_playlist(const tidal::Playlist &playlist, bool owned,
-                                       std::uint64_t generation)
+void LibraryController::apply_playlist(const tidal::Playlist &playlist, std::uint64_t generation)
 {
     auto &view = window_->global<PlaylistView>();
 
@@ -213,7 +242,8 @@ void LibraryController::apply_playlist(const tidal::Playlist &playlist, bool own
     view.set_owner_artist_id(playlist.owner_artist_id);
     view.set_share_url(slint::SharedString{playlist.share_url});
     view.set_duration_seconds(playlist.duration);
-    view.set_is_owned(owned);
+    current_owner_id_ = playlist.owner_id;
+    view.set_is_owned(!user_id_.empty() && current_owner_id_ == user_id_);
     view.set_is_public(playlist.access_type == "PUBLIC");
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::playlist, playlist.id));
     view.set_error(slint::SharedString{});
@@ -335,6 +365,8 @@ void LibraryController::clear()
     ++library_generation_;
     items_cache_.clear();
     playlists_.clear();
+    user_id_.clear();
+    current_owner_id_.clear();
 
     auto &library = window_->global<Library>();
     library.set_playlists(
@@ -363,7 +395,7 @@ void LibraryController::clear()
 
 void LibraryController::update_playlist(const tidal::Playlist &playlist)
 {
-    apply_playlist(playlist, window_->global<PlaylistView>().get_is_owned(), request_generation_);
+    apply_playlist(playlist, request_generation_);
     refresh();
 }
 

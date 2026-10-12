@@ -1,8 +1,12 @@
 import { Theme } from "../theme.slint";
-import { MediaCardRef, LibraryGridRow } from "../state.slint";
+import { Icons } from "../icons.slint";
+import { MediaCardRef, LibraryGridRow, Library } from "../state.slint";
 import { SearchBar } from "../components/search-bar.slint";
 import { MediaGrid } from "../components/media-grid.slint";
 import { LoadState } from "../components/load-state.slint";
+import { ActionButton } from "../components/action-button.slint";
+import { MenuItem } from "../components/menu-item.slint";
+import { PopupPanel } from "../components/popup-panel.slint";
 
 export component LibraryCollectionPage inherits Rectangle {
     in property <string> page-title;
@@ -15,12 +19,30 @@ export component LibraryCollectionPage inherits Rectangle {
     in property <string> empty-text: "Nothing here yet.";
     in property <string> filter-placeholder: "Search…";
     in property <length> bottom-inset: 100px;
+    in property <bool> show-create-playlist: false;
+    in property <bool> show-create-folder: false;
+    in property <bool> card-menu-enabled: false;
+    in property <bool> in-folder: false;
 
     callback activated(int);
     callback columns-changed(int);
     callback filter-changed(string);
+    callback create-playlist;
+    callback create-folder;
+    callback move-to-folder(int, string);
+    callback remove-from-folder(int);
 
     private property <bool> loaded: !root.is-loading && root.load-error == "";
+    private property <int> menu-index: -1;
+    private property <length> menu-x: 0px;
+    private property <length> menu-y: 0px;
+
+    function open-menu(index: int, x: length, y: length) {
+        root.menu-index = index;
+        root.menu-x = x - root.absolute-position.x;
+        root.menu-y = y - root.absolute-position.y;
+        card-menu.show();
+    }
 
     public pure function compute-columns() -> int {
         let available: float = (root.width - 2 * Theme.spacing-xl) / 1px;
@@ -63,9 +85,8 @@ export component LibraryCollectionPage inherits Rectangle {
                 color: Theme.text-primary;
                 overflow: elide;
                 vertical-alignment: center;
+                horizontal-stretch: 1;
             }
-
-            Rectangle { horizontal-stretch: 1; }
 
             SearchBar {
                 width: 224px;
@@ -75,6 +96,18 @@ export component LibraryCollectionPage inherits Rectangle {
 
                 edited(text) => { root.filter-changed(text); }
                 accepted(text) => { root.filter-changed(text); }
+            }
+
+            if root.show-create-playlist : ActionButton {
+                label: "New playlist";
+                icon-commands: Icons.plus;
+                clicked => { root.create-playlist(); }
+            }
+
+            if root.show-create-folder : ActionButton {
+                label: "New folder";
+                icon-commands: Icons.folder;
+                clicked => { root.create-folder(); }
             }
         }
 
@@ -93,8 +126,57 @@ export component LibraryCollectionPage inherits Rectangle {
             cards: root.cards;
             rows: root.rows;
             bottom-inset: root.bottom-inset;
+            menu-enabled: root.card-menu-enabled;
 
             activated(index) => { root.activated(index); }
+            menu-requested(index, x, y) => { root.open-menu(index, x, y); }
+        }
+    }
+
+    card-menu := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: root.menu-x;
+        y: root.menu-y;
+        width: Theme.menu-width;
+        height: card-menu-layout.preferred-height;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            card-menu-layout := VerticalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+
+                if root.in-folder : MenuItem {
+                    text: "Remove from folder";
+                    clicked => {
+                        card-menu.close();
+                        root.remove-from-folder(root.menu-index);
+                    }
+                }
+
+                if !root.in-folder : VerticalLayout {
+                    spacing: Theme.spacing-xs;
+
+                    MenuItem {
+                        text: "New folder…";
+                        icon-commands: Icons.folder;
+                        clicked => {
+                            card-menu.close();
+                            root.create-folder();
+                        }
+                    }
+
+                    for folder in Library.folders : MenuItem {
+                        text: folder.title;
+                        clicked => {
+                            card-menu.close();
+                            root.move-to-folder(root.menu-index, folder.id);
+                        }
+                    }
+                }
+            }
         }
     }
 }

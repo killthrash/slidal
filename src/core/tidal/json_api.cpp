@@ -46,6 +46,24 @@ std::optional<simdjson::dom::element> relationship_first(simdjson::dom::element 
     return resolve(map, json::str(*reference, "type"), json::str(*reference, "id"));
 }
 
+std::string relationship_reference_id(simdjson::dom::element resource,
+                                      std::string_view relationship)
+{
+    const auto relationships = json::field(resource, "relationships");
+    if (!relationships)
+        return {};
+    const auto relation = json::field(*relationships, relationship);
+    if (!relation)
+        return {};
+    const auto data = json::array(*relation, "data");
+    if (!data)
+        return {};
+    const auto reference = json::first(*data);
+    if (!reference)
+        return {};
+    return json::str(*reference, "id");
+}
+
 std::string artwork_files_href(simdjson::dom::element artwork_resource)
 {
     const auto attributes = json::field(artwork_resource, "attributes");

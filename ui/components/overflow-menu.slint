@@ -24,6 +24,7 @@ export component OverflowMenu inherits Rectangle {
     }
 
     menu := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
         x: root.width - self.width;
         y: root.height + Theme.spacing-xs;
         width: Theme.menu-width;
@@ -41,8 +42,8 @@ export component OverflowMenu inherits Rectangle {
                     text: entry.text;
                     danger: entry.danger;
                     clicked => {
-                        menu.close();
                         root.selected(i);
+                        menu.close();
                     }
                 }
             }

@@ -71,9 +71,6 @@ export global Library {
     in-out property <string> active-id;
     in-out property <bool> loading: false;
     in-out property <string> error;
-
-    callback playlist-activated(string);
-    callback folder-activated(string);
 }
 
 export global Navigation {
@@ -271,6 +268,19 @@ export global LibraryPlaylistsView {
     callback filter-changed(string);
 }
 
+export global LibraryFolderView {
+    in-out property <string> folder-id;
+    in-out property <string> title;
+    in-out property <[MediaCardRef]> cards;
+    in-out property <[LibraryGridRow]> rows;
+    in-out property <int> columns: 5;
+    in-out property <string> filter;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+    callback columns-changed(int);
+    callback filter-changed(string);
+}
+
 export global Notifier {
     in-out property <string> message;
     in-out property <bool> visible: false;
@@ -279,15 +289,19 @@ export global Notifier {
 export global PlaylistEditor {
     in-out property <bool> visible: false;
     in-out property <bool> editing: false;
+    in-out property <bool> folder-mode: false;
     in-out property <bool> busy: false;
     in-out property <string> name;
     in-out property <string> description;
+    in-out property <string> folder-id: "";
     in-out property <bool> is-public: false;
     in-out property <string> error;
     callback confirmed();
 
     public function start-create() {
         editing = false;
+        folder-mode = false;
+        folder-id = "";
         name = "";
         description = "";
         is-public = false;
@@ -296,8 +310,20 @@ export global PlaylistEditor {
         visible = true;
     }
 
+    public function start-create-in-folder(id: string) {
+        start-create();
+        folder-id = id;
+    }
+
+    public function start-create-folder() {
+        start-create();
+        folder-mode = true;
+    }
+
     public function start-edit() {
         editing = true;
+        folder-mode = false;
+        folder-id = "";
         name = PlaylistView.title;
         description = PlaylistView.description;
         is-public = PlaylistView.is-public;

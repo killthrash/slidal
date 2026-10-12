@@ -198,6 +198,7 @@ Playlist Playlist::from_v2(simdjson::dom::element resource, const IncludedMap &i
         playlist.share_url = "https://listen.tidal.com/playlist/" + playlist.id;
 
     playlist.cover_id = artwork_id(resource, "coverArt", included);
+    playlist.owner_id = relationship_reference_id(resource, "owners");
 
     if (const auto owner = relationship_first(resource, "ownerProfiles", included)) {
         if (const auto attributes = json::field(*owner, "attributes"))

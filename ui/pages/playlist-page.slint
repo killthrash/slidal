@@ -7,7 +7,8 @@ import { ActionButton } from "../components/action-button.slint";
 import { CopyLinkButton } from "../components/copy-link-button.slint";
 import { CoverArt } from "../components/cover-art.slint";
 import { LinkText } from "../components/link-text.slint";
-import { OverflowMenu } from "../components/overflow-menu.slint";
+import { MenuItem } from "../components/menu-item.slint";
+import { PopupPanel } from "../components/popup-panel.slint";
 import { SearchBar } from "../components/search-bar.slint";
 import { SongListView } from "../components/song-list-view.slint";
 import { LoadState } from "../components/load-state.slint";
@@ -210,27 +211,59 @@ export component PlaylistPage inherits Rectangle {
                 share(url) => { root.share(url); }
             }
 
-            OverflowMenu {
-                label: "More actions";
-                icon-commands: Icons.more-horizontal;
-                entries: PlaylistView.is-owned
-                    ? [
-                        { text: "Add to queue", danger: false },
-                        { text: "Copy playlist link", danger: false },
-                        { text: "Delete playlist", danger: true }
-                    ]
-                    : [
-                        { text: "Add to queue", danger: false },
-                        { text: "Copy playlist link", danger: false }
-                    ];
-                selected(index) => {
-                    if index == 0 {
-                        root.add-to-queue();
-                    } else if index == 1 {
-                        copy-link.copy();
-                    } else if PlaylistView.is-owned {
-                        root.delete-playlist();
+            more-menu-wrap := Rectangle {
+                width: Theme.control-md;
+                height: Theme.control-md;
+
+                more-menu := ActionButton {
+                    icon-only: true;
+                    icon-commands: Icons.more-horizontal;
+                    label: "More actions";
+                    is-active: more-popup.is-open;
+                    clicked => { more-popup.show(); }
+                }
+
+                more-popup := PopupWindow {
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+                    x: more-menu-wrap.width - self.width;
+                    y: more-menu-wrap.height + Theme.spacing-xs;
+                    width: Theme.menu-width;
+                    height: more-menu-layout.preferred-height;
+
+                PopupPanel {
+                    width: 100%;
+                    height: 100%;
+
+                    more-menu-layout := VerticalLayout {
+                        padding: Theme.spacing-sm;
+                        spacing: Theme.spacing-xs;
+
+                        MenuItem {
+                            text: "Add to queue";
+                            clicked => {
+                                root.add-to-queue();
+                                more-popup.close();
+                            }
+                        }
+
+                        MenuItem {
+                            text: "Copy playlist link";
+                            clicked => {
+                                copy-link.copy();
+                                more-popup.close();
+                            }
+                        }
+
+                        if PlaylistView.is-owned : MenuItem {
+                            text: "Delete playlist";
+                            danger: true;
+                            clicked => {
+                                root.delete-playlist();
+                                more-popup.close();
+                            }
+                        }
                     }
+                }
                 }
             }
         }

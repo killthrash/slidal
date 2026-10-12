@@ -215,6 +215,8 @@ MainWindowLogic::MainWindowLogic(slint::ComponentHandle<MainWindow> window)
             artists_.open(id);
         else if (kind == 2)
             library_.select(id);
+        else if (kind == 4)
+            library_pages_.open_folder(id);
     });
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
@@ -239,6 +241,14 @@ MainWindowLogic::MainWindowLogic(slint::ComponentHandle<MainWindow> window)
         dismiss_search();
         library_pages_.open(id);
     });
+    window_->on_move_playlist_to_folder(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
+            playlists_.move_to_folder(std::string{playlist_id}, std::string{folder_id});
+        });
+    window_->on_remove_playlist_from_folder(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
+            playlists_.remove_from_folder(std::string{playlist_id}, std::string{folder_id});
+        });
     window_->on_open_playlist([this](const slint::SharedString &id, const slint::SharedString &) {
         dismiss_search();
         library_.select(id);
@@ -318,6 +328,12 @@ MainWindowLogic::MainWindowLogic(slint::ComponentHandle<MainWindow> window)
     window_->global<LibraryPlaylistsView>().on_filter_changed(
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::k_kind_playlists, std::string{text});
+        });
+    window_->global<LibraryFolderView>().on_columns_changed(
+        [this](int columns) { library_pages_.set_columns(LibraryPagesController::k_kind_folder, columns); });
+    window_->global<LibraryFolderView>().on_filter_changed(
+        [this](const slint::SharedString &text) {
+            library_pages_.set_filter(LibraryPagesController::k_kind_folder, std::string{text});
         });
 
     restore_session();

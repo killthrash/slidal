@@ -8,8 +8,10 @@ export component MediaGrid inherits Rectangle {
     in property <[MediaCardRef]> cards;
     in property <[LibraryGridRow]> rows;
     in property <length> bottom-inset: 100px;
+    in property <bool> menu-enabled: false;
 
     callback activated(int);
+    callback menu-requested(int, length, length);
 
     private property <length> row-height: Theme.card-width + 56px + Theme.spacing-md;
 
@@ -44,8 +46,13 @@ export component MediaGrid inherits Rectangle {
                             subtitle: root.cards[row.from + k].subtitle;
                             cover: root.cards[row.from + k].cover;
                             kind: root.cards[row.from + k].kind;
+                            menu-enabled: root.menu-enabled;
 
                             activated => { root.activated(row.from + k); }
+                            menu-requested => {
+                                root.menu-requested(row.from + k, self.absolute-position.x,
+                                                    self.absolute-position.y);
+                            }
                         }
                     }
                 }

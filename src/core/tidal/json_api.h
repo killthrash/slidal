@@ -23,6 +23,9 @@ using IncludedMap = std::unordered_map<std::string, simdjson::dom::element>;
                                                                        std::string_view relationship,
                                                                        const IncludedMap &map);
 
+[[nodiscard]] std::string relationship_reference_id(simdjson::dom::element resource,
+                                                    std::string_view relationship);
+
 [[nodiscard]] std::string artwork_files_href(simdjson::dom::element artwork_resource);
 
 [[nodiscard]] std::string artwork_id(simdjson::dom::element resource,

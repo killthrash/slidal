@@ -37,6 +37,35 @@ std::string fetch(const TokenStore &tokens, const Route &route,
     return response.text;
 }
 
+struct MutationResult {
+    long status{0};
+    std::string body;
+};
+
+enum class verb { post, patch, del };
+
+MutationResult mutate(const TokenStore &tokens, verb method, const Route &route,
+                      const std::string &body)
+{
+    cpr::Url url{std::string{route.base} + std::string{route.path}};
+    cpr::Header headers{{"Accept", std::string{route.accept}},
+                        {"User-Agent", "slidal-probe/1.0"},
+                        {"Authorization", "Bearer " + tokens.access_token()}};
+    if (!body.empty()) {
+        headers["Content-Type"]    = std::string{routes::jsonapi_accept};
+        headers["Idempotency-Key"] = generate_uuid();
+    }
+    cpr::Body payload{body};
+
+    cpr::Response response;
+    switch (method) {
+    case verb::post: response = cpr::Post(url, headers, payload); break;
+    case verb::patch: response = cpr::Patch(url, headers, payload); break;
+    case verb::del: response = cpr::Delete(url, headers, payload); break;
+    }
+    return {response.status_code, response.text};
+}
+
 } // namespace
 
 int probe_playlists()
@@ -99,6 +128,151 @@ int probe_user_playlists_raw()
                                     {"include", "items.coverArt, items.owners, items.ownerProfiles"}});
     std::printf("%s\n", body.c_str());
     return 0;
+}
+
+int probe_folder_raw(const std::string &folder_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::folder_items(folder_id),
+                                   {{"include", "items.coverArt, items.owners, items.ownerProfiles"},
+                                    {"sort", "-lastModifiedAt"}});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+int probe_raw_path(const std::string &path)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const Route route{routes::openapi_base, path, routes::jsonapi_accept, true, {}};
+    const std::string body = fetch(tokens, route, {});
+    std::printf("%s\n", body.c_str());
+    return 0;
+}
+
+std::string user_collection_id(const TokenStore &tokens)
+{
+    const Route route{routes::openapi_base, "userCollectionPlaylists/me", routes::jsonapi_accept, true,
+                      {}};
+    const std::string body = fetch(tokens, route, {});
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return {};
+
+    simdjson::dom::element data;
+    const char *id = nullptr;
+    if (root["data"].get(data) != simdjson::SUCCESS
+        || data["id"].get_c_str().get(id) != simdjson::SUCCESS)
+        return {};
+    return std::string{id};
+}
+
+int probe_folder_create(const std::string &name)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string collection_id = user_collection_id(tokens);
+    if (collection_id.empty()) {
+        std::printf("could not resolve userCollectionPlaylists id\n");
+        return 1;
+    }
+    std::printf("resolved userCollectionPlaylists id = %s\n", collection_id.c_str());
+
+    const std::string body = "{\"data\":{\"type\":\"userCollectionFolders\",\"attributes\":{\"name\":\""
+        + name + "\"},\"relationships\":{\"userCollection\":{\"data\":{\"type\":"
+        "\"userCollectionPlaylists\",\"id\":\"" + collection_id + "\"}}}}}";
+
+    const MutationResult result = mutate(tokens, verb::post, routes::folder_create(), body);
+    std::printf("POST userCollectionFolders -> HTTP %ld\n%s\n", result.status, result.body.c_str());
+    return result.status / 100 == 2 ? 0 : 1;
+}
+
+int probe_folder_delete(const std::string &folder_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const Route route{routes::openapi_base, "userCollectionFolders/" + folder_id,
+                      routes::jsonapi_accept, true, {}};
+    const MutationResult result = mutate(tokens, verb::del, route, "");
+    std::printf("DELETE userCollectionFolders -> HTTP %ld\n%s\n", result.status,
+                result.body.c_str());
+    return result.status / 100 == 2 ? 0 : 1;
+}
+
+int probe_folder_add(const std::string &folder_id, const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = "{\"data\":[{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\"}]}";
+    const MutationResult result = mutate(tokens, verb::post, routes::folder_items(folder_id), body);
+    std::printf("POST folder items -> HTTP %ld\n%s\n", result.status, result.body.c_str());
+    return result.status / 100 == 2 ? 0 : 1;
+}
+
+int probe_playlist_create(const std::string &name)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = "{\"data\":{\"type\":\"playlists\",\"attributes\":{\"name\":\""
+        + name + "\"}}}";
+    const MutationResult result = mutate(tokens, verb::post, routes::playlist_create(), body);
+    std::printf("POST playlists -> HTTP %ld\n%s\n", result.status, result.body.c_str());
+    return result.status / 100 == 2 ? 0 : 1;
+}
+
+int probe_playlist_delete(const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const MutationResult result = mutate(tokens, verb::del, routes::playlist(playlist_id), "");
+    std::printf("DELETE playlists/%s -> HTTP %ld\n%s\n", playlist_id.c_str(), result.status,
+                result.body.c_str());
+    return result.status / 100 == 2 ? 0 : 1;
+}
+
+int probe_folder_remove(const std::string &folder_id, const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = "{\"data\":[{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\"}]}";
+    const MutationResult result = mutate(tokens, verb::del, routes::folder_items(folder_id), body);
+    std::printf("DELETE folder items -> HTTP %ld\n%s\n", result.status, result.body.c_str());
+    return result.status / 100 == 2 ? 0 : 1;
 }
 
 int probe_playlist_raw(const std::string &playlist_id)
@@ -558,6 +732,30 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "playlist-raw")
         return probe_playlist_raw(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "folder-raw")
+        return probe_folder_raw(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "raw-path")
+        return probe_raw_path(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "folder-create")
+        return probe_folder_create(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "folder-delete")
+        return probe_folder_delete(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "playlist-create")
+        return probe_playlist_create(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "playlist-delete")
+        return probe_playlist_delete(argv[2]);
+
+    if (argc > 3 && std::string{argv[1]} == "folder-add")
+        return probe_folder_add(argv[2], argv[3]);
+
+    if (argc > 3 && std::string{argv[1]} == "folder-remove")
+        return probe_folder_remove(argv[2], argv[3]);
 
     if (argc > 1 && std::string{argv[1]} == "user-playlists-raw")
         return probe_user_playlists_raw();

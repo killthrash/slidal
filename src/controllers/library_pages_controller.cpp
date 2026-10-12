@@ -43,6 +43,8 @@ void with_card_global(slint::ComponentHandle<MainWindow> &window, int kind, Fn &
         fn(window->global<LibraryAlbumsView>());
     else if (kind == LibraryPagesController::k_kind_profiles)
         fn(window->global<LibraryProfilesView>());
+    else if (kind == LibraryPagesController::k_kind_folder)
+        fn(window->global<LibraryFolderView>());
     else
         fn(window->global<LibraryPlaylistsView>());
 }
@@ -231,38 +233,69 @@ void LibraryPagesController::fetch_cards_page(
 
 void LibraryPagesController::open_playlists()
 {
-    window_->global<Navigation>().set_page(slint::SharedString{"library-playlists"});
+    start_snapshot_view(k_kind_playlists, "library-playlists");
+}
 
-    CardView &view = views_[k_kind_playlists];
+void LibraryPagesController::open_folder(std::string_view id)
+{
+    folder_id_ = std::string{id};
+    start_snapshot_view(k_kind_folder, "folder");
+
+    window_->global<LibraryFolderView>().set_folder_id(slint::SharedString{folder_id_});
+    window_->global<LibraryFolderView>().set_title(slint::SharedString{folder_title(folder_id_)});
+}
+
+void LibraryPagesController::refresh_current()
+{
+    const std::string page{window_->global<Navigation>().get_page()};
+    if (page == "library-playlists")
+        open_playlists();
+    else if (page == "folder")
+        open_folder(folder_id_);
+}
+
+void LibraryPagesController::start_snapshot_view(int kind, std::string_view page_id)
+{
+    window_->global<Navigation>().set_page(slint::SharedString{page_id});
+
+    CardView &view = views_[kind];
     ++view.generation;
-    with_card_global(window_, k_kind_playlists,
+    with_card_global(window_, kind,
                      [&](auto &global)
                      {
                          view.columns = global.get_columns();
                          view.filter  = std::string{global.get_filter()};
                      });
-    reset_cards(k_kind_playlists);
+    reset_cards(kind);
 
-    fetch_playlists_page({}, std::make_shared<tidal::LibrarySnapshot>());
+    SnapshotSource source = kind == k_kind_folder
+        ? SnapshotSource{tidal::routes::folder_items(folder_id_),
+                         {{"sort", "-lastModifiedAt"},
+                          {"include", "items.coverArt, items.owners, items.ownerProfiles"}}}
+        : SnapshotSource{tidal::routes::user_playlists(),
+                         {{"collectionView", "FOLDERS"},
+                          {"sort", "-lastModifiedAt"},
+                          {"include", "items.coverArt, items.owners, items.ownerProfiles"}}};
+
+    fetch_snapshot_page(kind, std::move(source), {}, std::make_shared<tidal::LibrarySnapshot>());
 }
 
-void LibraryPagesController::fetch_playlists_page(std::string cursor,
-                                                  std::shared_ptr<tidal::LibrarySnapshot> accumulated)
+void LibraryPagesController::fetch_snapshot_page(
+    int kind, SnapshotSource source, std::string cursor,
+    std::shared_ptr<tidal::LibrarySnapshot> accumulated)
 {
-    tidal::Params params = {
-        {"collectionView", "FOLDERS"},
-        {"sort", "-lastModifiedAt"},
-        {"include", "items.coverArt, items.owners, items.ownerProfiles"},
-    };
+    tidal::Params params = source.params;
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
 
-    const std::uint64_t generation = views_[k_kind_playlists].generation;
+    const std::uint64_t generation = views_[kind].generation;
     client_.get_json<tidal::LibrarySnapshot>(
-        tidal::routes::user_playlists(), std::move(params), tidal::parse_library,
-        [this, generation, accumulated](tidal::LibrarySnapshot snapshot)
+        source.route, std::move(params), tidal::parse_library,
+        // copy-capture, not move: source.route is also an argument of this call,
+        // and moving source first leaves the copied Route with an empty path.
+        [this, kind, generation, accumulated, source](tidal::LibrarySnapshot snapshot)
         {
-            if (generation != views_[k_kind_playlists].generation)
+            if (generation != views_[kind].generation)
                 return;
 
             const std::size_t received = snapshot.playlists.size() + snapshot.folders.size();
@@ -274,35 +307,36 @@ void LibraryPagesController::fetch_playlists_page(std::string cursor,
                                         std::make_move_iterator(snapshot.folders.end()));
 
             if (received > 0 && !snapshot.next_cursor.empty()) {
-                fetch_playlists_page(std::move(snapshot.next_cursor), std::move(accumulated));
+                fetch_snapshot_page(kind, source, std::move(snapshot.next_cursor),
+                                    std::move(accumulated));
                 return;
             }
 
-            apply_playlists(std::move(*accumulated));
+            apply_snapshot(kind, std::move(*accumulated));
         },
-        [this, generation, accumulated](tidal::Error error)
+        [this, kind, generation, accumulated](tidal::Error error)
         {
-            if (generation != views_[k_kind_playlists].generation)
+            if (generation != views_[kind].generation)
                 return;
 
             if (!accumulated->playlists.empty() || !accumulated->folders.empty()) {
-                apply_playlists(std::move(*accumulated));
+                apply_snapshot(kind, std::move(*accumulated));
                 return;
             }
 
-            with_card_global(window_, k_kind_playlists,
+            with_card_global(window_, kind,
                              [&](auto &global)
                              {
                                  global.set_loading(false);
                                  global.set_error(
                                      error.message.empty()
-                                         ? slint::SharedString{"Could not load playlists"}
+                                         ? slint::SharedString{"Could not load collection"}
                                          : slint::SharedString{error.message});
                              });
         });
 }
 
-void LibraryPagesController::apply_playlists(tidal::LibrarySnapshot snapshot)
+void LibraryPagesController::apply_snapshot(int kind, tidal::LibrarySnapshot snapshot)
 {
     std::vector<tidal::MediaCard> cards;
     cards.reserve(snapshot.folders.size() + snapshot.playlists.size());
@@ -326,8 +360,22 @@ void LibraryPagesController::apply_playlists(tidal::LibrarySnapshot snapshot)
         cards.push_back(std::move(card));
     }
 
-    views_[k_kind_playlists].all = std::move(cards);
-    publish_cards(k_kind_playlists);
+    views_[kind].all = std::move(cards);
+    publish_cards(kind);
+}
+
+std::string LibraryPagesController::folder_title(const std::string &id) const
+{
+    const auto folders = window_->global<Library>().get_folders();
+    if (!folders)
+        return {};
+
+    for (std::size_t index = 0; index < folders->row_count(); ++index) {
+        const FolderRef row = folders->row_data(index).value();
+        if (std::string_view{row.id} == id)
+            return std::string{row.title};
+    }
+    return {};
 }
 
 void LibraryPagesController::publish_cards(int kind)

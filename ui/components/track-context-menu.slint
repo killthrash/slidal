@@ -6,6 +6,7 @@ import { MenuItem } from "menu-item.slint";
 import { PopupPanel } from "popup-panel.slint";
 
 export component TrackContextMenu inherits PopupWindow {
+    close-policy: PopupClosePolicy.close-on-click-outside;
     in property <Song> song;
     in property <bool> removable: false;
     in property <string> remove-label: "Remove";
