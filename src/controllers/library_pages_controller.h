@@ -26,7 +26,7 @@ public:
     static constexpr int k_kind_folder    = 3;
 
     LibraryPagesController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                           CoverLoader &covers, slint::ComponentHandle<MainWindow> window);
+                           CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     void open(std::string_view id);
     void open_folder(std::string_view id);
@@ -70,7 +70,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     std::array<CardView, 4> views_;
     std::string folder_id_;
     std::uint64_t tracks_generation_{0};

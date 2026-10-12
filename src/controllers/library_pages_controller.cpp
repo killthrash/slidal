@@ -37,7 +37,7 @@ std::string track_count_text(int count)
 }
 
 template<typename Fn>
-void with_card_global(slint::ComponentHandle<MainWindow> &window, int kind, Fn &&fn)
+void with_card_global(slint::ComponentHandle<AppWindow> &window, int kind, Fn &&fn)
 {
     if (kind == LibraryPagesController::k_kind_albums)
         fn(window->global<LibraryAlbumsView>());
@@ -54,7 +54,7 @@ void with_card_global(slint::ComponentHandle<MainWindow> &window, int kind, Fn &
 LibraryPagesController::LibraryPagesController(tidal::TidalClient &client,
                                                tidal::FavoritesService &favorites,
                                                CoverLoader &covers,
-                                               slint::ComponentHandle<MainWindow> window)
+                                               slint::ComponentHandle<AppWindow> window)
     : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window))
 {
 }

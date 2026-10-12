@@ -20,7 +20,7 @@ std::shared_ptr<slint::VectorModel<HomeModuleRef>> no_modules()
 } // namespace
 
 ExploreController::ExploreController(tidal::TidalClient &client, CoverLoader &covers,
-                                     slint::ComponentHandle<MainWindow> window)
+                                     slint::ComponentHandle<AppWindow> window)
     : feed_(client, covers, std::string{k_explore_page_type}), window_(std::move(window))
 {
 }

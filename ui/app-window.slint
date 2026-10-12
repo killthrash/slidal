@@ -3,6 +3,7 @@ import { Icons } from "icons.slint";
 import { SearchBar } from "components/search-bar.slint";
 import { SearchPopup } from "components/search-popup.slint";
 import { TitleBarButton } from "components/title-bar-button.slint";
+import { IconButton } from "components/icon-button.slint";
 import { Sidebar } from "components/sidebar.slint";
 import { LibraryMenu } from "components/library-menu.slint";
 import { RailTooltip } from "components/rail-tooltip.slint";
@@ -22,10 +23,10 @@ import { SearchResultsPage } from "pages/search-page.slint";
 import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 
-import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef } from "state.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef }
+import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState } from "state.slint";
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState }
 
-export component MainWindow inherits Window {
+export component AppWindow inherits Window {
     no-frame: true;
     title: "Slidal";
     background: transparent;
@@ -177,7 +178,34 @@ export component MainWindow inherits Window {
                         double-clicked => { root.maximized = !root.maximized; }
                     }
                     HorizontalLayout {
-                        padding-left: Theme.spacing-md;
+                        cross-axis-alignment: center;
+                        padding-left: Theme.spacing-sm;
+                        spacing: Theme.spacing-sm;
+
+                        IconButton {
+                            label: "Toggle sidebar";
+                            icon-commands: Icons.sidebar-collapse;
+                            icon-viewbox: 640;
+                            radius: Theme.radius-l;
+                            clicked => { SidebarState.collapsed = !SidebarState.collapsed; }
+                        }
+                        IconButton {
+                            label: "Back";
+                            icon-commands: Icons.arrow-left;
+                            icon-viewbox: 640;
+                            radius: Theme.radius-l;
+                            is-disabled: !Navigation.can-go-back;
+                            clicked => { Navigation.back(); }
+                        }
+                        IconButton {
+                            label: "Forward";
+                            icon-commands: Icons.arrow-right;
+                            icon-viewbox: 640;
+                            radius: Theme.radius-l;
+                            is-disabled: !Navigation.can-go-forward;
+                            clicked => { Navigation.forward(); }
+                        }
+
                         Text {
                             text: root.title;
                             font-size: Theme.small-size;
@@ -213,7 +241,7 @@ export component MainWindow inherits Window {
                     top-search := SearchBar {
                         y: (parent.height - self.height) / 2;
                         x: (parent.width - self.width) / 2;
-                        width: parent.width / 2;
+                        width: parent.width / 3;
 
                         edited(text) => {
                             search-keynav = false;
@@ -388,7 +416,7 @@ export component MainWindow inherits Window {
                         visible: Navigation.page == "artist-top-tracks";
                         bottom-inset: root.page-bottom-inset;
 
-                        back-to-artist => { Navigation.page = "artist"; }
+                        back-to-artist => { Navigation.back(); }
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                         open-album(album-id, album) => { root.open-album(album-id, album); }
                         track-favorite-changed(track-id, is-favorite) => {

@@ -6,12 +6,16 @@ export component IconButton inherits Clickable {
     in property <int> icon-viewbox: 16;
     in property <string> label;
     in property <bool> is-active: false;
+    in property <bool> is-disabled: false;
     in property <bool> prominent: false;
     in property <bool> compact: false;
     in property <bool> flat: false;
     in property <color> active-color: Theme.accent-bright;
     in property <color> idle-color: Theme.text-secondary;
     in property <string> badge-text: "";
+    in property <length> radius: Theme.radius-m;
+
+    interactive: !root.is-disabled;
 
     private property <length> size:
         root.compact
@@ -24,7 +28,7 @@ export component IconButton inherits Clickable {
 
     width: self.size;
     height: self.size;
-    border-radius: root.prominent ? self.height / 2 : Theme.radius-m;
+    border-radius: root.prominent ? self.height / 2 : root.radius;
     border-width: 1px;
     border-color: root.has-focus ? Theme.accent-dim : transparent;
     background: root.flat
@@ -38,6 +42,7 @@ export component IconButton inherits Clickable {
 
     accessible-role: button;
     accessible-label: root.label;
+    accessible-enabled: !root.is-disabled;
     accessible-action-default => { root.clicked(); }
 
     Path {

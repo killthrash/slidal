@@ -19,7 +19,7 @@ namespace slidal {
 class ArtistController {
 public:
     ArtistController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                     CoverLoader &covers, slint::ComponentHandle<MainWindow> window);
+                     CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     void open(std::string_view artist_id);
     void open_top_tracks(std::string_view artist_id);
@@ -51,7 +51,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     std::uint64_t generation_{0};
     std::uint64_t top_tracks_generation_{0};
 };

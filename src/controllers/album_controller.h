@@ -19,7 +19,7 @@ namespace slidal {
 class AlbumController {
 public:
     AlbumController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                    CoverLoader &covers, slint::ComponentHandle<MainWindow> window);
+                    CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     void open(std::string_view album_id);
     void set_track_favorite(int track_id, bool favorite);
@@ -40,7 +40,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     std::uint64_t generation_{0};
 };
 

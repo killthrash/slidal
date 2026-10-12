@@ -84,7 +84,7 @@ Track ui_track(const tidal::Track &track)
 
 PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                                    CoverLoader &covers, Dispatcher dispatch,
-                                   slint::ComponentHandle<MainWindow> window)
+                                   slint::ComponentHandle<AppWindow> window)
     : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window)),
       engine_(std::move(dispatch))
 {

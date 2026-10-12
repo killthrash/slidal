@@ -43,16 +43,6 @@ export component Sidebar inherits Rectangle {
         spacing: Theme.spacing-xs;
 
         SideRow {
-            title: "";
-            rail-enabled: false;
-            compact: root.collapsed;
-            icon-commands: root.collapsed ? Icons.chevron-right : Icons.chevron-left;
-            activated => {
-                SidebarState.collapsed = !SidebarState.collapsed;
-            }
-        }
-
-        SideRow {
             title: "Music";
             icon-commands: Icons.music-note;
             compact: root.collapsed;

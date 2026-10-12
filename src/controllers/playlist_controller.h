@@ -16,7 +16,7 @@ class LibraryPagesController;
 
 class PlaylistController {
 public:
-    PlaylistController(tidal::TidalClient &client, slint::ComponentHandle<MainWindow> window,
+    PlaylistController(tidal::TidalClient &client, slint::ComponentHandle<AppWindow> window,
                        LibraryController &library, LibraryPagesController &library_pages);
 
     void toggle_visibility();
@@ -37,7 +37,7 @@ private:
     void notify_failure(const tidal::Error &error, std::string_view fallback);
 
     tidal::TidalClient &client_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     LibraryController &library_;
     LibraryPagesController &library_pages_;
     std::string collection_id_;

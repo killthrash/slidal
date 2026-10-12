@@ -18,7 +18,7 @@ std::shared_ptr<slint::VectorModel<HomeModuleRef>> no_modules()
 } // namespace
 
 HomeController::HomeController(tidal::TidalClient &client, CoverLoader &covers,
-                               slint::ComponentHandle<MainWindow> window)
+                               slint::ComponentHandle<AppWindow> window)
     : feed_(client, covers, std::string{k_home_page_type}), window_(std::move(window))
 {
 }

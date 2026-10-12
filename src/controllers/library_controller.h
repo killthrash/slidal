@@ -20,7 +20,7 @@ namespace slidal {
 class LibraryController {
 public:
     LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                      CoverLoader &covers, slint::ComponentHandle<MainWindow> window);
+                      CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     void refresh();
     void clear();
@@ -46,7 +46,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     std::vector<tidal::Playlist> playlists_;
     std::unordered_map<std::string, std::vector<Song>> items_cache_;
     std::string user_id_;

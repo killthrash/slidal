@@ -75,6 +75,10 @@ export global Library {
 
 export global Navigation {
     in-out property <string> page: "home";
+    in-out property <bool> can-go-back: false;
+    in-out property <bool> can-go-forward: false;
+    callback back();
+    callback forward();
 }
 
 export global Player {

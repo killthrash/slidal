@@ -62,7 +62,7 @@ std::shared_ptr<slint::VectorModel<MediaCardRef>> empty_cards()
 } // namespace
 
 AlbumController::AlbumController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                                 CoverLoader &covers, slint::ComponentHandle<MainWindow> window)
+                                 CoverLoader &covers, slint::ComponentHandle<AppWindow> window)
     : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window))
 {
 }

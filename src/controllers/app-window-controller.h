@@ -18,27 +18,51 @@
 #include "core/tidal/favorites.h"
 #include "core/tidal/token_store.h"
 
+#include <string>
+#include <vector>
+
 namespace slidal {
 
-class MainWindowLogic {
+class AppWindowController {
 public:
-    explicit MainWindowLogic(slint::ComponentHandle<MainWindow> window);
-    ~MainWindowLogic();
+    explicit AppWindowController(slint::ComponentHandle<AppWindow> window);
+    ~AppWindowController();
 
-    MainWindowLogic(const MainWindowLogic &) = delete;
-    MainWindowLogic &operator=(const MainWindowLogic &) = delete;
+    AppWindowController(const AppWindowController &) = delete;
+    AppWindowController &operator=(const AppWindowController &) = delete;
 
 private:
+    struct NavEntry {
+        enum Kind {
+            Home,
+            Explore,
+            Uploads,
+            Album,
+            Artist,
+            ArtistTopTracks,
+            Playlist,
+            Search,
+            LibraryCollection,
+            Folder,
+        };
+        Kind kind{Home};
+        std::string str_param;
+    };
+
     void restore_session();
     void open_home();
     void sign_in();
     void open_profile();
     void sign_out();
     void dismiss_search();
+    void open_entry(const NavEntry &entry, bool push);
+    void go_back();
+    void go_forward();
+    void update_nav_flags();
     [[nodiscard]] std::function<void(std::optional<tidal::Error>)> favorite_done();
     void notify_favorite_error(const tidal::Error &error);
 
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     tidal::TokenStore tokens_;
     tidal::TidalClient client_;
     tidal::FavoritesService favorites_;
@@ -54,6 +78,9 @@ private:
     HomeController home_;
     ExploreController explore_;
     UploadsController uploads_;
+
+    std::vector<NavEntry> history_;
+    int history_cursor_{-1};
 };
 
 } // namespace slidal

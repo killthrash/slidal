@@ -13,7 +13,7 @@ namespace slidal {
 class UploadsController {
 public:
     UploadsController(tidal::TidalClient &client, CoverLoader &covers,
-                      slint::ComponentHandle<MainWindow> window);
+                      slint::ComponentHandle<AppWindow> window);
 
     void open();
     void clear();
@@ -24,7 +24,7 @@ private:
     void fail(slint::SharedString error);
 
     DynamicFeedLoader feed_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
 };
 
 } // namespace slidal

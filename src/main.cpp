@@ -1,4 +1,4 @@
-#include "main-window-logic.h"
+#include "controllers/app-window-controller.h"
 #include "app-window.h"
 #include <slint.h>
 #include <windows.h>
@@ -42,8 +42,8 @@ int main(int argc, char **argv)
 {
     SetEnvironmentVariableA("SLINT_BACKEND", "winit-skia");
 
-    auto ui = MainWindow::create();
-    slidal::MainWindowLogic logic(ui);
+    auto ui = AppWindow::create();
+    slidal::AppWindowController logic(ui);
 
     ui->show();
 

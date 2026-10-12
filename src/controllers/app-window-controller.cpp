@@ -1,4 +1,4 @@
-#include "main-window-logic.h"
+#include "app-window-controller.h"
 
 #include "core/clipboard.h"
 #include "core/tidal/auth.h"
@@ -155,7 +155,7 @@ class LoginService
 
 } // namespace
 
-MainWindowLogic::MainWindowLogic(slint::ComponentHandle<MainWindow> window)
+AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window)
     : window_(std::move(window)),
       client_(tokens_, dispatch_to_ui),
       favorites_(client_),
@@ -180,66 +180,57 @@ MainWindowLogic::MainWindowLogic(slint::ComponentHandle<MainWindow> window)
     window_->on_logout([this]() { sign_out(); });
     window_->on_share_url([](const slint::SharedString &url) { copy_text_to_clipboard(url); });
     window_->on_activate([this](const slint::SharedString &id) {
-        dismiss_search();
         if (std::string_view(id) == k_home_nav_id) {
-            open_home();
+            open_entry({NavEntry::Home}, true);
             return;
         }
         if (std::string_view(id) == k_explore_nav_id) {
-            explore_.open();
+            open_entry({NavEntry::Explore}, true);
             return;
         }
         if (std::string_view(id) == k_uploads_nav_id) {
-            uploads_.open();
+            open_entry({NavEntry::Uploads}, true);
             return;
         }
-        library_.select(id);
+        open_entry({NavEntry::Playlist, std::string{id}}, true);
     });
     window_->on_open_album([this](int album_id, const slint::SharedString &) {
-        dismiss_search();
-        albums_.open(std::to_string(album_id));
+        open_entry({NavEntry::Album, std::to_string(album_id)}, true);
     });
     window_->on_open_artist([this](int artist_id, const slint::SharedString &) {
-        dismiss_search();
-        artists_.open(std::to_string(artist_id));
+        open_entry({NavEntry::Artist, std::to_string(artist_id)}, true);
     });
     window_->on_open_artist_top_tracks([this] {
-        dismiss_search();
-        artists_.open_top_tracks(window_->global<ArtistView>().get_artist_id());
+        open_entry({NavEntry::ArtistTopTracks, std::string{window_->global<ArtistView>().get_artist_id()}}, true);
     });
     window_->on_open_card([this](int kind, const slint::SharedString &id) {
-        dismiss_search();
-        if (kind == 0)
-            albums_.open(id);
-        else if (kind == 1)
-            artists_.open(id);
-        else if (kind == 2)
-            library_.select(id);
-        else if (kind == 4)
-            library_pages_.open_folder(id);
+        switch (kind) {
+        case 0: open_entry({NavEntry::Album, std::string{id}}, true); break;
+        case 1: open_entry({NavEntry::Artist, std::string{id}}, true); break;
+        case 2: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
+        case 4: open_entry({NavEntry::Folder, std::string{id}}, true); break;
+        }
     });
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
     window_->on_search_cleared([this]() { search_.clear(); });
     window_->on_search_hit([this](int kind, const slint::SharedString &id) {
-        if (kind == 0)
-            albums_.open(id);
-        else if (kind == 1)
-            artists_.open(id);
-        else if (kind == 2)
-            library_.select(id);
-        else if (kind == 3)
+        switch (kind) {
+        case 0: open_entry({NavEntry::Album, std::string{id}}, true); break;
+        case 1: open_entry({NavEntry::Artist, std::string{id}}, true); break;
+        case 2: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
+        case 3:
             if (const auto track = search_.hit_track(id))
                 player_.play_track(*track);
+            break;
+        }
     });
     window_->on_open_search_results(
         [this](const slint::SharedString &query) {
-            dismiss_search();
-            search_.open_results(query);
+            open_entry({NavEntry::Search, std::string{query}}, true);
         });
     window_->on_open_library([this](const slint::SharedString &id) {
-        dismiss_search();
-        library_pages_.open(id);
+        open_entry({NavEntry::LibraryCollection, std::string{id}}, true);
     });
     window_->on_move_playlist_to_folder(
         [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
@@ -250,9 +241,10 @@ MainWindowLogic::MainWindowLogic(slint::ComponentHandle<MainWindow> window)
             playlists_.remove_from_folder(std::string{playlist_id}, std::string{folder_id});
         });
     window_->on_open_playlist([this](const slint::SharedString &id, const slint::SharedString &) {
-        dismiss_search();
-        library_.select(id);
+        open_entry({NavEntry::Playlist, std::string{id}}, true);
     });
+    window_->global<Navigation>().on_back([this] { dismiss_search(); go_back(); });
+    window_->global<Navigation>().on_forward([this] { dismiss_search(); go_forward(); });
     window_->on_toggle_track_favorite([this](int track_id) {
         favorites_.toggle(tidal::fav_kind::track, std::to_string(track_id), favorite_done());
     });
@@ -339,9 +331,9 @@ MainWindowLogic::MainWindowLogic(slint::ComponentHandle<MainWindow> window)
     restore_session();
 }
 
-MainWindowLogic::~MainWindowLogic() = default;
+AppWindowController::~AppWindowController() = default;
 
-void MainWindowLogic::restore_session()
+void AppWindowController::restore_session()
 {
     client_.authenticate(
         [this](bool authenticated)
@@ -355,13 +347,12 @@ void MainWindowLogic::restore_session()
         });
 }
 
-void MainWindowLogic::open_home()
+void AppWindowController::open_home()
 {
-    window_->global<Library>().set_active_id(slint::SharedString{k_home_nav_id});
-    home_.open();
+    open_entry({NavEntry::Home}, true);
 }
 
-void MainWindowLogic::sign_in()
+void AppWindowController::sign_in()
 {
     if (window_->get_login_busy() || window_->get_login_result_visible())
         return;
@@ -376,7 +367,7 @@ void MainWindowLogic::sign_in()
     window_->set_is_logged_in(false);
     window_->set_login_busy(true);
 
-    auto weak = slint::ComponentWeakHandle<MainWindow>(window_);
+    auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
     LoginService::instance().open(std::move(url), session,
                                   [this, weak, session](bool succeeded)
                                   {
@@ -409,7 +400,7 @@ void MainWindowLogic::sign_in()
                                   });
 }
 
-void MainWindowLogic::open_profile()
+void AppWindowController::open_profile()
 {
     auto parse_artist_id = [](const simdjson::dom::element &root) -> std::optional<std::string>
     {
@@ -447,7 +438,7 @@ void MainWindowLogic::open_profile()
         });
 }
 
-std::function<void(std::optional<tidal::Error>)> MainWindowLogic::favorite_done()
+std::function<void(std::optional<tidal::Error>)> AppWindowController::favorite_done()
 {
     return [this](std::optional<tidal::Error> error)
     {
@@ -456,7 +447,7 @@ std::function<void(std::optional<tidal::Error>)> MainWindowLogic::favorite_done(
     };
 }
 
-void MainWindowLogic::notify_favorite_error(const tidal::Error &error)
+void AppWindowController::notify_favorite_error(const tidal::Error &error)
 {
     auto &notifier = window_->global<Notifier>();
     notifier.set_message(slint::SharedString{error.message.empty()
@@ -465,12 +456,83 @@ void MainWindowLogic::notify_favorite_error(const tidal::Error &error)
     notifier.set_visible(true);
 }
 
-void MainWindowLogic::dismiss_search()
+void AppWindowController::dismiss_search()
 {
     window_->global<SearchView>().set_visible(false);
 }
 
-void MainWindowLogic::sign_out()
+void AppWindowController::open_entry(const NavEntry &entry, bool push)
+{
+    dismiss_search();
+
+    if (push) {
+        if (history_cursor_ + 1 < static_cast<int>(history_.size()))
+            history_.erase(history_.begin() + history_cursor_ + 1, history_.end());
+        history_.push_back(entry);
+        history_cursor_ = static_cast<int>(history_.size()) - 1;
+    }
+
+    switch (entry.kind) {
+    case NavEntry::Home:
+        window_->global<Library>().set_active_id(slint::SharedString{k_home_nav_id});
+        home_.open();
+        break;
+    case NavEntry::Explore:
+        explore_.open();
+        break;
+    case NavEntry::Uploads:
+        uploads_.open();
+        break;
+    case NavEntry::Album:
+        albums_.open(entry.str_param);
+        break;
+    case NavEntry::Artist:
+        artists_.open(entry.str_param);
+        break;
+    case NavEntry::ArtistTopTracks:
+        artists_.open_top_tracks(entry.str_param);
+        break;
+    case NavEntry::Playlist:
+        library_.select(entry.str_param);
+        break;
+    case NavEntry::Search:
+        search_.open_results(entry.str_param);
+        break;
+    case NavEntry::LibraryCollection:
+        library_pages_.open(entry.str_param);
+        break;
+    case NavEntry::Folder:
+        library_pages_.open_folder(entry.str_param);
+        break;
+    }
+
+    update_nav_flags();
+}
+
+void AppWindowController::go_back()
+{
+    if (history_cursor_ <= 0)
+        return;
+    --history_cursor_;
+    open_entry(history_[history_cursor_], false);
+}
+
+void AppWindowController::go_forward()
+{
+    if (history_cursor_ + 1 >= static_cast<int>(history_.size()))
+        return;
+    ++history_cursor_;
+    open_entry(history_[history_cursor_], false);
+}
+
+void AppWindowController::update_nav_flags()
+{
+    auto &nav = window_->global<Navigation>();
+    nav.set_can_go_back(history_cursor_ > 0);
+    nav.set_can_go_forward(history_cursor_ + 1 < static_cast<int>(history_.size()));
+}
+
+void AppWindowController::sign_out()
 {
     tokens_.clear();
     favorites_.clear();
@@ -478,7 +540,11 @@ void MainWindowLogic::sign_out()
     home_.clear();
     explore_.clear();
     uploads_.clear();
+    history_.clear();
+    history_cursor_ = -1;
     window_->global<Navigation>().set_page(slint::SharedString{k_home_page_id});
+    window_->global<Navigation>().set_can_go_back(false);
+    window_->global<Navigation>().set_can_go_forward(false);
     window_->global<Library>().set_active_id(slint::SharedString{k_home_nav_id});
     window_->set_is_logged_in(false);
 }

@@ -68,6 +68,7 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/libcpr/cpr.git
     GIT_TAG master
     GIT_SHALLOW    TRUE
+    GIT_SUBMODULES ""
 )
 
 FetchContent_MakeAvailable(cpr)
@@ -127,7 +128,7 @@ FetchContent_MakeAvailable(pugixml)
 
 add_executable(slidal
     src/main.cpp
-    src/main-window-logic.cpp
+    src/controllers/app-window-controller.cpp
     src/core/clipboard.cpp
     src/core/tidal/auth.cpp
     src/core/tidal/token_store.cpp

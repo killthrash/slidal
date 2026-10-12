@@ -56,3 +56,4 @@ GPL-3.0-or-later, see [LICENSE](LICENSE). GPL is required by the Slint toolkit t
 - [saucer](https://github.com/saucer/saucer) - embedded webview used for login (MIT)
 - [keychain](https://github.com/hrantzsch/keychain) - OS keychain access (MIT)
 - [Quicksand](https://fonts.google.com/specimen/Quicksand) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) fonts (SIL Open Font License, texts in `resources/fonts/`)
+- [Font Awesome](https://fontawesome.com) - icon path data (CC BY 4.0)

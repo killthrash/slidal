@@ -20,7 +20,7 @@ namespace slidal {
 class SearchController {
 public:
     SearchController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                     CoverLoader &covers, slint::ComponentHandle<MainWindow> window);
+                     CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     void request(std::string_view query);
     void open_results(std::string_view query);
@@ -42,7 +42,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     std::uint64_t generation_{0};
     std::vector<tidal::Track> hit_tracks_;
 };

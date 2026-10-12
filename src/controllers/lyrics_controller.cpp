@@ -15,7 +15,7 @@ constexpr std::int64_t k_scrub_forward_ms = 1000;
 } // namespace
 
 LyricsController::LyricsController(tidal::TidalClient &client,
-                                   slint::ComponentHandle<MainWindow> window)
+                                   slint::ComponentHandle<AppWindow> window)
     : client_(client), window_(std::move(window))
 {
     auto &lyrics = window_->global<Lyrics>();

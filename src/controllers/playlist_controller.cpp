@@ -37,7 +37,7 @@ std::string playlist_ref_body(const std::string &playlist_id)
 } // namespace
 
 PlaylistController::PlaylistController(tidal::TidalClient &client,
-                                       slint::ComponentHandle<MainWindow> window,
+                                       slint::ComponentHandle<AppWindow> window,
                                        LibraryController &library,
                                        LibraryPagesController &library_pages)
     : client_(client), window_(std::move(window)), library_(library), library_pages_(library_pages)
