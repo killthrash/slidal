@@ -1,17 +1,16 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { ArtistRef } from "../models.slint";
 import { Player, ArtistView } from "../state.slint";
 import { ActionButton } from "../components/action-button.slint";
 import { CopyLinkButton } from "../components/copy-link-button.slint";
-import { CoverArt } from "../components/cover-art.slint";
 import { LinkText } from "../components/link-text.slint";
 import { SectionHeader } from "../components/section-header.slint";
 import { SongListView } from "../components/song-list-view.slint";
 import { CardShelf } from "../components/card-shelf.slint";
 import { LoadState } from "../components/load-state.slint";
-import { ScrollBar } from "../components/scroll-bar.slint";
+import { ScrollPage } from "../components/scroll-page.slint";
+import { DetailHeader } from "../components/detail-header.slint";
 
 export component ArtistPage inherits Rectangle {
     in property <length> bottom-inset: 100px;
@@ -29,196 +28,147 @@ export component ArtistPage inherits Rectangle {
     private property <bool> bio-expanded: false;
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
 
-    scroll-view := ScrollView {
-        x: 0;
-        y: 0;
-        width: 100%;
-        height: 100%;
-        vertical-scrollbar-policy: always-off;
-        horizontal-scrollbar-policy: always-off;
-        content-width: self.width;
-        content-height: page-column.preferred-height;
-        mouse-drag-pan-enabled: false;
+    ScrollPage {
+        bottom-inset: root.bottom-inset;
 
-        page-column := VerticalLayout {
-            width: parent.width;
-            padding-left: Theme.spacing-xl;
-            padding-right: Theme.spacing-xl;
-            padding-top: Theme.spacing-xl;
-            spacing: 0;
+        DetailHeader {
+            cover: ArtistView.portrait;
+            round: true;
+            icon: Icons.account;
+            title: ArtistView.name;
 
-            HorizontalLayout {
-                spacing: Theme.spacing-lg;
-
-                CoverArt {
-                    width: Theme.cover-xl;
-                    height: Theme.cover-xl;
-                    round: true;
-                    icon-size: Theme.icon-xl;
-                    icon: Icons.account;
-                    cover: ArtistView.portrait;
-                }
-
-                info := VerticalLayout {
-                    horizontal-stretch: 1;
-                    spacing: Theme.spacing-sm;
-                    alignment: center;
-
-                    Text {
-                        text: ArtistView.name;
-                        font-size: Theme.title-size;
-                        font-weight: Theme.font-weight-bold;
-                        color: Theme.text-primary;
-                        wrap: word-wrap;
-                        max-height: 80px;
-                        overflow: elide;
-                    }
-
-                    if ArtistView.fan-count-text != "" : Text {
-                        text: ArtistView.fan-count-text;
-                        font-size: Theme.small-size;
-                        color: Theme.text-secondary;
-                        accessible-role: none;
-                    }
-
-                    if ArtistView.biography-short != "" : Text {
-                        text: root.bio-expanded ? ArtistView.biography : ArtistView.biography-short;
-                        max-height: root.bio-expanded ? 100000px : 64px;
-                        font-size: Theme.small-size;
-                        color: Theme.text-secondary;
-                        wrap: word-wrap;
-                        overflow: elide;
-                    }
-
-                    if ArtistView.biography-expandable : HorizontalLayout {
-                        alignment: start;
-
-                        LinkText {
-                            text: root.bio-expanded ? "Show less" : "Read more…";
-                            font-weight: Theme.font-weight-semibold;
-                            clicked => { root.bio-expanded = !root.bio-expanded; }
-                        }
-                    }
-                }
+            if ArtistView.fan-count-text != "" : Text {
+                text: ArtistView.fan-count-text;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                accessible-role: none;
             }
 
-            Rectangle { height: Theme.spacing-md; }
-
-            controls := FlexboxLayout {
-                alignment: stretch;
-                spacing: Theme.spacing-xs;
-                cross-axis-alignment: center;
-
-                ActionButton {
-                    label: "Play";
-                    icon-commands: Icons.play;
-                    primary: true;
-                    icon-only: root.compact-mode;
-                    is-disabled: ArtistView.top-tracks.length == 0;
-                    clicked => { root.play-artist(); }
-                }
-
-                ActionButton {
-                    label: "Shuffle";
-                    icon-commands: Icons.shuffle;
-                    icon-only: root.compact-mode;
-                    is-disabled: ArtistView.top-tracks.length == 0;
-                    clicked => { root.shuffle-artist(); }
-                }
-
-                ActionButton {
-                    label: ArtistView.is-following ? "Following" : "Follow";
-                    icon-commands: Icons.account;
-                    icon-only: root.compact-mode;
-                    is-active: ArtistView.is-following;
-                    clicked => {
-                        root.follow-changed(ArtistView.is-following);
-                    }
-                }
-
-                Rectangle { horizontal-stretch: 1; }
-
-                CopyLinkButton {
-                    copy-label: "Copy artist link";
-                    share-url: ArtistView.share-url;
-
-                    share(url) => { root.share(url); }
-                }
+            if ArtistView.biography-short != "" : Text {
+                text: root.bio-expanded ? ArtistView.biography : ArtistView.biography-short;
+                max-height: root.bio-expanded ? 100000px : 64px;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                overflow: elide;
             }
 
-            Rectangle { height: Theme.spacing-md; }
+            if ArtistView.biography-expandable : HorizontalLayout {
+                alignment: start;
 
-            if ArtistView.loading || ArtistView.error != "" : LoadState {
-                height: 96px;
-                loading: ArtistView.loading;
-                loading-text: "Loading artist…";
-                error: ArtistView.error;
-            }
-
-            if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SectionHeader {
-                title: "Top tracks";
-                action-label: "View all";
-                action => { root.view-all("top-tracks"); }
-            }
-
-            if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SongListView {
-                embedded: true;
-                songs: ArtistView.top-tracks;
-                current-track-id: Player.current-track.id;
-                is-playing: Player.is-playing;
-                bottom-inset: 0px;
-                show-covers: true;
-                show-album: true;
-                empty-text: "No top tracks.";
-
-                play(index) => {
-                    Player.play-context(ArtistView.top-tracks, index, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name });
-                }
-
-                toggle-favorite(index) => {
-                    root.track-favorite-changed(ArtistView.top-tracks[index].track.id, ArtistView.top-tracks[index].is-favorite);
-                }
-
-                open-artist(artist) => {
-                    root.open-artist(artist);
-                }
-
-                open-album(index) => {
-                    root.open-album(ArtistView.top-tracks[index].track.album-id, ArtistView.top-tracks[index].track.album);
+                LinkText {
+                    text: root.bio-expanded ? "Show less" : "Read more…";
+                    font-weight: Theme.font-weight-semibold;
+                    clicked => { root.bio-expanded = !root.bio-expanded; }
                 }
             }
-
-            if ArtistView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if ArtistView.albums.length > 0 : CardShelf {
-                title: "Albums";
-                items: ArtistView.albums;
-                activated(index) => { root.open-card(ArtistView.albums[index].kind, ArtistView.albums[index].id); }
-            }
-
-            if ArtistView.eps-singles.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if ArtistView.eps-singles.length > 0 : CardShelf {
-                title: "EPs & Singles";
-                items: ArtistView.eps-singles;
-                activated(index) => { root.open-card(ArtistView.eps-singles[index].kind, ArtistView.eps-singles[index].id); }
-            }
-
-            if ArtistView.similar-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if ArtistView.similar-artists.length > 0 : CardShelf {
-                title: "Fans also like";
-                items: ArtistView.similar-artists;
-                activated(index) => { root.open-card(ArtistView.similar-artists[index].kind, ArtistView.similar-artists[index].id); }
-            }
-
-            Rectangle { height: root.bottom-inset; }
         }
-    }
 
-    ScrollBar {
-        x: root.width - Theme.scrollbar-rail-width;
-        y: 0;
-        height: root.height;
-        content-y <=> scroll-view.content-y;
-        content-height: scroll-view.content-height;
-        viewport-height: scroll-view.height;
+        Rectangle { height: Theme.spacing-md; }
+
+        controls := FlexboxLayout {
+            alignment: stretch;
+            spacing: Theme.spacing-xs;
+            cross-axis-alignment: center;
+
+            ActionButton {
+                label: "Play";
+                icon-commands: Icons.play;
+                primary: true;
+                icon-only: root.compact-mode;
+                is-disabled: ArtistView.top-tracks.length == 0;
+                clicked => { root.play-artist(); }
+            }
+
+            ActionButton {
+                label: "Shuffle";
+                icon-commands: Icons.shuffle;
+                icon-only: root.compact-mode;
+                is-disabled: ArtistView.top-tracks.length == 0;
+                clicked => { root.shuffle-artist(); }
+            }
+
+            ActionButton {
+                label: ArtistView.is-following ? "Following" : "Follow";
+                icon-commands: Icons.account;
+                icon-only: root.compact-mode;
+                is-active: ArtistView.is-following;
+                clicked => {
+                    root.follow-changed(ArtistView.is-following);
+                }
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            CopyLinkButton {
+                copy-label: "Copy artist link";
+                share-url: ArtistView.share-url;
+
+                share(url) => { root.share(url); }
+            }
+        }
+
+        Rectangle { height: Theme.spacing-md; }
+
+        if ArtistView.loading || ArtistView.error != "" : LoadState {
+            height: 96px;
+            loading: ArtistView.loading;
+            loading-text: "Loading artist…";
+            error: ArtistView.error;
+        }
+
+        if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SectionHeader {
+            title: "Top tracks";
+            action-label: "View all";
+            action => { root.view-all("top-tracks"); }
+        }
+
+        if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SongListView {
+            embedded: true;
+            songs: ArtistView.top-tracks;
+            current-track-id: Player.current-track.id;
+            is-playing: Player.is-playing;
+            bottom-inset: 0px;
+            show-covers: true;
+            show-album: true;
+            empty-text: "No top tracks.";
+
+            play(index) => {
+                Player.play-context(ArtistView.top-tracks, index, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name });
+            }
+
+            toggle-favorite(index) => {
+                root.track-favorite-changed(ArtistView.top-tracks[index].track.id, ArtistView.top-tracks[index].is-favorite);
+            }
+
+            open-artist(artist) => {
+                root.open-artist(artist);
+            }
+
+            open-album(index) => {
+                root.open-album(ArtistView.top-tracks[index].track.album-id, ArtistView.top-tracks[index].track.album);
+            }
+        }
+
+        if ArtistView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if ArtistView.albums.length > 0 : CardShelf {
+            title: "Albums";
+            items: ArtistView.albums;
+            activated(index) => { root.open-card(ArtistView.albums[index].kind, ArtistView.albums[index].id); }
+        }
+
+        if ArtistView.eps-singles.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if ArtistView.eps-singles.length > 0 : CardShelf {
+            title: "EPs & Singles";
+            items: ArtistView.eps-singles;
+            activated(index) => { root.open-card(ArtistView.eps-singles[index].kind, ArtistView.eps-singles[index].id); }
+        }
+
+        if ArtistView.similar-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if ArtistView.similar-artists.length > 0 : CardShelf {
+            title: "Fans also like";
+            items: ArtistView.similar-artists;
+            activated(index) => { root.open-card(ArtistView.similar-artists[index].kind, ArtistView.similar-artists[index].id); }
+        }
     }
 }

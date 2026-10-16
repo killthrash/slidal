@@ -156,88 +156,86 @@ export component SearchPopup inherits PopupPanel {
     changed active-index-mirror => { root.reveal-active(); }
     changed query-mirror => { scroll.content-y = 0px; }
 
-    scroll := Flickable {
-        x: 0;
-        y: 0;
-        width: 100%;
-        height: 100%;
-        content-height: content.preferred-height;
-        content-width: self.width;
+    HorizontalLayout {
+        spacing: Theme.spacing-sm;
 
-        content := VerticalLayout {
-            width: parent.width;
-            padding: root.content-padding;
-            spacing: root.row-gap;
+        scroll := Flickable {
+            horizontal-stretch: 1;
+            content-height: content.preferred-height;
+            content-width: self.width;
 
-            if SearchView.loading && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
-                height: Theme.control-md;
-                padding-left: Theme.spacing-sm;
-                padding-right: Theme.spacing-sm;
-                cross-axis-alignment: center;
+            content := VerticalLayout {
+                width: parent.width;
+                padding: root.content-padding;
+                spacing: root.row-gap;
 
-                Text {
-                    text: "Searching…";
-                    font-size: Theme.small-size;
-                    color: Theme.text-tertiary;
-                    accessible-role: none;
+                if SearchView.loading && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
+                    height: Theme.control-md;
+                    padding-left: Theme.spacing-sm;
+                    padding-right: Theme.spacing-sm;
+                    cross-axis-alignment: center;
+
+                    Text {
+                        text: "Searching…";
+                        font-size: Theme.small-size;
+                        color: Theme.text-tertiary;
+                        accessible-role: none;
+                    }
                 }
-            }
 
-            if SearchView.error != "" : HorizontalLayout {
-                padding: Theme.spacing-sm;
-                cross-axis-alignment: center;
+                if SearchView.error != "" : HorizontalLayout {
+                    padding: Theme.spacing-sm;
+                    cross-axis-alignment: center;
 
-                Text {
-                    text: SearchView.error;
-                    font-size: Theme.small-size;
-                    color: Theme.danger;
-                    wrap: word-wrap;
-                    accessible-role: none;
+                    Text {
+                        text: SearchView.error;
+                        font-size: Theme.small-size;
+                        color: Theme.danger;
+                        wrap: word-wrap;
+                        accessible-role: none;
+                    }
                 }
-            }
 
-            if !SearchView.loading && SearchView.error == "" && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
-                height: Theme.control-md;
-                padding-left: Theme.spacing-sm;
-                padding-right: Theme.spacing-sm;
-                cross-axis-alignment: center;
+                if !SearchView.loading && SearchView.error == "" && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
+                    height: Theme.control-md;
+                    padding-left: Theme.spacing-sm;
+                    padding-right: Theme.spacing-sm;
+                    cross-axis-alignment: center;
 
-                Text {
-                    text: "No suggestions";
-                    font-size: Theme.small-size;
-                    color: Theme.text-tertiary;
-                    accessible-role: none;
+                    Text {
+                        text: "No suggestions";
+                        font-size: Theme.small-size;
+                        color: Theme.text-tertiary;
+                        accessible-role: none;
+                    }
                 }
-            }
 
-            for suggestion[index] in SearchView.suggestions : SuggestionRow {
-                text: suggestion;
-                is-active: SearchView.active-index == index;
-                activated => { root.suggestion-activated(suggestion); }
-            }
+                for suggestion[index] in SearchView.suggestions : SuggestionRow {
+                    text: suggestion;
+                    is-active: SearchView.active-index == index;
+                    activated => { root.suggestion-activated(suggestion); }
+                }
 
-            for hit[index] in SearchView.hits : HitRow {
-                title: hit.title;
-                subtitle: hit.subtitle;
-                cover: hit.cover;
-                kind: hit.kind;
-                is-active: SearchView.active-index == SearchView.suggestions.length + index;
-                activated => { root.hit-activated(hit.kind, hit.id); }
-            }
+                for hit[index] in SearchView.hits : HitRow {
+                    title: hit.title;
+                    subtitle: hit.subtitle;
+                    cover: hit.cover;
+                    kind: hit.kind;
+                    is-active: SearchView.active-index == SearchView.suggestions.length + index;
+                    activated => { root.hit-activated(hit.kind, hit.id); }
+                }
 
-            if root.show-see-all : SuggestionRow {
-                text: "See all results for \"" + SearchView.query + "\"";
-                activated => { root.see-all-activated(); }
+                if root.show-see-all : SuggestionRow {
+                    text: "See all results for \"" + SearchView.query + "\"";
+                    activated => { root.see-all-activated(); }
+                }
             }
         }
-    }
 
-    ScrollBar {
-        x: root.width - Theme.scrollbar-rail-width;
-        y: 0;
-        height: root.height;
-        content-y <=> scroll.content-y;
-        content-height: scroll.content-height;
-        viewport-height: scroll.height;
+        ScrollBar {
+            content-y <=> scroll.content-y;
+            content-height: scroll.content-height;
+            viewport-height: scroll.height;
+        }
     }
 }

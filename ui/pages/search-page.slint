@@ -1,4 +1,3 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { ArtistRef } from "../models.slint";
 import { MediaCardRef, Player, SearchResultsView } from "../state.slint";
@@ -9,7 +8,7 @@ import { SectionHeader } from "../components/section-header.slint";
 import { SongListView } from "../components/song-list-view.slint";
 import { CardShelf } from "../components/card-shelf.slint";
 import { LoadState } from "../components/load-state.slint";
-import { ScrollBar } from "../components/scroll-bar.slint";
+import { ScrollPage } from "../components/scroll-page.slint";
 
 component TopResult inherits Clickable {
     in property <MediaCardRef> result;
@@ -86,118 +85,93 @@ export component SearchResultsPage inherits Rectangle {
     private property <bool> has-results: SearchResultsView.top-result.id != "" || SearchResultsView.tracks.length > 0
         || SearchResultsView.albums.length > 0 || SearchResultsView.artists.length > 0 || SearchResultsView.playlists.length > 0;
 
-    scroll-view := ScrollView {
-        width: 100%;
-        height: 100%;
-        vertical-scrollbar-policy: always-off;
-        horizontal-scrollbar-policy: always-off;
-        content-width: self.width;
-        content-height: page-column.preferred-height;
-        mouse-drag-pan-enabled: false;
+    ScrollPage {
+        bottom-inset: root.bottom-inset;
 
-        page-column := VerticalLayout {
-            width: parent.width;
-            padding-left: Theme.spacing-xl;
-            padding-right: Theme.spacing-xl;
-            padding-top: Theme.spacing-xl;
-            spacing: 0;
-
-            Text {
-                text: SearchResultsView.query;
-                font-size: Theme.title-size;
-                font-weight: Theme.font-weight-bold;
-                color: Theme.text-primary;
-                wrap: word-wrap;
-                max-height: 80px;
-                overflow: elide;
-            }
-
-            if SearchResultsView.did-you-mean != "" : Rectangle { height: Theme.spacing-xs; }
-            if SearchResultsView.did-you-mean != "" : LinkText {
-                text: "Did you mean \"" + SearchResultsView.did-you-mean + "\"?";
-                font-size: Theme.small-size;
-                font-weight: Theme.font-weight-semibold;
-                clicked => { root.search-again(SearchResultsView.did-you-mean); }
-            }
-
-            Rectangle { height: Theme.spacing-lg; }
-
-            if SearchResultsView.loading || SearchResultsView.error != "" || (root.loaded && !root.has-results) : LoadState {
-                height: 96px;
-                loading: SearchResultsView.loading;
-                loading-text: "Searching…";
-                error: SearchResultsView.error;
-                empty-text: "No results for \"" + SearchResultsView.query + "\"";
-            }
-
-            if root.loaded && SearchResultsView.top-result.id != "" : TopResult {
-                result: SearchResultsView.top-result;
-                activated => { root.open-card(SearchResultsView.top-result.kind, SearchResultsView.top-result.id); }
-            }
-
-            if root.loaded && SearchResultsView.tracks.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if root.loaded && SearchResultsView.tracks.length > 0 : SectionHeader {
-                title: "Tracks";
-            }
-
-            if root.loaded && SearchResultsView.tracks.length > 0 : SongListView {
-                embedded: true;
-                songs: SearchResultsView.tracks;
-                current-track-id: Player.current-track.id;
-                is-playing: Player.is-playing;
-                bottom-inset: 0px;
-                show-covers: true;
-                show-album: true;
-                empty-text: "No tracks found.";
-
-                play(index) => {
-                    Player.play-context(SearchResultsView.tracks, index, { kind: "search", id: "", title: SearchResultsView.query });
-                }
-
-                toggle-favorite(index) => {
-                    root.track-favorite-changed(SearchResultsView.tracks[index].track.id, SearchResultsView.tracks[index].is-favorite);
-                }
-
-                open-artist(artist) => {
-                    root.open-artist(artist);
-                }
-
-                open-album(index) => {
-                    root.open-album(SearchResultsView.tracks[index].track.album-id, SearchResultsView.tracks[index].track.album);
-                }
-            }
-
-            if root.loaded && SearchResultsView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if root.loaded && SearchResultsView.albums.length > 0 : CardShelf {
-                title: "Albums";
-                items: SearchResultsView.albums;
-                activated(index) => { root.open-card(SearchResultsView.albums[index].kind, SearchResultsView.albums[index].id); }
-            }
-
-            if root.loaded && SearchResultsView.artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if root.loaded && SearchResultsView.artists.length > 0 : CardShelf {
-                title: "Artists";
-                items: SearchResultsView.artists;
-                activated(index) => { root.open-card(SearchResultsView.artists[index].kind, SearchResultsView.artists[index].id); }
-            }
-
-            if root.loaded && SearchResultsView.playlists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-            if root.loaded && SearchResultsView.playlists.length > 0 : CardShelf {
-                title: "Playlists";
-                items: SearchResultsView.playlists;
-                activated(index) => { root.open-card(SearchResultsView.playlists[index].kind, SearchResultsView.playlists[index].id); }
-            }
-
-            Rectangle { height: root.bottom-inset; }
+        Text {
+            text: SearchResultsView.query;
+            font-size: Theme.title-size;
+            font-weight: Theme.font-weight-bold;
+            color: Theme.text-primary;
+            wrap: word-wrap;
+            max-height: 80px;
+            overflow: elide;
         }
-    }
 
-    ScrollBar {
-        x: root.width - Theme.scrollbar-rail-width;
-        y: 0;
-        height: root.height - Theme.spacing-sm;
-        content-y <=> scroll-view.content-y;
-        content-height: scroll-view.content-height;
-        viewport-height: scroll-view.height;
+        if SearchResultsView.did-you-mean != "" : Rectangle { height: Theme.spacing-xs; }
+        if SearchResultsView.did-you-mean != "" : LinkText {
+            text: "Did you mean \"" + SearchResultsView.did-you-mean + "\"?";
+            font-size: Theme.small-size;
+            font-weight: Theme.font-weight-semibold;
+            clicked => { root.search-again(SearchResultsView.did-you-mean); }
+        }
+
+        Rectangle { height: Theme.spacing-lg; }
+
+        if SearchResultsView.loading || SearchResultsView.error != "" || (root.loaded && !root.has-results) : LoadState {
+            height: 96px;
+            loading: SearchResultsView.loading;
+            loading-text: "Searching…";
+            error: SearchResultsView.error;
+            empty-text: "No results for \"" + SearchResultsView.query + "\"";
+        }
+
+        if root.loaded && SearchResultsView.top-result.id != "" : TopResult {
+            result: SearchResultsView.top-result;
+            activated => { root.open-card(SearchResultsView.top-result.kind, SearchResultsView.top-result.id); }
+        }
+
+        if root.loaded && SearchResultsView.tracks.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if root.loaded && SearchResultsView.tracks.length > 0 : SectionHeader {
+            title: "Tracks";
+        }
+
+        if root.loaded && SearchResultsView.tracks.length > 0 : SongListView {
+            embedded: true;
+            songs: SearchResultsView.tracks;
+            current-track-id: Player.current-track.id;
+            is-playing: Player.is-playing;
+            bottom-inset: 0px;
+            show-covers: true;
+            show-album: true;
+            empty-text: "No tracks found.";
+
+            play(index) => {
+                Player.play-context(SearchResultsView.tracks, index, { kind: "search", id: "", title: SearchResultsView.query });
+            }
+
+            toggle-favorite(index) => {
+                root.track-favorite-changed(SearchResultsView.tracks[index].track.id, SearchResultsView.tracks[index].is-favorite);
+            }
+
+            open-artist(artist) => {
+                root.open-artist(artist);
+            }
+
+            open-album(index) => {
+                root.open-album(SearchResultsView.tracks[index].track.album-id, SearchResultsView.tracks[index].track.album);
+            }
+        }
+
+        if root.loaded && SearchResultsView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if root.loaded && SearchResultsView.albums.length > 0 : CardShelf {
+            title: "Albums";
+            items: SearchResultsView.albums;
+            activated(index) => { root.open-card(SearchResultsView.albums[index].kind, SearchResultsView.albums[index].id); }
+        }
+
+        if root.loaded && SearchResultsView.artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if root.loaded && SearchResultsView.artists.length > 0 : CardShelf {
+            title: "Artists";
+            items: SearchResultsView.artists;
+            activated(index) => { root.open-card(SearchResultsView.artists[index].kind, SearchResultsView.artists[index].id); }
+        }
+
+        if root.loaded && SearchResultsView.playlists.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if root.loaded && SearchResultsView.playlists.length > 0 : CardShelf {
+            title: "Playlists";
+            items: SearchResultsView.playlists;
+            activated(index) => { root.open-card(SearchResultsView.playlists[index].kind, SearchResultsView.playlists[index].id); }
+        }
     }
 }

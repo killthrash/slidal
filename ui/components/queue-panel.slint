@@ -216,7 +216,7 @@ export component QueuePanelView inherits PopupPanel {
     }
 
     HorizontalLayout {
-        spacing: 0;
+        spacing: Theme.spacing-sm;
 
         scroll := ScrollView {
             horizontal-stretch: 1;
@@ -403,17 +403,10 @@ export component QueuePanelView inherits PopupPanel {
             }
         }
 
-        Rectangle {
-            width: Theme.scrollbar-rail-width;
-
-            ScrollBar {
-                x: (parent.width - self.width) / 2;
-                y: Theme.radius-m;
-                height: parent.height - Theme.radius-m * 2;
-                content-y <=> scroll.content-y;
-                content-height: scroll.content-height;
-                viewport-height: scroll.visible-height - Theme.radius-m;
-            }
+        ScrollBar {
+            content-y <=> scroll.content-y;
+            content-height: scroll.content-height;
+            viewport-height: scroll.visible-height;
         }
     }
 }

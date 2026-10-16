@@ -22,14 +22,11 @@ export component MediaGrid inherits Rectangle {
         vertical-stretch: 1;
         clip: true;
 
-        VerticalLayout {
-            width: 100%;
-            height: 100%;
-            padding-right: Theme.scrollbar-rail-width;
+        HorizontalLayout {
+            spacing: Theme.spacing-sm;
 
             grid := ListView {
-                width: 100%;
-                height: 100%;
+                horizontal-stretch: 1;
                 vertical-scrollbar-policy: always-off;
                 horizontal-scrollbar-policy: always-off;
 
@@ -57,15 +54,12 @@ export component MediaGrid inherits Rectangle {
                     }
                 }
             }
-        }
 
-        ScrollBar {
-            x: body.width - Theme.scrollbar-rail-width;
-            y: 0;
-            height: body.height;
-            content-y <=> grid.content-y;
-            content-height: grid.content-height;
-            viewport-height: grid.visible-height;
+            ScrollBar {
+                content-y <=> grid.content-y;
+                content-height: grid.content-height;
+                viewport-height: grid.visible-height;
+            }
         }
     }
 }

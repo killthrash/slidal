@@ -24,59 +24,59 @@ export component FeedPage inherits Rectangle {
                             { kind: root.context-kind, id: "", title: root.modules[module-index].title });
     }
 
-    scroll-view := ScrollView {
-        width: 100%;
-        height: 100%;
-        vertical-scrollbar-policy: always-off;
-        horizontal-scrollbar-policy: always-off;
-        content-width: self.width;
-        content-height: page-column.preferred-height;
-        mouse-drag-pan-enabled: false;
+    HorizontalLayout {
+        spacing: Theme.spacing-sm;
 
-        page-column := VerticalLayout {
-            width: parent.width;
-            padding-left: Theme.spacing-xl;
-            padding-right: Theme.spacing-xl;
-            padding-top: Theme.spacing-xl;
-            spacing: 0;
-            alignment: start;
+        scroll-view := ScrollView {
+            horizontal-stretch: 1;
+            vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
+            content-width: self.width;
+            content-height: page-column.preferred-height;
+            mouse-drag-pan-enabled: false;
 
-            if root.is-loading || root.load-error != "" || root.modules.length == 0 : LoadState {
-                height: 96px;
-                loading: root.is-loading;
-                error: root.load-error;
-                empty-text: "Nothing to show right now.";
-            }
+            page-column := VerticalLayout {
+                width: parent.width;
+                padding-left: Theme.spacing-xl;
+                padding-right: Theme.spacing-xl;
+                padding-top: Theme.spacing-xl;
+                spacing: 0;
+                alignment: start;
 
-            if root.loaded : ModuleFeed {
-                modules: root.modules;
-                current-track-id: Player.current-track.id;
-
-                card-activated(module-index, card-index) => {
-                    root.open-card(root.modules[module-index].cards[card-index].kind,
-                                   root.modules[module-index].cards[card-index].id);
+                if root.is-loading || root.load-error != "" || root.modules.length == 0 : LoadState {
+                    height: 96px;
+                    loading: root.is-loading;
+                    error: root.load-error;
+                    empty-text: "Nothing to show right now.";
                 }
 
-                row-activated(module-index, row-index) => {
-                    let entry: HomeRowRef = root.modules[module-index].rows[row-index];
-                    if entry.is-track {
-                        root.play-module-tracks(module-index, entry.track-index);
-                    } else {
-                        root.open-card(entry.kind, entry.id);
+                if root.loaded : ModuleFeed {
+                    modules: root.modules;
+                    current-track-id: Player.current-track.id;
+
+                    card-activated(module-index, card-index) => {
+                        root.open-card(root.modules[module-index].cards[card-index].kind,
+                                       root.modules[module-index].cards[card-index].id);
+                    }
+
+                    row-activated(module-index, row-index) => {
+                        let entry: HomeRowRef = root.modules[module-index].rows[row-index];
+                        if entry.is-track {
+                            root.play-module-tracks(module-index, entry.track-index);
+                        } else {
+                            root.open-card(entry.kind, entry.id);
+                        }
                     }
                 }
+
+                Rectangle { height: root.bottom-inset; }
             }
-
-            Rectangle { height: root.bottom-inset; }
         }
-    }
 
-    ScrollBar {
-        x: root.width - Theme.scrollbar-rail-width;
-        y: 0;
-        height: root.height;
-        content-y <=> scroll-view.content-y;
-        content-height: scroll-view.content-height;
-        viewport-height: scroll-view.height;
+        ScrollBar {
+            content-y <=> scroll-view.content-y;
+            content-height: scroll-view.content-height;
+            viewport-height: scroll-view.height;
+        }
     }
 }

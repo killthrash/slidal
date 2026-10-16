@@ -5,13 +5,13 @@ import { Player, PlaylistView } from "../state.slint";
 import { ArtistRef } from "../models.slint";
 import { ActionButton } from "../components/action-button.slint";
 import { CopyLinkButton } from "../components/copy-link-button.slint";
-import { CoverArt } from "../components/cover-art.slint";
 import { LinkText } from "../components/link-text.slint";
 import { MenuItem } from "../components/menu-item.slint";
 import { PopupPanel } from "../components/popup-panel.slint";
 import { SearchBar } from "../components/search-bar.slint";
 import { SongListView } from "../components/song-list-view.slint";
 import { LoadState } from "../components/load-state.slint";
+import { DetailHeader } from "../components/detail-header.slint";
 
 export component PlaylistPage inherits Rectangle {
     in property <length> bottom-inset: 100px;
@@ -44,98 +44,75 @@ export component PlaylistPage inherits Rectangle {
         padding-top: Theme.spacing-xl;
         spacing: 0;
 
-        HorizontalLayout {
-            spacing: Theme.spacing-lg;
+        DetailHeader {
+            cover: PlaylistView.cover;
+            title: PlaylistView.title;
 
-            CoverArt {
-                width: Theme.cover-xl;
-                height: Theme.cover-xl;
-                radius: Theme.radius-l;
-                icon-size: Theme.icon-xl;
-                cover: PlaylistView.cover;
+            if PlaylistView.description != "" : Text {
+                text: PlaylistView.description;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                max-height: 40px;
+                overflow: elide;
             }
 
-            info := VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: Theme.spacing-sm;
-                alignment: center;
+            if PlaylistView.owner-name != "" : HorizontalLayout {
+                alignment: start;
+                spacing: Theme.spacing-xs;
 
                 Text {
-                    text: PlaylistView.title;
-                    font-size: Theme.title-size;
-                    font-weight: Theme.font-weight-bold;
-                    color: Theme.text-primary;
-                    wrap: word-wrap;
-                    max-height: 80px;
-                    overflow: elide;
+                    text: "Created by";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
 
-                if PlaylistView.description != "" : Text {
-                    text: PlaylistView.description;
+                if PlaylistView.owner-artist-id != 0 : LinkText {
+                    text: PlaylistView.owner-name;
+                    font-weight: Theme.font-weight-semibold;
+                    text-color: Theme.text-secondary;
+                    clicked => { root.open-owner(PlaylistView.owner-artist-id, PlaylistView.owner-name); }
+                }
+
+                if PlaylistView.owner-artist-id == 0 : Text {
+                    text: PlaylistView.owner-name;
+                    font-size: Theme.small-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.spacing-xs;
+
+                Text {
+                    text: root.track-count-text;
                     font-size: Theme.small-size;
                     color: Theme.text-secondary;
-                    wrap: word-wrap;
-                    max-height: 40px;
-                    overflow: elide;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
 
-                if PlaylistView.owner-name != "" : HorizontalLayout {
-                    alignment: start;
-                    spacing: Theme.spacing-xs;
-
-                    Text {
-                        text: "Created by";
-                        font-size: Theme.small-size;
-                        color: Theme.text-tertiary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-
-                    if PlaylistView.owner-artist-id != 0 : LinkText {
-                        text: PlaylistView.owner-name;
-                        font-weight: Theme.font-weight-semibold;
-                        text-color: Theme.text-secondary;
-                        clicked => { root.open-owner(PlaylistView.owner-artist-id, PlaylistView.owner-name); }
-                    }
-
-                    if PlaylistView.owner-artist-id == 0 : Text {
-                        text: PlaylistView.owner-name;
-                        font-size: Theme.small-size;
-                        font-weight: Theme.font-weight-semibold;
-                        color: Theme.text-secondary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
+                Text {
+                    text: ":";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
 
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: Theme.spacing-xs;
-
-                    Text {
-                        text: root.track-count-text;
-                        font-size: Theme.small-size;
-                        color: Theme.text-secondary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-
-                    Text {
-                        text: ":";
-                        font-size: Theme.small-size;
-                        color: Theme.text-tertiary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-
-                    Text {
-                        text: Format.total-duration(PlaylistView.duration-seconds);
-                        font-family: Theme.font-mono;
-                        font-size: Theme.small-size;
-                        color: Theme.text-secondary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
+                Text {
+                    text: Format.total-duration(PlaylistView.duration-seconds);
+                    font-family: Theme.font-mono;
+                    font-size: Theme.small-size;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
             }
         }

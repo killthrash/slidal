@@ -13,7 +13,6 @@ export component SongListRow inherits VerticalLayout {
     in property <bool> shows-cover: true;
     in property <bool> shows-album: true;
     in property <bool> shows-disc-header: false;
-    in property <length> trailing-inset: 0px;
 
     callback play;
     callback toggle-favorite;
@@ -24,7 +23,6 @@ export component SongListRow inherits VerticalLayout {
     height: root.shown
         ? SongColumns.row-height
             + (root.shows-disc-header && root.song.track.disc-start ? SongColumns.disc-header-height : 0px)
-            + root.trailing-inset
         : 0px;
 
     if root.shown && root.shows-disc-header && root.song.track.disc-start : HorizontalLayout {
