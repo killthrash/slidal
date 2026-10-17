@@ -127,25 +127,8 @@ void FavoritesService::toggle(fav_kind kind, std::string id, DoneListener on_don
             });
         });
     });
-    if (!body) {
-        const Error error{0, "serialize", "Could not build request body"};
-        {
-            std::lock_guard lock(mutex_);
-            auto &ids = set_for(kind);
-            if (existed)
-                ids.insert(id);
-            else
-                ids.erase(id);
-            in_flight_.erase(key);
-        }
-        if (on_change_)
-            on_change_(kind, id, existed);
-        if (on_done)
-            on_done(error);
-        return;
-    }
     client_.mutate_json<bool>(existed ? http_method::del : http_method::post, route_for(kind), {},
-                              *body,
+                              body,
                               [](simdjson::dom::element) { return std::optional<bool>{true}; },
                               [this, key, on_done](bool)
                               {

@@ -29,7 +29,7 @@ std::optional<bool> parse_ok(simdjson::dom::element)
     return true;
 }
 
-std::optional<std::string> playlist_ref_body(const std::string &playlist_id)
+std::string playlist_ref_body(const std::string &playlist_id)
 {
     return tidal::json::emit([&](tidal::json::Writer &w) {
         w.arr("data", [&](tidal::json::Writer &data) {
@@ -89,12 +89,8 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
             });
         });
     });
-    if (!body)
-        return fail_editor("Could not create playlist",
-                           tidal::Error{0, "serialize", "Could not build request body"});
-
     client_.mutate_json<std::string>(
-        tidal::http_method::post, tidal::routes::playlist_create(), {}, *body, parse_created_id,
+        tidal::http_method::post, tidal::routes::playlist_create(), {}, body, parse_created_id,
         [this, folder_id = std::move(folder_id)](std::string playlist_id)
         {
             auto &editor = window_->global<PlaylistEditor>();
@@ -135,12 +131,8 @@ void PlaylistController::create_folder(std::string name)
                     });
                 });
             });
-            if (!body)
-                return fail_editor("Could not create folder",
-                                   tidal::Error{0, "serialize", "Could not build request body"});
-
             client_.mutate_json<std::string>(
-                tidal::http_method::post, tidal::routes::folder_create(), {}, *body,
+                tidal::http_method::post, tidal::routes::folder_create(), {}, body,
                 parse_created_id,
                 [this](std::string)
                 {
@@ -186,11 +178,9 @@ void PlaylistController::remove_from_folder(std::string playlist_id, std::string
         return;
 
     const auto body = playlist_ref_body(playlist_id);
-    if (!body)
-        return notify_failure(tidal::Error{0, "serialize", "Could not build request body"}, {});
 
     client_.mutate_json<bool>(
-        tidal::http_method::del, tidal::routes::folder_items(folder_id), {}, *body, parse_ok,
+        tidal::http_method::del, tidal::routes::folder_items(folder_id), {}, body, parse_ok,
         [this](bool) { refresh_views(); },
         [this](tidal::Error error) { notify_failure(error, "Could not remove playlist"); });
 }
@@ -199,11 +189,9 @@ void PlaylistController::add_to_folder(std::string playlist_id, std::string fold
                                        std::function<void()> on_done)
 {
     const auto body = playlist_ref_body(playlist_id);
-    if (!body)
-        return notify_failure(tidal::Error{0, "serialize", "Could not build request body"}, {});
 
     client_.mutate_json<bool>(
-        tidal::http_method::post, tidal::routes::folder_items(folder_id), {}, *body, parse_ok,
+        tidal::http_method::post, tidal::routes::folder_items(folder_id), {}, body, parse_ok,
         [on_done = std::move(on_done)](bool) { on_done(); },
         [this](tidal::Error error) { notify_failure(error, "Could not move playlist"); });
 }
@@ -228,12 +216,8 @@ void PlaylistController::edit_playlist(std::string name, std::string description
             });
         });
     });
-    if (!body)
-        return fail_editor("Could not save playlist",
-                           tidal::Error{0, "serialize", "Could not build request body"});
-
     client_.mutate_json<tidal::Playlist>(
-        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, *body,
+        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
         tidal::parse_playlist_detail,
         [this](tidal::Playlist playlist)
         {
@@ -262,11 +246,8 @@ void PlaylistController::toggle_visibility()
             });
         });
     });
-    if (!body)
-        return notify_failure(tidal::Error{0, "serialize", "Could not build request body"}, {});
-
     client_.mutate_json<tidal::Playlist>(
-        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, *body,
+        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
         tidal::parse_playlist_detail,
         [this](tidal::Playlist playlist)
         {

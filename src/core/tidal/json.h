@@ -79,14 +79,6 @@ class Writer;
 
 namespace writer_detail {
 
-[[nodiscard]] inline std::string_view drain(simdjson::builder::string_builder &b,
-                                             simdjson::error_code &ec) noexcept
-{
-    std::string_view sv;
-    ec = b.view().get(sv);
-    return ec == simdjson::SUCCESS ? sv : std::string_view{};
-}
-
 inline void comma_if_needed(simdjson::builder::string_builder &b, bool &first)
 {
     if (!first)
@@ -231,7 +223,7 @@ public:
     }
 
 private:
-    friend std::optional<std::string> emit(std::function<void(Writer &)> body);
+    friend std::string emit(std::function<void(Writer &)> body);
 
     explicit Writer(simdjson::builder::string_builder &b) : b_{&b} {}
 
@@ -239,17 +231,15 @@ private:
     bool first_{true};
 };
 
-[[nodiscard]] inline std::optional<std::string> emit(std::function<void(Writer &)> body)
+[[nodiscard]] inline std::string emit(std::function<void(Writer &)> body)
 {
     simdjson::builder::string_builder b;
     b.start_object();
     Writer w{b};
     body(w);
     b.end_object();
-    simdjson::error_code ec;
-    const std::string_view sv = writer_detail::drain(b, ec);
-    if (ec != simdjson::SUCCESS)
-        return std::nullopt;
+    std::string_view sv;
+    b.view().get(sv);
     return std::string{sv};
 }
 
