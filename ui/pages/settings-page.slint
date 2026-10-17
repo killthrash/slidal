@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
 import { SettingsView } from "../state.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
@@ -28,6 +29,7 @@ export component SettingsPage inherits ScrollPage {
             SettingsOption {
                 title: "Hi-Res Lossless";
                 description: "FLAC up to 24-bit / 192 kHz";
+                icon: Icons.quality-hires;
                 selected: SettingsView.quality == "HI_RES_LOSSLESS";
                 chosen => { SettingsView.quality-changed("HI_RES_LOSSLESS"); }
             }
@@ -35,6 +37,7 @@ export component SettingsPage inherits ScrollPage {
             SettingsOption {
                 title: "Lossless";
                 description: "FLAC 16-bit / 44.1 kHz";
+                icon: Icons.quality-lossless;
                 selected: SettingsView.quality == "LOSSLESS";
                 chosen => { SettingsView.quality-changed("LOSSLESS"); }
             }
@@ -42,6 +45,7 @@ export component SettingsPage inherits ScrollPage {
             SettingsOption {
                 title: "High";
                 description: "AAC 320 kbps";
+                icon: Icons.quality-high;
                 selected: SettingsView.quality == "HIGH";
                 chosen => { SettingsView.quality-changed("HIGH"); }
             }
@@ -49,6 +53,7 @@ export component SettingsPage inherits ScrollPage {
             SettingsOption {
                 title: "Low";
                 description: "AAC 96 kbps";
+                icon: Icons.quality-low;
                 selected: SettingsView.quality == "LOW";
                 chosen => { SettingsView.quality-changed("LOW"); }
             }

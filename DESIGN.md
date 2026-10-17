@@ -25,6 +25,11 @@ These three must not restate the same rules. If a rule lives here, the skill ref
 - Prefer semantic tokens (`Theme.text-primary`, `Theme.hover-bg`) over raw values.
 - Fix the underlying layout or token inconsistency rather than adding one-off overrides.
 
+## Icon Paths
+
+- **All SVG path data lives in `ui/icons.slint`, exported via the `Icons` global.** Never inline path data (`"M2 4.5V6H..."`) in a component, a `private property`, or a `commands:`/`icon-commands:` binding. Components reference `Icons.<name>` only.
+- Adding a new icon means adding an `out property <string>` to `Icons` and giving it a kebab-case name. No other site may carry raw path literals.
+
 ## Token Categories
 
 Defined in `ui/theme.slint`:

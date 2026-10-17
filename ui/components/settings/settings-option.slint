@@ -5,6 +5,8 @@ import { Clickable } from "../primitives/clickable.slint";
 export component SettingsOption inherits Clickable {
     in property <string> title;
     in property <string> description;
+    in property <string> icon;
+    in property <int> icon-viewbox: 640;
     in property <bool> selected: false;
 
     callback chosen;
@@ -30,6 +32,16 @@ export component SettingsOption inherits Clickable {
         padding-right: Theme.spacing-md;
         spacing: Theme.spacing-md;
         cross-axis-alignment: center;
+
+        Path {
+            width: Theme.icon-md;
+            height: Theme.icon-md;
+            viewbox-width: root.icon-viewbox;
+            viewbox-height: root.icon-viewbox;
+            commands: root.icon;
+            fill: root.selected ? Theme.accent : Theme.text-tertiary;
+            accessible-role: none;
+        }
 
         VerticalLayout {
             horizontal-stretch: 1;
