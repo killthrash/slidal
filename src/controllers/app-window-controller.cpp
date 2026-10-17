@@ -4,7 +4,9 @@
 #include "core/tidal/auth.h"
 #include "core/tidal/config.h"
 #include "core/tidal/json.h"
+#include "core/tidal/url_policy.h"
 
+#include <ada.h>
 #include <saucer/smartview.hpp>
 #include <saucer/window.hpp>
 
@@ -71,7 +73,9 @@ class LoginService
                     [this, session, done](const saucer::navigation &navigation) -> saucer::policy
                     {
                         const std::string target = navigation.url().string();
-                        if (target.rfind(tidal::config::redirect_uri, 0) != 0)
+                        auto redirect = ada::parse<ada::url_aggregator>(tidal::config::redirect_uri);
+                        auto parsed = ada::parse<ada::url_aggregator>(target);
+                        if (!redirect || !parsed || !tidal::same_origin_path(*redirect, *parsed))
                             return saucer::policy::allow;
 
                         if (auto code = tidal::extract_code(target))

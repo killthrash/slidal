@@ -17,6 +17,8 @@ namespace slidal {
 
 inline constexpr unsigned k_image_workers = 4;
 
+[[nodiscard]] std::string url_extension(std::string_view url);
+
 class ImageStore {
 public:
     explicit ImageStore(Dispatcher dispatch, unsigned workers = k_image_workers);

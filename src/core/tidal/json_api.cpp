@@ -1,5 +1,7 @@
 #include "json_api.h"
+#include "url_policy.h"
 
+#include <ada.h>
 #include <algorithm>
 
 namespace slidal::tidal {
@@ -101,20 +103,23 @@ std::string artwork_id(simdjson::dom::element resource, std::string_view relatio
 
     if (const auto artwork = relationship_first(resource, relationship, map)) {
         const std::string href = artwork_files_href(*artwork);
-        constexpr std::string_view hosted = "https://resources.tidal.com/images/";
-
-        if (href.starts_with(hosted)) {
-            const auto end = href.rfind('/');
-            if (end != std::string::npos && end > hosted.size()) {
-                std::string id{href.substr(hosted.size(), end - hosted.size())};
-                std::replace(id.begin(), id.end(), '/', '-');
-                if (!id.empty())
-                    return id;
+        if (!href.empty()) {
+            auto parsed = ada::parse<ada::url_aggregator>(href);
+            if (parsed) {
+                constexpr std::string_view prefix = "/images/";
+                const std::string_view path = parsed->get_pathname();
+                if (parsed->get_hostname() == "resources.tidal.com" && path.starts_with(prefix)) {
+                    const auto last_slash = path.rfind('/');
+                    if (last_slash != std::string_view::npos && last_slash > prefix.size()) {
+                        std::string id{path.substr(prefix.size(), last_slash - prefix.size())};
+                        std::replace(id.begin(), id.end(), '/', '-');
+                        if (!id.empty())
+                            return id;
+                    }
+                } else if (is_trusted_tidal_url(*parsed)) {
+                    return href;
+                }
             }
-        } else if (href.starts_with("http")) {
-            // Some artwork (mixes, radio) is served from a signed URL that carries its own
-            // token, so the URL itself is the only handle that resolves.
-            return href;
         }
     }
 
@@ -126,8 +131,15 @@ std::string cover_url(std::string_view id, int size)
     if (id.empty())
         return {};
 
-    if (id.starts_with("http"))
+    if (ada::can_parse(id)) {
+        auto url = ada::parse<ada::url_aggregator>(id);
+        if (!url || !is_trusted_tidal_url(*url))
+            return {};
         return std::string{id};
+    }
+
+    if (id.find("://") != std::string_view::npos)
+        return {};
 
     std::string path{id};
     std::replace(path.begin(), path.end(), '-', '/');

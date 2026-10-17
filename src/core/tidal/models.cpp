@@ -1,4 +1,5 @@
 #include "models.h"
+#include "routes.h"
 
 #include <ada.h>
 
@@ -14,23 +15,6 @@ int numeric_id(std::string_view text)
     int value = 0;
     std::from_chars(text.data(), text.data() + text.size(), value);
     return value;
-}
-
-std::string next_page_cursor(simdjson::dom::element root)
-{
-    const auto links = json::field(root, "links");
-    if (!links)
-        return {};
-
-    const std::string next = json::str(*links, "next");
-    const auto query_pos   = next.find('?');
-    if (query_pos == std::string::npos)
-        return {};
-
-    ada::url_search_params params{std::string_view{next}.substr(query_pos + 1)};
-    if (auto cursor = params.get("page[cursor]"))
-        return std::string{*cursor};
-    return {};
 }
 
 std::vector<TrackArtist> parse_artists(simdjson::dom::element resource,
@@ -164,6 +148,30 @@ std::vector<MediaCard> relationship_cards(simdjson::dom::element root, std::stri
 }
 
 } // namespace
+
+std::string next_page_cursor(simdjson::dom::element root)
+{
+    const auto links = json::field(root, "links");
+    if (!links)
+        return {};
+
+    const std::string next = json::str(*links, "next");
+    if (next.empty())
+        return {};
+
+    auto base = ada::parse<ada::url_aggregator>(routes::openapi_base);
+    if (!base)
+        return {};
+
+    auto url = ada::parse<ada::url_aggregator>(next, &*base);
+    if (!url)
+        return {};
+
+    ada::url_search_params params{url->get_search()};
+    if (auto cursor = params.get("page[cursor]"))
+        return std::string{*cursor};
+    return {};
+}
 
 Playlist Playlist::from_v2(simdjson::dom::element resource, const IncludedMap &included)
 {

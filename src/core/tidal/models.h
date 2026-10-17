@@ -202,4 +202,6 @@ struct DynamicPage {
 
 [[nodiscard]] std::optional<std::string> parse_user_id(simdjson::dom::element root);
 
+[[nodiscard]] std::string next_page_cursor(simdjson::dom::element root);
+
 } // namespace slidal::tidal

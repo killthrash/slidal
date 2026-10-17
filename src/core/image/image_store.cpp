@@ -2,6 +2,7 @@
 
 #include "core/app_paths.h"
 
+#include <ada.h>
 #include <cpr/cpr.h>
 
 #include <cstdint>
@@ -11,6 +12,19 @@
 #include <system_error>
 
 namespace slidal {
+
+std::string url_extension(std::string_view url)
+{
+    auto parsed = ada::parse<ada::url_aggregator>(url);
+    std::string_view path = parsed ? parsed->get_pathname() : url;
+
+    const auto slash = path.find_last_of('/');
+    const std::string_view name = slash == std::string_view::npos ? path : path.substr(slash + 1);
+    const auto dot = name.find_last_of('.');
+    if (dot == std::string_view::npos || name.size() - dot > 6)
+        return ".jpg";
+    return std::string{name.substr(dot)};
+}
 
 namespace {
 
@@ -29,20 +43,6 @@ std::string hex64(std::uint64_t value)
     char buffer[17]{};
     std::snprintf(buffer, sizeof(buffer), "%016llx", static_cast<unsigned long long>(value));
     return buffer;
-}
-
-std::string url_extension(std::string_view url)
-{
-    const auto query = url.find('?');
-    if (query != std::string_view::npos)
-        url = url.substr(0, query);
-
-    const auto slash          = url.find_last_of('/');
-    const std::string_view name = slash == std::string_view::npos ? url : url.substr(slash + 1);
-    const auto dot              = name.find_last_of('.');
-    if (dot == std::string_view::npos || name.size() - dot > 6)
-        return ".jpg";
-    return std::string{name.substr(dot)};
 }
 
 void sweep_partial_files(const std::filesystem::path &dir)

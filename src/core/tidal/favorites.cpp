@@ -1,9 +1,8 @@
 #include "favorites.h"
 
 #include "json.h"
+#include "models.h"
 #include "routes.h"
-
-#include <ada.h>
 
 #include <utility>
 
@@ -31,23 +30,6 @@ Route route_for(fav_kind kind)
     case fav_kind::playlist: return routes::user_playlists();
     }
     return routes::user_tracks();
-}
-
-std::string next_page_cursor(simdjson::dom::element root)
-{
-    const auto links = json::field(root, "links");
-    if (!links)
-        return {};
-
-    const std::string next = json::str(*links, "next");
-    const auto query_pos   = next.find('?');
-    if (query_pos == std::string::npos)
-        return {};
-
-    ada::url_search_params params{std::string_view{next}.substr(query_pos + 1)};
-    if (const auto cursor = params.get("page[cursor]"))
-        return std::string{cursor.value()};
-    return {};
 }
 
 } // namespace

@@ -1,6 +1,6 @@
 #include "playback.h"
-
 #include "json.h"
+#include "url_policy.h"
 
 #include <mbedtls/base64.h>
 #include <psa/crypto.h>
@@ -65,24 +65,21 @@ std::string trimmed(std::string_view text)
     return std::string{text.substr(first, last - first + 1)};
 }
 
-std::string join_url(const std::string &base, const std::string &reference)
+std::string substitute_number(std::string_view template_url, std::uint64_t number)
 {
-    if (reference.rfind("http://", 0) == 0 || reference.rfind("https://", 0) == 0)
-        return reference;
-    if (base.empty())
-        return reference;
-    if (base.back() == '/')
-        return base + reference;
-    return base + "/" + reference;
-}
-
-std::string substitute_number(const std::string &template_url, std::uint64_t number)
-{
-    const std::size_t position = template_url.find("$Number$");
-    if (position == std::string::npos)
-        return template_url;
-    return template_url.substr(0, position) + std::to_string(number)
-         + template_url.substr(position + 8);
+    const std::string token = std::to_string(number);
+    std::string result;
+    for (std::size_t pos = 0;;) {
+        const auto found = template_url.find("$Number$", pos);
+        if (found == std::string_view::npos) {
+            result.append(template_url.substr(pos));
+            break;
+        }
+        result.append(template_url.substr(pos, found - pos));
+        result.append(token);
+        pos = found + 8;
+    }
+    return result;
 }
 
 std::vector<std::string> dash_segments(std::string_view mpd,
@@ -118,8 +115,12 @@ std::vector<std::string> dash_segments(std::string_view mpd,
         return {};
 
     std::vector<std::string> segments;
-    if (!initialization.empty())
-        segments.push_back(join_url(base, initialization));
+    if (!initialization.empty()) {
+        auto resolved = resolve_media_url(base, initialization);
+        if (!resolved)
+            return {};
+        segments.push_back(std::move(*resolved));
+    }
 
     std::uint64_t number = start_number;
     std::uint64_t elapsed_ticks = 0;
@@ -131,7 +132,10 @@ std::vector<std::string> dash_segments(std::string_view mpd,
              index <= repeat && segments.size() < k_max_dash_segments; ++index) {
             if (media_starts_ms)
                 media_starts_ms->push_back(elapsed_ticks * 1000ULL / timescale);
-            segments.push_back(join_url(base, substitute_number(media, number++)));
+            auto resolved = resolve_media_url(base, substitute_number(media, number++));
+            if (!resolved)
+                return {};
+            segments.push_back(std::move(*resolved));
             elapsed_ticks += segment_ticks;
         }
     }
@@ -152,8 +156,12 @@ std::optional<ResolvedTrack> parse_bts(const std::string &manifest)
     if (const auto urls = json::array(root, "urls")) {
         if (const auto first = json::first(*urls)) {
             std::string_view text;
-            if (first->get_string().get(text) == simdjson::SUCCESS)
-                resolved.url = std::string{text};
+            if (first->get_string().get(text) == simdjson::SUCCESS) {
+                auto validated = resolve_media_url("", text);
+                if (!validated)
+                    return std::nullopt;
+                resolved.url = std::move(*validated);
+            }
         }
     }
     if (resolved.url.empty())

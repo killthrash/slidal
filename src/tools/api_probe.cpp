@@ -2,8 +2,11 @@
 #include "core/tidal/playback.h"
 #include "core/tidal/routes.h"
 #include "core/tidal/token_store.h"
+#include "core/tidal/url_policy.h"
 #include "core/tidal/lyrics.h"
+#include "core/image/image_store.h"
 
+#include <ada.h>
 #include <cpr/cpr.h>
 #include <simdjson.h>
 
@@ -743,8 +746,193 @@ int probe_dynamic_cover_check(const std::string &page_type, const std::string &s
     return failures == 0 ? 0 : 1;
 }
 
+int probe_url_selftest()
+{
+    int failures = 0;
+    const auto check = [&](bool condition, const char *label) {
+        if (!condition) {
+            std::printf("FAIL: %s\n", label);
+            ++failures;
+        }
+    };
+
+    check(resolve_media_url("", "https://lf.audio.tidal.com/seg/track.m4a")
+              == "https://lf.audio.tidal.com/seg/track.m4a",
+          "resolve_media_url absolute https tidal");
+
+    check(resolve_media_url("https://base.audio.tidal.com/v1/", "seg/track.m4a")
+              == "https://base.audio.tidal.com/v1/seg/track.m4a",
+          "resolve_media_url relative resolution");
+
+    check(!resolve_media_url("", "http://lf.audio.tidal.com/seg.m4a"),
+          "resolve_media_url rejects http scheme");
+
+    check(!resolve_media_url("", "https://evil.com/seg.m4a"),
+          "resolve_media_url rejects non-tidal host");
+
+    check(!resolve_media_url("", "https://evil-tidal.com/seg.m4a"),
+          "resolve_media_url rejects suffix attack");
+
+    check(!resolve_media_url("", "not-a-url"),
+          "resolve_media_url rejects garbage");
+
+    check(!resolve_media_url("", "//evil.com/path"),
+          "resolve_media_url rejects protocol-relative without base");
+
+    check(!resolve_media_url("https://base.audio.tidal.com/v1/", "//evil.com/path"),
+          "resolve_media_url rejects //evil.host resolved against base");
+
+    check(resolve_media_url("https://base.audio.tidal.com/v1/dir/", "../../seg.m4a")
+              == "https://base.audio.tidal.com/seg.m4a",
+          "resolve_media_url normalizes ../../ traversal");
+
+    check(resolve_media_url("https://base.audio.tidal.com/v1/dir/", "/other/seg.m4a")
+              == "https://base.audio.tidal.com/other/seg.m4a",
+          "resolve_media_url absolute-path replacement");
+
+    check(resolve_media_url("", "https://sp-ad-fa.audio.tidal.com/track/0.mp4?token=abc")
+              == "https://sp-ad-fa.audio.tidal.com/track/0.mp4?token=abc",
+          "resolve_media_url no-BaseURL absolute media URL");
+
+    check(resolve_media_url("", "HTTPS://lf.audio.tidal.com/seg.m4a")
+              == "https://lf.audio.tidal.com/seg.m4a",
+          "resolve_media_url accepts uppercase HTTPS scheme");
+
+    check(resolve_media_url("", "https://lgf.audio.tidal.com/mediatracks/CAE/0.flac?token=x==")
+              == "https://lgf.audio.tidal.com/mediatracks/CAE/0.flac?token=x==",
+          "resolve_media_url BTS-style URL with = padding");
+
+    {
+        const std::string url = "https://lf.audio.tidal.com/p/$Number$/seg?a=b+c/d=e";
+        auto resolved = resolve_media_url("", url);
+        check(resolved.has_value(), "resolve_media_url token chars parse");
+        check(resolved.value() == url, "resolve_media_url token chars preserved");
+    }
+
+    {
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        const std::string json_str = R"({"links":{"next":"https://openapi.tidal.com/v2/x?page[cursor]=ABC123"}})";
+        if (parser.parse(json_str).get(root) == simdjson::SUCCESS)
+            check(next_page_cursor(root) == "ABC123", "next_page_cursor absolute URL");
+        else
+            check(false, "next_page_cursor absolute URL parse");
+    }
+
+    {
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        const std::string json_str = R"({"links":{"next":"/userCollectionTracks/me/relationships/items?include=items&limit=1&page%5Bcursor%5D=20"}})";
+        if (parser.parse(json_str).get(root) == simdjson::SUCCESS)
+            check(next_page_cursor(root) == "20", "next_page_cursor relative URL with percent-encoded key");
+        else
+            check(false, "next_page_cursor relative URL parse");
+    }
+
+    {
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        const std::string json_str = R"({"links":{"next":"/x?page%5Bcursor%5D=20#frag"}})";
+        if (parser.parse(json_str).get(root) == simdjson::SUCCESS)
+            check(next_page_cursor(root) == "20", "next_page_cursor strips fragment from query");
+        else
+            check(false, "next_page_cursor fragment test parse");
+    }
+
+    {
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        const std::string json_str = R"({"links":{"next":"https://openapi.tidal.com/v2/x"}})";
+        if (parser.parse(json_str).get(root) == simdjson::SUCCESS)
+            check(next_page_cursor(root).empty(), "next_page_cursor empty without cursor");
+        else
+            check(false, "next_page_cursor no-cursor parse");
+    }
+
+    check(cover_url("baf1bba0-e74f-471a-90ae-c8f623d376e3", 160)
+              == "https://resources.tidal.com/images/baf1bba0/e74f/471a/90ae/c8f623d376e3/160x160.jpg",
+          "cover_url UUID round-trip");
+
+    check(cover_url("https://resources.tidal.com/images/abc/def/320x320.jpg", 160)
+              == "https://resources.tidal.com/images/abc/def/320x320.jpg",
+          "cover_url signed URL passthrough preserves bytes");
+
+    check(cover_url("HTTPS://resources.tidal.com/images/abc/def/320x320.jpg", 160)
+              == "HTTPS://resources.tidal.com/images/abc/def/320x320.jpg",
+          "cover_url uppercase-scheme signed URL accepted");
+
+    check(cover_url("http://evil.com/x", 160).empty(),
+          "cover_url rejects http scheme");
+
+    check(cover_url("https://evil.com/x", 160).empty(),
+          "cover_url rejects non-tidal host");
+
+    check(cover_url("HTTPS://evil.com/x", 160).empty(),
+          "cover_url rejects uppercase-scheme non-tidal host");
+
+    check(cover_url("http://[invalid", 160).empty(),
+          "cover_url rejects malformed URL-like id");
+
+    check(slidal::url_extension("https://resources.tidal.com/images/abc/def/320x320.jpg") == ".jpg",
+          "url_extension extracts extension from pathname");
+
+    check(slidal::url_extension("https://resources.tidal.com/images/abc/def/320x320.jpg?token=abc&sig=x") == ".jpg",
+          "url_extension ignores query string");
+
+    check(slidal::url_extension("https://resources.tidal.com/images/abc/def/320x320.jpg#fragment") == ".jpg",
+          "url_extension ignores fragment");
+
+    check(slidal::url_extension("https://resources.tidal.com/images/abc/def/cover") == ".jpg",
+          "url_extension falls back to .jpg when no extension");
+
+    {
+        auto redirect = ada::parse<ada::url_aggregator>("tidal://login/auth");
+        auto lookalike = ada::parse<ada::url_aggregator>("tidal://login/auth.evil");
+        check(redirect.has_value() && lookalike.has_value(), "OAuth lookalike URLs parse");
+        check(!same_origin_path(*redirect, *lookalike), "same_origin_path rejects tidal://login/auth.evil");
+
+        auto exact = ada::parse<ada::url_aggregator>("tidal://login/auth");
+        check(exact.has_value() && same_origin_path(*redirect, *exact), "same_origin_path accepts exact match");
+    }
+
+    std::printf("url-selftest: %s\n", failures == 0 ? "all passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
+}
+
+int probe_pagination_check()
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::user_tracks(), {{"include", "items"}, {"limit", "1"}});
+    if (body.empty()) {
+        std::printf("fetch failed\n");
+        return 1;
+    }
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    const std::string cursor = next_page_cursor(root);
+    std::printf("next_cursor='%s' (len=%zu)\n", cursor.c_str(), cursor.size());
+    return cursor.empty() ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && std::string{argv[1]} == "url-selftest")
+        return probe_url_selftest();
+
+    if (argc > 1 && std::string{argv[1]} == "pagination-check")
+        return probe_pagination_check();
+
     if (argc > 2 && std::string{argv[1]} == "playback-raw")
         return probe_playback_raw(argv[2], argc > 3 ? argv[3] : "HI_RES_LOSSLESS");
 
