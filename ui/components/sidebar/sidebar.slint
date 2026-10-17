@@ -235,5 +235,18 @@ export component Sidebar inherits Rectangle {
                 viewport-height: collections-view.height;
             }
         }
+
+        SideRow {
+            title: "Settings";
+            icon-commands: Icons.settings;
+            icon-viewbox: 640;
+            compact: root.collapsed;
+            is-selected: Library.active-id == "settings";
+            activated => {
+                SideRail.dismiss();
+                Library.active-id = "settings";
+                root.activate("settings");
+            }
+        }
     }
 }

@@ -18,7 +18,6 @@ namespace slidal {
 
 namespace {
 
-constexpr std::string_view k_default_quality = "HI_RES_LOSSLESS";
 constexpr std::uint64_t k_restart_threshold_ms = 3000;
 constexpr std::uint64_t k_prefetch_remaining_ms = 30000;
 constexpr std::size_t k_history_limit = 50;
@@ -85,9 +84,10 @@ Track ui_track(const tidal::Track &track)
 
 PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                                    CoverLoader &covers, Dispatcher dispatch,
+                                   const SettingsStore &settings,
                                    slint::ComponentHandle<AppWindow> window)
-    : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window)),
-      engine_(std::move(dispatch))
+    : client_(client), favorites_(favorites), covers_(covers), settings_(settings),
+      window_(std::move(window)), engine_(std::move(dispatch))
 {
     auto &player = window_->global<Player>();
 
@@ -311,7 +311,7 @@ void PlayerController::start_track(const Track &track)
     prefetched_index_.reset();
     prefetch_in_flight_ = false;
     apply_track(track, generation_);
-    resolve(track.id, std::string{k_default_quality}, generation_);
+    resolve(track.id, settings_.get().streaming_quality, generation_);
     sync_queue_model();
 }
 
@@ -768,7 +768,7 @@ void PlayerController::tick()
         return;
     prefetched_index_ = *next;
     prefetch_in_flight_ = true;
-    resolve(queue_[*next].id, std::string{k_default_quality}, generation_, true);
+    resolve(queue_[*next].id, settings_.get().streaming_quality, generation_, true);
 }
 
 void PlayerController::set_position_sink(std::function<void(std::int64_t)> sink)
@@ -785,6 +785,11 @@ void PlayerController::set_track_favorite(int track_id, bool favorite)
 {
     if (window_->global<Player>().get_current_track().id == track_id)
         window_->global<Player>().set_is_favorite(favorite);
+}
+
+void PlayerController::apply_quality_change()
+{
+    invalidate_prefetch();
 }
 
 void PlayerController::refresh_favorite()

@@ -351,6 +351,11 @@ export global SidebarState {
     in-out property <bool> collapsed: false;
 }
 
+export global SettingsView {
+    in-out property <string> quality: "HI_RES_LOSSLESS";
+    callback quality-changed(string);
+}
+
 export global SideRail {
     in-out property <bool> wanted: false;
     in-out property <string> text;

@@ -5,6 +5,7 @@
 #include "controllers/cover_loader.h"
 #include "core/audio/audio_engine.h"
 #include "core/dispatch.h"
+#include "core/settings/settings_store.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
@@ -25,6 +26,7 @@ class PlayerController {
 public:
     PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                      CoverLoader &covers, Dispatcher dispatch,
+                     const SettingsStore &settings,
                      slint::ComponentHandle<AppWindow> window);
 
     void play_track(const tidal::Track &track);
@@ -32,6 +34,7 @@ public:
     void refresh_favorite();
     void set_position_sink(std::function<void(std::int64_t)> sink);
     void set_track_sink(std::function<void(int)> sink);
+    void apply_quality_change();
 
 private:
     void notify_favorite_failure(const tidal::Error &error);
@@ -71,6 +74,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
+    const SettingsStore &settings_;
     slint::ComponentHandle<AppWindow> window_;
     audio::AudioEngine engine_;
     slint::Timer progress_timer_;

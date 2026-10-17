@@ -1,0 +1,66 @@
+import { Theme } from "../theme.slint";
+import { SettingsView } from "../state.slint";
+import { ScrollPage } from "../components/primitives/scroll-page.slint";
+import { SectionHeader } from "../components/primitives/section-header.slint";
+import { SettingsOption } from "../components/settings/settings-option.slint";
+
+export component SettingsPage inherits ScrollPage {
+    VerticalLayout {
+        spacing: 0;
+
+        Text {
+            text: "Settings";
+            font-size: Theme.title-size;
+            font-weight: Theme.font-weight-bold;
+            color: Theme.text-primary;
+            overflow: elide;
+        }
+
+        Rectangle { height: Theme.spacing-xl; }
+
+        SectionHeader { title: "Playback"; }
+
+        Rectangle { height: Theme.spacing-md; }
+
+        VerticalLayout {
+            spacing: Theme.spacing-sm;
+
+            SettingsOption {
+                title: "Hi-Res Lossless";
+                description: "FLAC up to 24-bit / 192 kHz";
+                selected: SettingsView.quality == "HI_RES_LOSSLESS";
+                chosen => { SettingsView.quality-changed("HI_RES_LOSSLESS"); }
+            }
+
+            SettingsOption {
+                title: "Lossless";
+                description: "FLAC 16-bit / 44.1 kHz";
+                selected: SettingsView.quality == "LOSSLESS";
+                chosen => { SettingsView.quality-changed("LOSSLESS"); }
+            }
+
+            SettingsOption {
+                title: "High";
+                description: "AAC 320 kbps";
+                selected: SettingsView.quality == "HIGH";
+                chosen => { SettingsView.quality-changed("HIGH"); }
+            }
+
+            SettingsOption {
+                title: "Low";
+                description: "AAC 96 kbps";
+                selected: SettingsView.quality == "LOW";
+                chosen => { SettingsView.quality-changed("LOW"); }
+            }
+        }
+
+        Rectangle { height: Theme.spacing-md; }
+
+        Text {
+            text: "Quality changes apply from the next track.";
+            font-size: Theme.small-size;
+            color: Theme.text-tertiary;
+            overflow: elide;
+        }
+    }
+}

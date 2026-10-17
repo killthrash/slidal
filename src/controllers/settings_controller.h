@@ -1,0 +1,30 @@
+#pragma once
+
+#include "app-window.h"
+#include "core/settings/settings_store.h"
+
+#include <slint.h>
+
+#include <string_view>
+
+namespace slidal {
+
+class PlayerController;
+
+class SettingsController {
+public:
+    SettingsController(SettingsStore &settings, PlayerController &player,
+                       slint::ComponentHandle<AppWindow> window);
+
+    void open();
+    void set_quality(std::string_view quality);
+
+private:
+    void publish();
+
+    SettingsStore &settings_;
+    PlayerController &player_;
+    slint::ComponentHandle<AppWindow> window_;
+};
+
+} // namespace slidal

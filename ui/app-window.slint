@@ -22,9 +22,10 @@ import { ArtistTopTracksPage } from "pages/artist-top-tracks-page.slint";
 import { SearchResultsPage } from "pages/search-results-page.slint";
 import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
+import { SettingsPage } from "pages/settings-page.slint";
 
-import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState } from "state.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState }
+import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView } from "state.slint";
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -518,6 +519,15 @@ export component AppWindow inherits Window {
                         remove-from-folder(index) => {
                             root.remove-playlist-from-folder(LibraryFolderView.cards[index].id, LibraryFolderView.folder-id);
                         }
+                    }
+
+                    settings-page := SettingsPage {
+                        x: 0;
+                        y: 0;
+                        width: 100%;
+                        height: 100%;
+                        visible: Navigation.page == "settings";
+                        bottom-inset: root.page-bottom-inset;
                     }
 
                     dock := PlayerDock {

@@ -1,0 +1,29 @@
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+namespace slidal {
+
+struct Settings {
+    std::string streaming_quality{"HI_RES_LOSSLESS"};
+};
+
+class SettingsStore {
+public:
+    SettingsStore();
+
+    [[nodiscard]] const Settings &get() const { return settings_; }
+
+    void set_streaming_quality(std::string_view quality);
+
+private:
+    void load();
+    void save() const;
+
+    Settings settings_;
+    std::filesystem::path path_;
+};
+
+} // namespace slidal

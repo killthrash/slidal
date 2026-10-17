@@ -214,6 +214,8 @@ const char *next_quality(std::string_view quality)
         return "LOSSLESS";
     if (quality == "LOSSLESS")
         return "HIGH";
+    if (quality == "HIGH")
+        return "LOW";
     return nullptr;
 }
 

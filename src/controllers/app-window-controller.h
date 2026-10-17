@@ -13,7 +13,9 @@
 #include "controllers/player_controller.h"
 #include "controllers/playlist_controller.h"
 #include "controllers/search_controller.h"
+#include "controllers/settings_controller.h"
 #include "controllers/uploads_controller.h"
+#include "core/settings/settings_store.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/token_store.h"
@@ -44,6 +46,7 @@ private:
             Search,
             LibraryCollection,
             Folder,
+            Settings,
         };
         Kind kind{Home};
         std::string str_param;
@@ -64,6 +67,7 @@ private:
 
     slint::ComponentHandle<AppWindow> window_;
     tidal::TokenStore tokens_;
+    SettingsStore settings_store_;
     tidal::TidalClient client_;
     tidal::FavoritesService favorites_;
     CoverLoader covers_;
@@ -78,6 +82,7 @@ private:
     HomeController home_;
     ExploreController explore_;
     UploadsController uploads_;
+    SettingsController settings_;
 
     std::vector<NavEntry> history_;
     int history_cursor_{-1};

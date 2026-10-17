@@ -27,6 +27,7 @@ namespace {
 constexpr const char *k_home_nav_id    = "music";
 constexpr const char *k_explore_nav_id = "explore";
 constexpr const char *k_uploads_nav_id = "uploads";
+constexpr const char *k_settings_nav_id = "settings";
 constexpr const char *k_home_page_id   = "home";
 
 std::optional<int> parse_track_id(const std::string &id)
@@ -157,6 +158,8 @@ class LoginService
 
 AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window)
     : window_(std::move(window)),
+      tokens_(),
+      settings_store_(),
       client_(tokens_, dispatch_to_ui),
       favorites_(client_),
       covers_(dispatch_to_ui),
@@ -166,11 +169,12 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       albums_(client_, favorites_, covers_, window_),
       artists_(client_, favorites_, covers_, window_),
       search_(client_, favorites_, covers_, window_),
-      player_(client_, favorites_, covers_, dispatch_to_ui, window_),
+      player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
       lyrics_(client_, window_),
       home_(client_, covers_, window_),
       explore_(client_, covers_, window_),
-      uploads_(client_, covers_, window_)
+      uploads_(client_, covers_, window_),
+      settings_(settings_store_, player_, window_)
 {
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
     player_.set_track_sink([this](int track_id) { lyrics_.on_track_changed(track_id); });
@@ -190,6 +194,10 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         }
         if (std::string_view(id) == k_uploads_nav_id) {
             open_entry({NavEntry::Uploads}, true);
+            return;
+        }
+        if (std::string_view(id) == k_settings_nav_id) {
+            open_entry({NavEntry::Settings}, true);
             return;
         }
         open_entry({NavEntry::Playlist, std::string{id}}, true);
@@ -327,6 +335,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::k_kind_folder, std::string{text});
         });
+
+    window_->global<SettingsView>().on_quality_changed(
+        [this](const slint::SharedString &quality) { settings_.set_quality(quality); });
 
     restore_session();
 }
@@ -503,6 +514,9 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push)
         break;
     case NavEntry::Folder:
         library_pages_.open_folder(entry.str_param);
+        break;
+    case NavEntry::Settings:
+        settings_.open();
         break;
     }
 

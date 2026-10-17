@@ -156,9 +156,11 @@ add_executable(slidal
     src/controllers/player_controller.cpp
     src/controllers/lyrics_controller.cpp
     src/controllers/playlist_controller.cpp
+    src/controllers/settings_controller.cpp
     src/core/audio/aac_mft.cpp
     src/core/audio/fmp4_demux.cpp
-    src/core/audio/fmp4_decoder.cpp)
+    src/core/audio/fmp4_decoder.cpp
+    src/core/settings/settings_store.cpp)
 
 slint_target_sources(slidal ui/app-window.slint)
 
