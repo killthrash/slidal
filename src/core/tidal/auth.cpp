@@ -1,55 +1,51 @@
 #include "auth.h"
 #include "config.h"
 
-#include <windows.h>
-
-#include <bcrypt.h>
-#include <rpc.h>
-
 #include <ada.h>
 #include <cpr/cpr.h>
+#include <mbedtls/base64.h>
+#include <psa/crypto.h>
 #include <simdjson.h>
 
 #include <array>
 #include <cstdint>
 #include <cstdio>
 #include <span>
+#include <string>
 
 namespace slidal::tidal {
 
 namespace {
 
-constexpr std::string_view k_base64_url = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+bool ensure_psa()
+{
+    static const bool ready = psa_crypto_init() == PSA_SUCCESS;
+    return ready;
+}
+
+bool random_bytes(std::span<std::uint8_t> out)
+{
+    if (!ensure_psa())
+        return false;
+    return psa_generate_random(out.data(), out.size()) == PSA_SUCCESS;
+}
 
 std::string base64_url_encode(std::span<const std::uint8_t> bytes)
 {
-    std::string encoded;
-    encoded.reserve((bytes.size() + 2) / 3 * 4);
+    std::string standard((bytes.size() + 2) / 3 * 4 + 1, '\0');
+    std::size_t written = 0;
+    if (mbedtls_base64_encode(reinterpret_cast<unsigned char *>(standard.data()),
+                             standard.size(), &written, bytes.data(), bytes.size()) != 0)
+        return {};
 
-    std::size_t index = 0;
-    for (; index + 3 <= bytes.size(); index += 3) {
-        const std::uint32_t block = (std::uint32_t{bytes[index]} << 16) |
-                                    (std::uint32_t{bytes[index + 1]} << 8) |
-                                    std::uint32_t{bytes[index + 2]};
-        encoded.push_back(k_base64_url[(block >> 18) & 0x3F]);
-        encoded.push_back(k_base64_url[(block >> 12) & 0x3F]);
-        encoded.push_back(k_base64_url[(block >> 6) & 0x3F]);
-        encoded.push_back(k_base64_url[block & 0x3F]);
+    standard.resize(written);
+    while (!standard.empty() && standard.back() == '=')
+        standard.pop_back();
+    for (char &c : standard) {
+        if (c == '+') c = '-';
+        else if (c == '/') c = '_';
     }
-
-    if (const std::size_t remainder = bytes.size() - index; remainder == 1) {
-        const std::uint32_t block = std::uint32_t{bytes[index]} << 16;
-        encoded.push_back(k_base64_url[(block >> 18) & 0x3F]);
-        encoded.push_back(k_base64_url[(block >> 12) & 0x3F]);
-    } else if (remainder == 2) {
-        const std::uint32_t block = (std::uint32_t{bytes[index]} << 16) |
-                                    (std::uint32_t{bytes[index + 1]} << 8);
-        encoded.push_back(k_base64_url[(block >> 18) & 0x3F]);
-        encoded.push_back(k_base64_url[(block >> 12) & 0x3F]);
-        encoded.push_back(k_base64_url[(block >> 6) & 0x3F]);
-    }
-
-    return encoded;
+    return standard;
 }
 
 std::optional<Tokens> request_tokens(std::string body)
@@ -85,26 +81,27 @@ std::optional<Tokens> request_tokens(std::string body)
 
 std::string generate_uuid()
 {
-    GUID guid{};
-    if (UuidCreate(&guid) != RPC_S_OK)
+    std::array<std::uint8_t, 16> bytes{};
+    if (!random_bytes(bytes))
         return {};
 
-    char buffer[37]{};
-    std::snprintf(buffer, sizeof(buffer), "%08lx-%04hx-%04hx-%02x%02x-%02x%02x%02x%02x%02x%02x",
-                  guid.Data1, guid.Data2, guid.Data3,
-                  static_cast<unsigned>(guid.Data4[0]), static_cast<unsigned>(guid.Data4[1]),
-                  static_cast<unsigned>(guid.Data4[2]), static_cast<unsigned>(guid.Data4[3]),
-                  static_cast<unsigned>(guid.Data4[4]), static_cast<unsigned>(guid.Data4[5]),
-                  static_cast<unsigned>(guid.Data4[6]), static_cast<unsigned>(guid.Data4[7]));
+    bytes[6] = (bytes[6] & 0x0F) | 0x40;
+    bytes[8] = (bytes[8] & 0x3F) | 0x80;
 
+    char buffer[37]{};
+    std::snprintf(buffer, sizeof(buffer),
+                  "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+                  bytes[0], bytes[1], bytes[2], bytes[3],
+                  bytes[4], bytes[5], bytes[6], bytes[7],
+                  bytes[8], bytes[9], bytes[10], bytes[11],
+                  bytes[12], bytes[13], bytes[14], bytes[15]);
     return buffer;
 }
 
 std::string generate_code_verifier()
 {
     std::array<std::uint8_t, 32> bytes{};
-    if (BCryptGenRandom(nullptr, bytes.data(), static_cast<ULONG>(bytes.size()),
-                        BCRYPT_USE_SYSTEM_PREFERRED_RNG) < 0)
+    if (!random_bytes(bytes))
         return {};
 
     return base64_url_encode(bytes);
@@ -112,18 +109,15 @@ std::string generate_code_verifier()
 
 std::string generate_code_challenge(std::string_view verifier)
 {
-    BCRYPT_ALG_HANDLE algorithm{};
-    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0) < 0)
+    if (!ensure_psa())
         return {};
 
     std::array<std::uint8_t, 32> hash{};
-    const NTSTATUS status = BCryptHash(algorithm, nullptr, 0,
-                                       reinterpret_cast<PUCHAR>(const_cast<char *>(verifier.data())),
-                                       static_cast<ULONG>(verifier.size()),
-                                       hash.data(), static_cast<ULONG>(hash.size()));
-    BCryptCloseAlgorithmProvider(algorithm, 0);
-
-    if (status < 0)
+    std::size_t written = 0;
+    if (psa_hash_compute(PSA_ALG_SHA_256,
+                        reinterpret_cast<const std::uint8_t *>(verifier.data()),
+                        verifier.size(), hash.data(), hash.size(), &written) != PSA_SUCCESS
+        || written != hash.size())
         return {};
 
     return base64_url_encode(hash);

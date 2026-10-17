@@ -1,3 +1,4 @@
+#include "core/tidal/auth.h"
 #include "core/tidal/models.h"
 #include "core/tidal/playback.h"
 #include "core/tidal/routes.h"
@@ -925,8 +926,29 @@ int probe_pagination_check()
     return cursor.empty() ? 1 : 0;
 }
 
+int probe_pkce_selftest()
+{
+    const std::string challenge =
+        generate_code_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+    const bool challenge_ok =
+        challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+    std::printf("code_challenge: %s\n", challenge.c_str());
+    std::printf("expected:       E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\n");
+    std::printf("match: %s\n", challenge_ok ? "PASS" : "FAIL");
+
+    const std::string verifier = generate_code_verifier();
+    const bool verifier_ok = verifier.size() == 43;
+    std::printf("code_verifier: %s (len=%zu)\n", verifier.c_str(), verifier.size());
+    std::printf("len==43: %s\n", verifier_ok ? "PASS" : "FAIL");
+
+    return (challenge_ok && verifier_ok) ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc > 1 && (std::string{argv[1]} == "selftest" || std::string{argv[1]} == "--selftest"))
+        return probe_pkce_selftest();
+
     if (argc > 1 && std::string{argv[1]} == "url-selftest")
         return probe_url_selftest();
 
