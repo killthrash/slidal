@@ -90,6 +90,7 @@ void HttpStream::ensure_window(std::uint64_t offset)
 
     const std::uint64_t aligned = encrypted_ ? offset / 16 * 16 : offset;
     buffer_begin_ = aligned;
+    read_frontier_ = aligned;
     buffer_.clear();
     next_fetch_ = aligned;
     fetch_done_ = false;
@@ -118,6 +119,8 @@ std::size_t HttpStream::read_at(std::uint64_t offset, unsigned char *destination
         if (exhausted && offset >= available_end)
             return 0;
         if (exhausted) {
+            if (offset < buffer_begin_)
+                return 0;
             bytes = static_cast<std::size_t>(available_end - offset);
             break;
         }
