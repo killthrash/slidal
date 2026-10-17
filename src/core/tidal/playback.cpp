@@ -7,6 +7,8 @@
 #include <pugixml.hpp>
 #include <simdjson.h>
 
+#include <cstdio>
+
 namespace slidal::tidal {
 
 namespace {
@@ -85,7 +87,8 @@ std::string substitute_number(const std::string &template_url, std::uint64_t num
 
 std::vector<std::string> dash_segments(std::string_view mpd,
                                        std::vector<std::uint64_t> *media_starts_ms,
-                                       std::uint64_t *duration_ms)
+                                       std::uint64_t *duration_ms,
+                                       int *bitrate)
 {
     pugi::xml_document document;
     if (!document.load_buffer(mpd.data(), mpd.size()))
@@ -93,6 +96,11 @@ std::vector<std::string> dash_segments(std::string_view mpd,
 
     const pugi::xpath_node base_url = document.select_node("//BaseURL");
     const std::string base = base_url ? trimmed(base_url.node().text().as_string()) : std::string{};
+
+    if (bitrate) {
+        if (const auto rep = document.select_node("//Representation[@bandwidth]"))
+            *bitrate = rep.node().attribute("bandwidth").as_int(0);
+    }
 
     const pugi::xpath_node segment_template = document.select_node("//*[@media]");
     if (!segment_template)
@@ -196,7 +204,8 @@ std::optional<ResolvedTrack> parse_playback_info(const std::string &body)
     else if (mime == "application/dash+xml") {
         resolved = ResolvedTrack{};
         resolved->dash_segments = dash_segments(manifest, &resolved->dash_segment_starts_ms,
-                                                &resolved->dash_duration_ms);
+                                                &resolved->dash_duration_ms,
+                                                &resolved->bitrate);
         if (resolved->dash_segments.empty())
             resolved.reset();
     }
@@ -217,6 +226,27 @@ const char *next_quality(std::string_view quality)
     if (quality == "HIGH")
         return "LOW";
     return nullptr;
+}
+
+} // namespace slidal::tidal
+
+namespace slidal::tidal {
+
+std::string format_quality(int bit_depth, int sample_rate, int bitrate)
+{
+    if (bit_depth > 0 && sample_rate > 0) {
+        std::string label = std::to_string(bit_depth) + "b / ";
+        char buf[16];
+        if (sample_rate % 1000 == 0)
+            std::snprintf(buf, sizeof(buf), "%dkHz", sample_rate / 1000);
+        else
+            std::snprintf(buf, sizeof(buf), "%.1fkHz", sample_rate / 1000.0);
+        label += buf;
+        return label;
+    }
+    if (bitrate > 0)
+        return std::to_string((bitrate + 500) / 1000) + "kbps";
+    return {};
 }
 
 } // namespace slidal::tidal

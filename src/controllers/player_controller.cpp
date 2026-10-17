@@ -542,6 +542,7 @@ void PlayerController::invalidate_prefetch()
         return;
     prefetched_index_.reset();
     prefetch_in_flight_ = false;
+    pending_quality_label_.clear();
     engine_.abandon_next();
 }
 
@@ -592,14 +593,19 @@ void PlayerController::on_playback_info(std::string body, int track_id, std::str
         return;
     }
 
+    const std::string label = tidal::format_quality(resolved->bit_depth,
+                                                    resolved->sample_rate, resolved->bitrate);
     auto decoder = make_decoder(*resolved);
     if (next) {
         if (!prefetch_in_flight_)
             return;
+        pending_quality_label_ = label;
         engine_.load_next(std::move(decoder));
         return;
     }
     playing_generation_ = generation;
+    pending_quality_label_.clear();
+    window_->global<Player>().set_quality_label(slint::SharedString{label});
     engine_.load(std::move(decoder), true);
 }
 
@@ -659,6 +665,7 @@ void PlayerController::handle_playback_failure(std::string reason, bool skip)
         auto &player = window_->global<Player>();
         player.set_is_playing(false);
         player.set_progress(0);
+        player.set_quality_label(slint::SharedString{});
         player.set_error(slint::SharedString{message});
     }
     auto &notifier = window_->global<Notifier>();
@@ -680,6 +687,7 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
     player.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::track, std::to_string(track.id)));
     player.set_error(slint::SharedString{});
     player.set_progress(0);
+    pending_quality_label_.clear();
 
     const std::string url = tidal::cover_url(track.cover_id, 80);
     if (url.empty()) {
@@ -729,6 +737,9 @@ void PlayerController::on_advanced()
     if (has_current())
         push_history(current_track());
     apply_track(track, generation_);
+    if (!pending_quality_label_.empty())
+        window_->global<Player>().set_quality_label(
+            slint::SharedString{std::exchange(pending_quality_label_, {})});
     sync_queue_model();
 }
 

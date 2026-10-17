@@ -398,8 +398,8 @@ int probe_playback_parse(const std::string &path)
     }
 
     std::printf("url=%s\n", resolved->url.c_str());
-    std::printf("bit_depth=%d sample_rate=%d duration_ms=%llu segments=%zu starts=%zu\n",
-                resolved->bit_depth, resolved->sample_rate,
+    std::printf("bit_depth=%d sample_rate=%d bitrate=%d duration_ms=%llu segments=%zu starts=%zu\n",
+                resolved->bit_depth, resolved->sample_rate, resolved->bitrate,
                 static_cast<unsigned long long>(resolved->dash_duration_ms),
                 resolved->dash_segments.size(), resolved->dash_segment_starts_ms.size());
 

@@ -127,16 +127,32 @@ export component PlayerDock inherits Rectangle {
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                     }
 
-                    Text {
-                        text: Format.track-duration(Math.round(Player.progress * Player.duration)) + " / " + Format.track-duration(Player.duration);
-                        min-width: 80px;
-                        font-family: Theme.font-mono;
-                        font-size: Theme.caption-size;
-                        color: Theme.text-tertiary;
-                        horizontal-alignment: right;
-                        vertical-alignment: center;
-                        overflow: elide;
-                        accessible-role: none;
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        spacing: 0;
+                        alignment: center;
+
+                        Text {
+                            text: Format.track-duration(Math.round(Player.progress * Player.duration)) + " / " + Format.track-duration(Player.duration);
+                            min-width: 96px;
+                            font-family: Theme.font-mono;
+                            font-size: Theme.caption-size;
+                            color: Theme.text-secondary;
+                            horizontal-alignment: right;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
+
+                        if Player.quality-label != "" : Text {
+                            text: Player.quality-label;
+                            min-width: 96px;
+                            font-family: Theme.font-mono;
+                            font-size: Theme.badge-size;
+                            color: Theme.text-tertiary;
+                            horizontal-alignment: right;
+                            overflow: elide;
+                            accessible-role: none;
+                        }
                     }
 
                     favorite-button := IconButton {

@@ -101,6 +101,7 @@ private:
     int consecutive_failures_{0};
     std::optional<std::size_t> prefetched_index_;
     bool prefetch_in_flight_{false};
+    std::string pending_quality_label_;
     std::mt19937 random_{std::random_device{}()};
 };
 
