@@ -193,3 +193,8 @@ target_compile_definitions(api_probe PRIVATE NOMINMAX)
 target_compile_options(api_probe PRIVATE /utf-8 /permissive-)
 target_include_directories(api_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 target_link_libraries(api_probe PRIVATE cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml)
+
+add_executable(rb_selftest src/tools/rb_selftest.cpp)
+target_compile_definitions(rb_selftest PRIVATE NOMINMAX)
+target_compile_options(rb_selftest PRIVATE /utf-8 /permissive-)
+target_include_directories(rb_selftest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/third_party)

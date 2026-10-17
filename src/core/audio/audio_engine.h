@@ -84,13 +84,12 @@ private:
     std::uint64_t output_rate_{48000};
     std::uint64_t output_channels_{2};
     std::uint64_t ring_capacity_{192000};
-    std::vector<float> ring_;
-    std::size_t ring_read_{0};
-    std::atomic<std::size_t> buffered_{0};
+    ma_pcm_rb rb_;
+    std::atomic<std::uint64_t> flush_generation_{0};
+    std::uint64_t last_seen_flush_gen_{0};
 
     bool prebuffering_{false};
 
-    std::mutex ring_mutex_;
     std::mutex command_mutex_;
     std::condition_variable command_cv_;
     std::deque<Command> commands_;
