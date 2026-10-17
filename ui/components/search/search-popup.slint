@@ -1,0 +1,148 @@
+import { Theme } from "../../theme.slint";
+import { SearchView } from "../../state.slint";
+import { PopupPanel } from "../primitives/popup-panel.slint";
+import { ScrollBar } from "../primitives/scroll-bar.slint";
+import { SuggestionRow } from "suggestion-row.slint";
+import { HitRow } from "hit-row.slint";
+
+export component SearchPopup inherits PopupPanel {
+    in property <length> anchor-x;
+    in property <length> anchor-y;
+    in property <length> popup-width: Theme.popup-width;
+    in property <length> available-height: 100000px;
+
+    callback suggestion-activated(string);
+    callback hit-activated(int, string);
+    callback see-all-activated();
+
+    private property <bool> show-see-all: !SearchView.loading && SearchView.error == ""
+        && SearchView.query != "" && (SearchView.suggestions.length > 0 || SearchView.hits.length > 0);
+
+    private property <length> content-padding: Theme.spacing-sm;
+    private property <length> row-gap: Theme.spacing-xs;
+    private property <length> suggestion-height: Theme.control-md;
+    private property <length> hit-height: Theme.control-lg;
+
+    x: root.anchor-x;
+    y: root.anchor-y;
+    width: root.popup-width;
+    height: Math.min(content.preferred-height, root.available-height);
+    clip: true;
+
+    function row-offset(index: int) -> length {
+        if index < SearchView.suggestions.length {
+            return root.content-padding + index * (root.suggestion-height + root.row-gap);
+        }
+        return root.content-padding
+            + SearchView.suggestions.length * (root.suggestion-height + root.row-gap)
+            + (index - SearchView.suggestions.length) * (root.hit-height + root.row-gap);
+    }
+
+    function row-height(index: int) -> length {
+        return index < SearchView.suggestions.length ? root.suggestion-height : root.hit-height;
+    }
+
+    function reveal-active() {
+        if SearchView.active-index < 0 {
+            scroll.content-y = 0px;
+            return;
+        }
+        let y: length = root.row-offset(SearchView.active-index);
+        let h: length = root.row-height(SearchView.active-index);
+        let max-scroll: length = Math.max(0px, scroll.content-height - scroll.height);
+        let current: length = -scroll.content-y;
+        let target: length = y < current
+            ? y
+            : (y + h > current + scroll.height ? y + h - scroll.height : current);
+        scroll.content-y = -Math.min(max-scroll, Math.max(0px, target));
+    }
+
+    private property <int> active-index-mirror: SearchView.active-index;
+    private property <string> query-mirror: SearchView.query;
+
+    changed active-index-mirror => { root.reveal-active(); }
+    changed query-mirror => { scroll.content-y = 0px; }
+
+    HorizontalLayout {
+        spacing: Theme.spacing-sm;
+
+        scroll := Flickable {
+            horizontal-stretch: 1;
+            content-height: content.preferred-height;
+            content-width: self.width;
+
+            content := VerticalLayout {
+                width: parent.width;
+                padding: root.content-padding;
+                spacing: root.row-gap;
+
+                if SearchView.loading && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
+                    height: Theme.control-md;
+                    padding-left: Theme.spacing-sm;
+                    padding-right: Theme.spacing-sm;
+                    cross-axis-alignment: center;
+
+                    Text {
+                        text: "Searching…";
+                        font-size: Theme.small-size;
+                        color: Theme.text-tertiary;
+                        accessible-role: none;
+                    }
+                }
+
+                if SearchView.error != "" : HorizontalLayout {
+                    padding: Theme.spacing-sm;
+                    cross-axis-alignment: center;
+
+                    Text {
+                        text: SearchView.error;
+                        font-size: Theme.small-size;
+                        color: Theme.danger;
+                        wrap: word-wrap;
+                        accessible-role: none;
+                    }
+                }
+
+                if !SearchView.loading && SearchView.error == "" && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
+                    height: Theme.control-md;
+                    padding-left: Theme.spacing-sm;
+                    padding-right: Theme.spacing-sm;
+                    cross-axis-alignment: center;
+
+                    Text {
+                        text: "No suggestions";
+                        font-size: Theme.small-size;
+                        color: Theme.text-tertiary;
+                        accessible-role: none;
+                    }
+                }
+
+                for suggestion[index] in SearchView.suggestions : SuggestionRow {
+                    text: suggestion;
+                    is-active: SearchView.active-index == index;
+                    activated => { root.suggestion-activated(suggestion); }
+                }
+
+                for hit[index] in SearchView.hits : HitRow {
+                    title: hit.title;
+                    subtitle: hit.subtitle;
+                    cover: hit.cover;
+                    kind: hit.kind;
+                    is-active: SearchView.active-index == SearchView.suggestions.length + index;
+                    activated => { root.hit-activated(hit.kind, hit.id); }
+                }
+
+                if root.show-see-all : SuggestionRow {
+                    text: "See all results for \"" + SearchView.query + "\"";
+                    activated => { root.see-all-activated(); }
+                }
+            }
+        }
+
+        ScrollBar {
+            content-y <=> scroll.content-y;
+            content-height: scroll.content-height;
+            viewport-height: scroll.height;
+        }
+    }
+}

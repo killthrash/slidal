@@ -1,0 +1,142 @@
+import { Theme } from "../../theme.slint";
+import { Player, Lyrics } from "../../state.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+import { LyricLineView } from "lyric-line-view.slint";
+
+export component LyricsPanel inherits Rectangle {
+    in property <length> bottom-inset: 0px;
+
+    width: 360px;
+    background: Theme.page-bg-raised;
+    border-top-left-radius: Theme.radius-xl;
+    clip: true;
+
+    private property <bool> follow: true;
+    private property <length> active-line-y: 0px;
+    private property <int> line-count: Lyrics.lines.length;
+    private property <bool> panel-visible: Lyrics.visible;
+
+    function scroll-to-active() {
+        let max-scroll = Math.max(0px, lyric-scroll.content-height - lyric-scroll.height);
+        let ideal = root.active-line-y - lyric-scroll.height * 0.2;
+        lyric-scroll.content-y = -Math.min(max-scroll, Math.max(0px, ideal));
+    }
+
+    function note-active-line(y: length) {
+        root.active-line-y = y;
+        if root.follow {
+            root.scroll-to-active();
+        }
+    }
+
+    changed line-count => {
+        root.follow = true;
+        root.active-line-y = 0px;
+    }
+
+    changed panel-visible => {
+        if root.panel-visible {
+            root.follow = true;
+            root.scroll-to-active();
+        }
+    }
+
+    VerticalLayout {
+        Rectangle {
+            height: Theme.control-xl;
+
+            Text {
+                x: Theme.spacing-lg;
+                width: parent.width - 2 * Theme.spacing-lg;
+                height: 100%;
+                text: Player.title-line;
+                font-size: Theme.small-size;
+                font-weight: Theme.font-weight-semibold;
+                color: Theme.text-tertiary;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+        }
+
+        lyric-scroll := Flickable {
+            vertical-stretch: 1;
+            content-height: lyric-list.preferred-height;
+            content-width: self.width;
+            animate content-y { duration: 120ms; easing: ease-out; }
+            flicked => { root.follow = false; }
+
+            lyric-list := VerticalLayout {
+                y: 0;
+                width: parent.width;
+                height: self.preferred-height;
+                padding-top: Theme.spacing-xl;
+                padding-bottom: root.bottom-inset;
+                spacing: 0;
+
+                for line[i] in Lyrics.lines : LyricLineView {
+                    time-ms: line.time-ms;
+                    lyric-text: line.text;
+                    is-gap: line.is-gap;
+                    is-active: i == Lyrics.active-index;
+                    is-past: i < Lyrics.active-index;
+                    right-to-left: Lyrics.right-to-left;
+                    activated(ms) => {
+                        if Player.duration > 0 {
+                            Player.seek(ms * 1.0 / 1000.0 / Player.duration);
+                        }
+                    }
+                    became-active(y) => { root.note-active-line(y); }
+                }
+            }
+        }
+    }
+
+    if !root.follow && Lyrics.lines.length > 0 : ActionButton {
+        label: "Jump to current line";
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - Theme.spacing-md;
+        clicked => {
+            root.follow = true;
+            root.scroll-to-active();
+        }
+    }
+
+    if Lyrics.loading : Rectangle {
+        width: 100%;
+        height: 100%;
+        background: Theme.page-bg-raised;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: Theme.spacing-md;
+
+            Rectangle {
+                width: 176px;
+                height: 4px;
+                x: (parent.width - self.width) / 2;
+                border-radius: 2px;
+                background: Theme.border;
+                clip: true;
+
+                Rectangle {
+                    width: 64px;
+                    height: 100%;
+                    border-radius: 2px;
+                    background: Theme.accent;
+                    x: (parent.width - self.width) * abs(sin(180deg * animation-tick() / 900ms));
+                }
+            }
+        }
+    }
+
+    if !Lyrics.loading && Lyrics.lines.length == 0 : Text {
+        x: Theme.spacing-lg;
+        y: (parent.height - self.height) / 2;
+        width: parent.width - 2 * Theme.spacing-lg;
+        text: Lyrics.error != "" ? Lyrics.error : "No lyrics available";
+        font-size: Theme.body-size;
+        color: Lyrics.error != "" ? Theme.text-secondary : Theme.text-tertiary;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+}

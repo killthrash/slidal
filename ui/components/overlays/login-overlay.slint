@@ -1,0 +1,89 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+
+export component LoginOverlay inherits Rectangle {
+    in property <bool> login-busy: false;
+    in property <bool> is-logged-in: false;
+    in-out property <bool> login-result-visible: false;
+
+    private property <bool> login-active: root.login-busy || root.login-result-visible;
+
+    width: 100%;
+    height: 100%;
+    background: Theme.scrim;
+    opacity: root.login-active ? 1 : 0;
+    visible: root.login-active || self.opacity > 0;
+    animate opacity { duration: 1000ms; }
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        alignment: center;
+        spacing: Theme.spacing-md;
+
+        if root.login-busy : Text {
+            text: "Login in progress…";
+            font-size: Theme.body-size;
+            color: Theme.text-secondary;
+            horizontal-alignment: center;
+        }
+
+        if root.login-busy : HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 176px;
+                height: 4px;
+                border-radius: 2px;
+                background: Theme.border;
+                clip: true;
+
+                Rectangle {
+                    width: 64px;
+                    height: 100%;
+                    border-radius: 2px;
+                    background: Theme.accent;
+                    x: (parent.width - self.width) * abs(sin(180deg * animation-tick() / 900ms));
+                }
+            }
+        }
+
+        if !root.login-busy && root.login-result-visible : HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: Theme.cover-xl;
+                height: Theme.cover-xl;
+                border-radius: self.width / 2;
+                background: root.is-logged-in ? Theme.accent.with-alpha(0.5) : Theme.danger.with-alpha(0.5);
+
+                Path {
+                    width: 128px;
+                    height: 128px;
+                    viewbox-width: 16;
+                    viewbox-height: 16;
+                    commands: root.is-logged-in ? Icons.success : Icons.cancel;
+                    fill: Theme.on-accent;
+                }
+            }
+        }
+
+        if !root.login-busy && root.login-result-visible : Text {
+            text: root.is-logged-in ? "Signed in" : "Sign in failed";
+            font-size: Theme.body-size;
+            color: root.is-logged-in ? Theme.text-primary : Theme.danger;
+            horizontal-alignment: center;
+        }
+    }
+
+    login-result-timer := Timer {
+        interval: 1000ms;
+        running: root.login-result-visible;
+        triggered => { debug("hidden"); root.login-result-visible = false; }
+    }
+}

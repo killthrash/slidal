@@ -1,0 +1,33 @@
+import { Theme } from "../../theme.slint";
+import { ArtistRef } from "../../models.slint";
+import { LinkText } from "../primitives/link-text.slint";
+
+export component ArtistLinks inherits HorizontalLayout {
+    in property <[ArtistRef]> artists;
+    in property <length> font-size: Theme.small-size;
+    in property <int> font-weight: Theme.font-weight-medium;
+    in property <color> text-color: Theme.text-secondary;
+
+    callback open-artist(ArtistRef);
+
+    alignment: start;
+    spacing: 0;
+
+    for artist[j] in root.artists : HorizontalLayout {
+        if j > 0 : Text {
+            text: ", ";
+            font-size: root.font-size;
+            color: Theme.text-tertiary;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        LinkText {
+            text: artist.name;
+            font-size: root.font-size;
+            font-weight: root.font-weight;
+            text-color: root.text-color;
+            clicked => { root.open-artist(artist); }
+        }
+    }
+}

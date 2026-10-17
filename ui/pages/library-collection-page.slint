@@ -1,12 +1,12 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { MediaCardRef, LibraryGridRow, Library } from "../state.slint";
-import { SearchBar } from "../components/search-bar.slint";
-import { MediaGrid } from "../components/media-grid.slint";
-import { LoadState } from "../components/load-state.slint";
-import { ActionButton } from "../components/action-button.slint";
-import { MenuItem } from "../components/menu-item.slint";
-import { PopupPanel } from "../components/popup-panel.slint";
+import { SearchBar } from "../components/search/search-bar.slint";
+import { MediaGrid } from "../components/media/media-grid.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { MenuItem } from "../components/primitives/menu-item.slint";
+import { PopupPanel } from "../components/primitives/popup-panel.slint";
 
 export component LibraryCollectionPage inherits Rectangle {
     in property <string> page-title;

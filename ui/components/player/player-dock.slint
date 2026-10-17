@@ -1,0 +1,283 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { Format } from "../../format.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { PlayerSlider } from "player-slider.slint";
+import { QueuePanel } from "queue-panel.slint";
+import { MediaInfo } from "../media/media-info.slint";
+import { TrackContextMenu } from "../song-list/track-context-menu.slint";
+import { VolumePopupView } from "volume-popup.slint";
+import { Player, Lyrics } from "../../state.slint";
+
+export component PlayerDock inherits Rectangle {
+    in property <length> available-width: 0px;
+
+    private property <bool> seeking-drag: false;
+    private property <float> drag-value: 0;
+
+    callback open-artist(int, string);
+    callback open-album(int, string);
+    callback open-playlist(string, string);
+
+    private property <string> icon-previous: "M8.99688 2C8.80188 2 8.60288 2.058 8.42188 2.186L1.42188 7.149C0.861882 7.546 0.858882 8.376 1.41588 8.776L8.41588 13.814C8.59788 13.945 8.79988 14.004 8.99688 14.004C9.51588 14.004 10.0009 13.593 10.0009 13.002V3.002C10.0009 2.412 9.51688 2 8.99788 2H8.99688ZM8.49988 12.027L2.85988 7.968L8.49988 3.969V12.027ZM13.9999 2.75V13.25C13.9999 13.664 13.6639 14 13.2499 14C12.8359 14 12.4999 13.664 12.4999 13.25V2.75C12.4999 2.336 12.8359 2 13.2499 2C13.6639 2 13.9999 2.336 13.9999 2.75Z";
+    private property <string> icon-next: "M3 2.5C3 2.22386 2.77614 2 2.5 2C2.22386 2 2 2.22386 2 2.5V13.5C2 13.7761 2.22386 14 2.5 14C2.77614 14 3 13.7761 3 13.5V2.5ZM5 3.00176C5 2.19 5.91615 1.71648 6.57836 2.18598L13.5788 7.14908C14.1385 7.54593 14.1414 8.37575 13.5845 8.77653L6.58411 13.8142C5.9226 14.2903 5 13.8175 5 13.0026V3.00176ZM13.0004 7.96486L6 3.00175L6 13.0026L13.0004 7.96486Z";
+    private property <string> icon-repeat: "M14 3.5V6.5C14 6.78 13.78 7 13.5 7H10.5C10.22 7 9.99999 6.78 9.99999 6.5C9.99999 6.22 10.22 6 10.5 6H12.58C11.78 4.17 10.01 3 7.99999 3C5.77999 3 3.79999 4.5 3.18999 6.64C3.12999 6.86 2.92999 7 2.70999 7C2.65999 7 2.61999 7 2.56999 6.98C2.29999 6.9 2.14999 6.63 2.22999 6.36C2.95999 3.79 5.32999 2 7.99999 2C10.05 2 11.91 3.02 13 4.69V3.5C13 3.22 13.22 3 13.5 3C13.78 3 14 3.22 14 3.5ZM13.42 9.02C13.16 8.95 12.88 9.1 12.8 9.37C12.19 11.51 10.22 13.01 7.98999 13.01C5.97999 13.01 4.20999 11.84 3.40999 10.01H5.48999C5.76999 10.01 5.98999 9.79 5.98999 9.51C5.98999 9.23 5.76999 9.01 5.48999 9.01H2.48999C2.20999 9.01 1.98999 9.23 1.98999 9.51V12.51C1.98999 12.79 2.20999 13.01 2.48999 13.01C2.76999 13.01 2.98999 12.79 2.98999 12.51V11.32C4.07999 12.98 5.93999 14.01 7.98999 14.01C10.66 14.01 13.03 12.22 13.76 9.65C13.84 9.38 13.68 9.11 13.41 9.03L13.42 9.02Z";
+    private property <string> icon-lyrics: "M5.99902 2.99902C6.55101 2.99904 6.99902 3.44703 6.99902 3.99902V4.99902C6.99902 7.59102 6.47153 9.73354 4.35254 11.8525C4.15754 12.0475 3.84148 12.0475 3.64648 11.8525C3.45148 11.6575 3.45148 11.3415 3.64648 11.1465C5.03348 9.76049 5.65377 8.38594 5.88477 6.79395C5.61781 6.9259 5.31794 7 5 7H4C3.448 7 3 6.552 3 6V4C3.00001 3.44801 3.44801 3 4 3H6L5.99902 2.99902Z M11.999 2.99902C12.551 2.99904 12.999 3.44703 12.999 3.99902V4.99902C12.999 7.59102 12.4715 9.73354 10.3525 11.8525C10.1575 12.0475 9.84148 12.0475 9.64648 11.8525C9.45148 11.6575 9.45148 11.3415 9.64648 11.1465C11.0335 9.76049 11.6538 8.38594 11.8848 6.79395C11.6178 6.9259 11.3179 7 11 7H10C9.448 7 9 6.552 9 6V4C9.00001 3.44801 9.44801 3 10 3H12L11.999 2.99902Z";
+
+    private property <bool> show-volume-slider: root.available-width >= 640px + 2 * Theme.spacing-lg;
+    private property <length> menu-x;
+    private property <length> menu-y;
+    private property <length> menu-width: Theme.menu-width;
+    private property <length> volume-anchor-x;
+    private property <length> volume-anchor-y;
+
+    width: Math.max(Math.max(496px, self.min-width), Math.min(816px, root.available-width - 2 * Theme.spacing-lg));
+    height: 64px;
+    background: Theme.panel-bg.with-alpha(0.94);
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: Theme.radius-xl;
+    clip: true;
+    drop-shadow-color: Theme.shadow-color;
+    drop-shadow-blur: 18px;
+    drop-shadow-offset-y: 6px;
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        padding-top: Theme.spacing-sm;
+        padding-bottom: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: Theme.spacing-xs;
+            cross-axis-alignment: center;
+
+            shuffle-button := IconButton {
+                compact: true;
+                icon-commands: Icons.shuffle;
+                label: Player.is-shuffled ? "Disable shuffle" : "Enable shuffle";
+                is-active: Player.is-shuffled;
+                clicked => { Player.toggle-shuffle(); }
+            }
+
+            previous-button := IconButton {
+                compact: true;
+                icon-commands: root.icon-previous;
+                label: "Previous track";
+                clicked => { Player.previous(); }
+            }
+
+            play-button := IconButton {
+                compact: true;
+                icon-commands: Player.is-playing ? Icons.pause : Icons.play;
+                label: Player.is-playing ? "Pause" : "Play";
+                prominent: true;
+                clicked => { Player.toggle-play(); }
+            }
+
+            next-button := IconButton {
+                compact: true;
+                icon-commands: root.icon-next;
+                label: "Next track";
+                clicked => { Player.next(); }
+            }
+
+            repeat-button := IconButton {
+                compact: true;
+                icon-commands: root.icon-repeat;
+                label: Player.repeat-mode == 0 ? "Repeat off" : (Player.repeat-mode == 1 ? "Repeat all" : "Repeat one track");
+                is-active: Player.repeat-mode > 0;
+                badge-text: Player.repeat-mode == 2 ? "1" : "";
+                clicked => { Player.cycle-repeat(); }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 0;
+            alignment: center;
+
+            info-row := Rectangle {
+                info-touch := TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track) {
+                            root.menu-x = Math.max(0px, Math.min(
+                                info-touch.absolute-position.x + info-touch.mouse-x - root.absolute-position.x,
+                                root.width - root.menu-width));
+                            root.menu-y = info-touch.absolute-position.y + info-touch.mouse-y - root.absolute-position.y;
+                            dock-menu.show();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.spacing-sm;
+                    cross-axis-alignment: center;
+
+                    MediaInfo {
+                        cover-size: Theme.cover-sm;
+                        cover: Player.cover;
+                        title: Player.title-line;
+                        artists: Player.current-track.artists;
+
+                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                    }
+
+                    Text {
+                        text: Format.track-duration(Math.round(Player.progress * Player.duration)) + " / " + Format.track-duration(Player.duration);
+                        min-width: 80px;
+                        font-family: Theme.font-mono;
+                        font-size: Theme.caption-size;
+                        color: Theme.text-tertiary;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        accessible-role: none;
+                    }
+
+                    favorite-button := IconButton {
+                        compact: true;
+                        icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                        label: Player.is-favorite ? "Remove from favorites" : "Add to favorites";
+                        is-active: Player.is-favorite;
+                        clicked => { Player.toggle-favorite(); }
+                    }
+                }
+            }
+
+            progress-slider := PlayerSlider {
+                label: "Playback position";
+                value: root.seeking-drag ? root.drag-value : Player.progress;
+                height: 16px;
+                changed(v) => {
+                    root.seeking-drag = true;
+                    root.drag-value = v;
+                }
+                drag-ended(v) => {
+                    root.seeking-drag = false;
+                    Player.seek(v);
+                }
+            }
+        }
+
+        HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: Theme.spacing-xs;
+            cross-axis-alignment: center;
+
+            queue-panel := QueuePanel {
+                open-artist(id, name) => { root.open-artist(id, name); }
+                open-album(id, title) => { root.open-album(id, title); }
+                open-playlist(id, title) => { root.open-playlist(id, title); }
+            }
+
+            lyrics-button := IconButton {
+                compact: true;
+                icon-commands: root.icon-lyrics;
+                label: Lyrics.visible ? "Hide lyrics" : "Show lyrics";
+                is-active: Lyrics.visible;
+                clicked => {
+                    Lyrics.visible = !Lyrics.visible;
+                    Lyrics.toggled();
+                }
+            }
+
+            share-button := IconButton {
+                compact: true;
+                icon-commands: Icons.share;
+                label: "Copy link to track";
+                clicked => {
+                    if (Player.has-track) {
+                        Player.share-track(Player.current-track.id);
+                    }
+                }
+            }
+
+            mute-button := IconButton {
+                compact: true;
+                icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
+                label: root.show-volume-slider
+                    ? (Player.is-muted ? "Unmute" : "Mute")
+                    : "Show volume controls";
+                is-active: Player.is-muted;
+                clicked => {
+                    if (root.show-volume-slider) {
+                        Player.toggle-mute();
+                    } else if (volume-popup.is-open) {
+                        volume-popup.close();
+                    } else {
+                        root.volume-anchor-x = mute-button.absolute-position.x + mute-button.width - root.absolute-position.x;
+                        root.volume-anchor-y = mute-button.absolute-position.y - root.absolute-position.y;
+                        volume-popup.show();
+                    }
+                }
+            }
+
+            if root.show-volume-slider : volume-slider := PlayerSlider {
+                label: "Volume";
+                value: Player.volume / 100;
+                width: 80px;
+                height: 16px;
+                changed(v) => {
+                    Player.volume = round(v * 100);
+                    Player.volume-changed(Player.volume);
+                }
+            }
+
+            if root.show-volume-slider : Rectangle {
+                width: Theme.control-lg;
+                height: Theme.control-sm;
+                border-radius: Theme.radius-s;
+                background: Theme.card-bg;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    text: "\{Player.volume}%";
+                    font-family: Theme.font-mono;
+                    font-size: Theme.caption-size;
+                    color: Theme.text-secondary;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+
+    dock-menu := TrackContextMenu {
+        anchor-x: root.menu-x;
+        anchor-y: root.menu-y;
+        open-up: true;
+        song: {
+            track: Player.current-track,
+            is-favorite: Player.is-favorite,
+            cover: Player.cover,
+        };
+
+        open-artist(id, name) => { root.open-artist(id, name); }
+        open-album(id, title) => { root.open-album(id, title); }
+    }
+
+    volume-popup := PopupWindow {
+        x: Math.max(0px, root.volume-anchor-x - volume-view.preferred-width);
+        y: root.volume-anchor-y - volume-view.preferred-height - Theme.spacing-xs;
+        width: volume-view.preferred-width;
+        height: volume-view.preferred-height;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+
+        volume-view := VolumePopupView { }
+    }
+}

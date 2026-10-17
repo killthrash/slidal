@@ -1,0 +1,95 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { TitleBarButton } from "title-bar-button.slint";
+import { AccountButton } from "account-button.slint";
+
+export component TitleBar inherits Rectangle {
+    in property <string> title;
+    in property <bool> maximized: false;
+    in property <bool> can-go-back: false;
+    in property <bool> can-go-forward: false;
+    in property <bool> is-logged-in: false;
+
+    callback sidebar-toggled();
+    callback back();
+    callback forward();
+    callback minimize();
+    callback maximize-toggled();
+    callback close();
+    callback open-login();
+    callback open-profile();
+    callback logout();
+
+    height: Theme.control-xl;
+    background: Theme.app-bg;
+    accessible-role: window-title-bar;
+    accessible-label: root.title;
+
+    WindowMoveArea {
+        TouchArea {
+            double-clicked => { root.maximize-toggled(); }
+        }
+
+        HorizontalLayout {
+            cross-axis-alignment: center;
+            padding-left: Theme.spacing-sm;
+            spacing: Theme.spacing-sm;
+
+            IconButton {
+                label: "Toggle sidebar";
+                icon-commands: Icons.sidebar-collapse;
+                icon-viewbox: 640;
+                radius: Theme.radius-l;
+                clicked => { root.sidebar-toggled(); }
+            }
+            IconButton {
+                label: "Back";
+                icon-commands: Icons.arrow-left;
+                icon-viewbox: 640;
+                radius: Theme.radius-l;
+                is-disabled: !root.can-go-back;
+                clicked => { root.back(); }
+            }
+            IconButton {
+                label: "Forward";
+                icon-commands: Icons.arrow-right;
+                icon-viewbox: 640;
+                radius: Theme.radius-l;
+                is-disabled: !root.can-go-forward;
+                clicked => { root.forward(); }
+            }
+
+            Text {
+                text: root.title;
+                font-size: Theme.small-size;
+                font-weight: Theme.font-weight-bold;
+                color: Theme.text-tertiary;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            AccountButton {
+                is-logged-in: root.is-logged-in;
+                open-login => { root.open-login(); }
+                open-profile => { root.open-profile(); }
+                logout => { root.logout(); }
+            }
+            TitleBarButton {
+                label: "Minimize";
+                icon-commands: Icons.window-minimize;
+                clicked => { root.minimize(); }
+            }
+            TitleBarButton {
+                label: root.maximized ? "Restore" : "Maximize";
+                icon-commands: root.maximized ? Icons.window-restore : Icons.window-maximize;
+                clicked => { root.maximize-toggled(); }
+            }
+            TitleBarButton {
+                label: "Close";
+                hover-background: Theme.title-bar-close-hover;
+                icon-commands: Icons.window-close;
+                clicked => { root.close(); }
+            }
+        }
+    }
+}

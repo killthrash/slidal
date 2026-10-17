@@ -1,17 +1,17 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { SearchBar } from "components/search-bar.slint";
-import { SearchPopup } from "components/search-popup.slint";
-import { TitleBarButton } from "components/title-bar-button.slint";
-import { IconButton } from "components/icon-button.slint";
-import { Sidebar } from "components/sidebar.slint";
-import { LibraryMenu } from "components/library-menu.slint";
-import { RailTooltip } from "components/rail-tooltip.slint";
-import { PlayerDock } from "components/player-dock.slint";
-import { LyricsPanel } from "components/lyrics-panel.slint";
-import { AccountButton } from "components/account-button.slint";
-import { PlaylistEditorDialog } from "components/playlist-editor-dialog.slint";
-import { ConfirmDialogView } from "components/confirm-dialog.slint";
+import { SearchBar } from "components/search/search-bar.slint";
+import { SearchPopup } from "components/search/search-popup.slint";
+import { Sidebar } from "components/sidebar/sidebar.slint";
+import { LibraryMenu } from "components/sidebar/library-menu.slint";
+import { RailTooltip } from "components/sidebar/rail-tooltip.slint";
+import { PlayerDock } from "components/player/player-dock.slint";
+import { LyricsPanel } from "components/player/lyrics-panel.slint";
+import { TitleBar } from "components/title-bar/title-bar.slint";
+import { PlaylistEditorDialog } from "components/overlays/playlist-editor-dialog.slint";
+import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
+import { NotificationToast } from "components/overlays/notification-toast.slint";
+import { LoginOverlay } from "components/overlays/login-overlay.slint";
 import { PlaylistPage } from "pages/playlist-page.slint";
 import { HomePage } from "pages/home-page.slint";
 import { ExplorePage } from "pages/explore-page.slint";
@@ -19,7 +19,7 @@ import { UploadsPage } from "pages/uploads-page.slint";
 import { AlbumPage } from "pages/album-page.slint";
 import { ArtistPage } from "pages/artist-page.slint";
 import { ArtistTopTracksPage } from "pages/artist-top-tracks-page.slint";
-import { SearchResultsPage } from "pages/search-page.slint";
+import { SearchResultsPage } from "pages/search-results-page.slint";
 import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 
@@ -45,8 +45,6 @@ export component AppWindow inherits Window {
     in-out property <bool> login-busy: false;
     in-out property <bool> is-logged-in: false;
     in-out property <bool> login-result-visible: false;
-
-    private property <bool> login-active: root.login-busy || root.login-result-visible;
 
     callback open-login();
     callback open-profile();
@@ -167,99 +165,50 @@ export component AppWindow inherits Window {
         }
 
         VerticalLayout {
-            Rectangle {
+            title-bar-host := Rectangle {
                 height: Theme.control-xl;
-                background: Theme.app-bg;
-                accessible-role: window-title-bar;
-                accessible-label: root.title;
 
-                WindowMoveArea {
-                    TouchArea {
-                        double-clicked => { root.maximized = !root.maximized; }
-                    }
-                    HorizontalLayout {
-                        cross-axis-alignment: center;
-                        padding-left: Theme.spacing-sm;
-                        spacing: Theme.spacing-sm;
+                title-bar := TitleBar {
+                    width: 100%;
+                    height: 100%;
+                    title: root.title;
+                    maximized: root.maximized;
+                    can-go-back: Navigation.can-go-back;
+                    can-go-forward: Navigation.can-go-forward;
+                    is-logged-in: root.is-logged-in;
 
-                        IconButton {
-                            label: "Toggle sidebar";
-                            icon-commands: Icons.sidebar-collapse;
-                            icon-viewbox: 640;
-                            radius: Theme.radius-l;
-                            clicked => { SidebarState.collapsed = !SidebarState.collapsed; }
-                        }
-                        IconButton {
-                            label: "Back";
-                            icon-commands: Icons.arrow-left;
-                            icon-viewbox: 640;
-                            radius: Theme.radius-l;
-                            is-disabled: !Navigation.can-go-back;
-                            clicked => { Navigation.back(); }
-                        }
-                        IconButton {
-                            label: "Forward";
-                            icon-commands: Icons.arrow-right;
-                            icon-viewbox: 640;
-                            radius: Theme.radius-l;
-                            is-disabled: !Navigation.can-go-forward;
-                            clicked => { Navigation.forward(); }
-                        }
+                    sidebar-toggled => { SidebarState.collapsed = !SidebarState.collapsed; }
+                    back => { Navigation.back(); }
+                    forward => { Navigation.forward(); }
+                    minimize => { root.minimized = true; }
+                    maximize-toggled => { root.maximized = !root.maximized; }
+                    close => { root.close(); }
+                    open-login => { root.dismiss-search(); root.open-login(); }
+                    open-profile => { root.dismiss-search(); root.open-profile(); }
+                    logout => { root.dismiss-search(); root.logout(); }
+                }
 
-                        Text {
-                            text: root.title;
-                            font-size: Theme.small-size;
-                            font-weight: Theme.font-weight-bold;
-                            color: Theme.text-tertiary;
-                            vertical-alignment: center;
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        AccountButton {
-                            is-logged-in: root.is-logged-in;
-                            open-login => { root.dismiss-search(); root.open-login(); }
-                            open-profile => { root.dismiss-search(); root.open-profile(); }
-                            logout => { root.dismiss-search(); root.logout(); }
-                        }
-                        TitleBarButton {
-                            label: "Minimize";
-                            icon-commands: Icons.window-minimize;
-                            clicked => { root.minimized = true; }
-                        }
-                        TitleBarButton {
-                            label: root.maximized ? "Restore" : "Maximize";
-                            icon-commands: root.maximized ? Icons.window-restore : Icons.window-maximize;
-                            clicked => { root.maximized = !root.maximized; }
-                        }
-                        TitleBarButton {
-                            label: "Close";
-                            hover-background: Theme.title-bar-close-hover;
-                            icon-commands: Icons.window-close;
-                            clicked => { root.close(); }
+                top-search := SearchBar {
+                    y: (parent.height - self.height) / 2;
+                    x: (parent.width - self.width) / 2;
+                    width: parent.width / 3;
+
+                    edited(text) => {
+                        search-keynav = false;
+                        SearchView.query = text;
+                        if text == "" {
+                            root.clear-search();
+                        } else {
+                            SearchView.visible = true;
+                            root.arm-search-debounce();
                         }
                     }
-                    
-                    top-search := SearchBar {
-                        y: (parent.height - self.height) / 2;
-                        x: (parent.width - self.width) / 2;
-                        width: parent.width / 3;
-
-                        edited(text) => {
-                            search-keynav = false;
-                            SearchView.query = text;
-                            if text == "" {
-                                root.clear-search();
-                            } else {
-                                SearchView.visible = true;
-                                root.arm-search-debounce();
-                            }
-                        }
-                        accepted(text) => { root.activate-search(); }
-                        move-selection(delta) => { root.move-search-selection(delta); }
-                        dismissed() => { root.dismiss-search(); }
-                        focused() => { root.reopen-search(); }
-                        blurred() => { root.dismiss-search(); }
-                        interacted() => { root.reopen-search(); }
-                    }
+                    accepted(text) => { root.activate-search(); }
+                    move-selection(delta) => { root.move-search-selection(delta); }
+                    dismissed() => { root.dismiss-search(); }
+                    focused() => { root.reopen-search(); }
+                    blurred() => { root.dismiss-search(); }
+                    interacted() => { root.reopen-search(); }
                 }
             }
 
@@ -653,115 +602,18 @@ export component AppWindow inherits Window {
         max-y: parent.height - Theme.spacing-sm;
     }
 
-    notification-toast := Rectangle {
+    notification-toast := NotificationToast {
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - 104px;
-        width: toast-text.preferred-width + 2 * Theme.spacing-lg;
-        height: Theme.control-xl;
-        border-radius: Theme.radius-xl;
-        background: Theme.panel-bg;
-        border-width: 1px;
-        border-color: Theme.border;
-        visible: Notifier.visible;
-
-        toast-text := Text {
-            text: Notifier.message;
-            font-size: Theme.small-size;
-            color: Theme.text-primary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-    }
-
-    notifier-timer := Timer {
-        interval: 2600ms;
-        running: Notifier.visible;
-        triggered => { Notifier.visible = false; }
     }
 
     playlist-editor-dialog := PlaylistEditorDialog {}
 
     confirm-dialog-view := ConfirmDialogView {}
 
-    login-result-timer := Timer {
-        interval: 1000ms;
-        running: root.login-result-visible;
-        triggered => { debug("hidden"); root.login-result-visible = false; }
-    }
-
-    login-overlay := Rectangle {
-        width: 100%;
-        height: 100%;
-        background: Theme.scrim;
-        opacity: root.login-active ? 1 : 0;
-        visible: root.login-active || self.opacity > 0;
-        animate opacity { duration: 1000ms; }
-
-        TouchArea {
-            width: 100%;
-            height: 100%;
-        }
-
-        VerticalLayout {
-            width: 100%;
-            height: 100%;
-            alignment: center;
-            spacing: Theme.spacing-md;
-
-            if root.login-busy : Text {
-                text: "Login in progress…";
-                font-size: Theme.body-size;
-                color: Theme.text-secondary;
-                horizontal-alignment: center;
-            }
-
-            if root.login-busy : HorizontalLayout {
-                alignment: center;
-
-                Rectangle {
-                    width: 176px;
-                    height: 4px;
-                    border-radius: 2px;
-                    background: Theme.border;
-                    clip: true;
-
-                    Rectangle {
-                        width: 64px;
-                        height: 100%;
-                        border-radius: 2px;
-                        background: Theme.accent;
-                        x: (parent.width - self.width) * abs(sin(180deg * animation-tick() / 900ms));
-                    }
-                }
-            }
-
-            if !root.login-busy && root.login-result-visible : HorizontalLayout {
-                alignment: center;
-
-                Rectangle {
-                    width: Theme.cover-xl;
-                    height: Theme.cover-xl;
-                    border-radius: self.width / 2;
-                    background: root.is-logged-in ? Theme.accent.with-alpha(0.5) : Theme.danger.with-alpha(0.5);
-
-                    Path {
-                        width: 128px;
-                        height: 128px;
-                        viewbox-width: 16;
-                        viewbox-height: 16;
-                        commands: root.is-logged-in ? Icons.success : Icons.cancel;
-                        fill: Theme.on-accent;
-                    }
-                }
-            }
-
-            if !root.login-busy && root.login-result-visible : Text {
-                text: root.is-logged-in ? "Signed in" : "Sign in failed";
-                font-size: Theme.body-size;
-                color: root.is-logged-in ? Theme.text-primary : Theme.danger;
-                horizontal-alignment: center;
-            }
-        }
+    login-overlay := LoginOverlay {
+        login-busy: root.login-busy;
+        is-logged-in: root.is-logged-in;
+        login-result-visible <=> root.login-result-visible;
     }
 }

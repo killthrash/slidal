@@ -1,0 +1,37 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { QueuePanelView } from "queue-panel-view.slint";
+
+export component QueuePanel inherits Rectangle {
+    width: Theme.control-sm;
+    height: Theme.control-sm;
+
+    callback open-artist(int, string);
+    callback open-album(int, string);
+    callback open-playlist(string, string);
+
+    trigger := IconButton {
+        compact: true;
+        icon-commands: Icons.queue;
+        label: "Show queue";
+        is-active: panel.is-open;
+        clicked => { panel.show(); }
+    }
+
+    panel := PopupWindow {
+        x: root.width - self.width;
+        y: -self.height - Theme.spacing-sm;
+        width: Theme.popup-width;
+        height: 440px;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+
+        view := QueuePanelView {
+            popup-open <=> panel.is-open;
+            activated => { panel.close(); }
+            open-artist(id, name) => { root.open-artist(id, name); }
+            open-album(id, title) => { root.open-album(id, title); }
+            open-playlist(id, title) => { root.open-playlist(id, title); }
+        }
+    }
+}

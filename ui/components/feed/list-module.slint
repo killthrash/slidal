@@ -1,0 +1,38 @@
+import { Theme } from "../../theme.slint";
+import { HomeRowRef } from "../../state.slint";
+import { ModuleRow } from "module-row.slint";
+
+export component ListModule inherits Rectangle {
+    in property <string> title;
+    in property <[HomeRowRef]> entries: [];
+    in property <int> current-track-id: 0;
+
+    callback activated(int);
+
+    width: 100%;
+    height: module-layout.preferred-height;
+    background: transparent;
+
+    module-layout := VerticalLayout {
+        width: 100%;
+        spacing: 0;
+        alignment: start;
+
+        if root.title != "" : Text {
+            text: root.title;
+            font-size: Theme.section-size;
+            font-weight: Theme.font-weight-semibold;
+            color: Theme.text-primary;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        if root.title != "" : Rectangle { height: Theme.spacing-sm; }
+
+        for entry[i] in root.entries : ModuleRow {
+            item: entry;
+            is-current: entry.is-track && root.current-track-id == entry.song.track.id;
+            activated => { root.activated(i); }
+        }
+    }
+}

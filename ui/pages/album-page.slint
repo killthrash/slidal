@@ -3,14 +3,14 @@ import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
 import { ArtistRef } from "../models.slint";
 import { Player, AlbumView } from "../state.slint";
-import { ActionButton } from "../components/action-button.slint";
-import { ArtistLinks } from "../components/artist-links.slint";
-import { CopyLinkButton } from "../components/copy-link-button.slint";
-import { SongListView } from "../components/song-list-view.slint";
-import { CardShelf } from "../components/card-shelf.slint";
-import { LoadState } from "../components/load-state.slint";
-import { ScrollPage } from "../components/scroll-page.slint";
-import { DetailHeader } from "../components/detail-header.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { ArtistLinks } from "../components/media/artist-links.slint";
+import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+import { CardShelf } from "../components/media/card-shelf.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { ScrollPage } from "../components/primitives/scroll-page.slint";
+import { DetailHeader } from "../components/media/detail-header.slint";
 
 export component AlbumPage inherits Rectangle {
     in property <length> bottom-inset: 100px;

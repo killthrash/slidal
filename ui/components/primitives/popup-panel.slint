@@ -1,0 +1,13 @@
+import { Theme } from "../../theme.slint";
+
+export component PopupPanel inherits Rectangle {
+    background: Theme.panel-bg;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: Theme.radius-l;
+    drop-shadow-color: Theme.shadow-color;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 4px;
+
+    @children
+}

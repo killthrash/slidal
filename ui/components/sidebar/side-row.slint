@@ -1,0 +1,84 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { SideClickable } from "side-clickable.slint";
+
+export component SideRow inherits SideClickable {
+    in property <string> title;
+    in property <string> icon-commands: "";
+    in property <int> icon-viewbox: 16;
+    in property <bool> is-selected: false;
+    in property <bool> show-chevron: false;
+
+    out property <bool> is-hovered: root.has-hover;
+
+    callback activated;
+
+    rail-text: root.title;
+
+    clicked => { root.activated(); }
+
+    height: root.compact ? Theme.control-xl : Theme.control-md;
+    border-radius: Theme.radius-m;
+    border-width: 1px;
+    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
+    animate background { duration: 120ms; }
+    clip: true;
+
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-item-selected: root.is-selected;
+    accessible-action-default => { root.activated(); }
+
+    HorizontalLayout {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.stretch;
+
+        if root.icon-commands != "" : Rectangle {
+            width: Theme.icon-sm;
+            Path {
+                y: (parent.height - self.height) / 2;
+                width: Theme.icon-sm;
+                height: Theme.icon-sm;
+                viewbox-width: root.icon-viewbox;
+                viewbox-height: root.icon-viewbox;
+                commands: root.icon-commands;
+                fill: root.is-selected ? Theme.text-primary : Theme.text-secondary;
+            }
+        }
+
+        if root.icon-commands == "" : Rectangle {
+            width: Theme.icon-sm;
+        }
+
+        if !root.compact : Text {
+            text: root.title;
+            font-size: Theme.body-size;
+            font-weight: Theme.font-weight-medium;
+            color: root.is-selected ? Theme.text-primary : Theme.text-secondary;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+
+        if !root.compact && root.show-chevron : Rectangle {
+            width: Theme.icon-sm;
+            Path {
+                y: (parent.height - self.height) / 2;
+                width: Theme.icon-sm;
+                height: Theme.icon-sm;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: Icons.chevron-right;
+                fill: Theme.text-tertiary;
+            }
+        }
+    }
+}

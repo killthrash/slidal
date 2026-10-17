@@ -57,3 +57,4 @@ GPL-3.0-or-later, see [LICENSE](LICENSE). GPL is required by the Slint toolkit t
 - [keychain](https://github.com/hrantzsch/keychain) - OS keychain access (MIT)
 - [Quicksand](https://fonts.google.com/specimen/Quicksand) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) fonts (SIL Open Font License, texts in `resources/fonts/`)
 - [Font Awesome](https://fontawesome.com) - icon path data (CC BY 4.0)
+- [Dolby](https://www.dolby.com) - Dolby and Dolby Atmos are trademarks of Dolby Laboratories; the Dolby double-D mark path data in `ui/icons.slint` is used to indicate Dolby Atmos content per TIDAL metadata.

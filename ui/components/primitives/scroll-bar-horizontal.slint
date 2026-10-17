@@ -1,0 +1,84 @@
+import { Theme } from "../../theme.slint";
+
+export component ScrollBarHorizontal inherits Rectangle {
+    in-out property <length> content-x;
+    in property <length> content-width;
+    in property <length> viewport-width;
+
+    private property <length> thickness: 6px;
+    private property <length> max-scroll:
+        Math.max(0px, root.content-width - root.viewport-width);
+    private property <bool> has-overflow: root.max-scroll > 0px;
+    private property <length> thumb-width:
+        root.content-width <= 0px || root.viewport-width <= 0px
+            ? 0px
+            : Math.min(
+                root.viewport-width,
+                Math.max(28px, root.viewport-width * root.viewport-width / root.content-width)
+            );
+    private property <length> thumb-x:
+        Math.clamp(
+            root.max-scroll <= 0px
+                ? 0px
+                : (-root.content-x / root.max-scroll) * (root.viewport-width - root.thumb-width),
+            0px,
+            Math.max(0px, root.viewport-width - root.thumb-width)
+        );
+
+    height: root.thickness;
+    visible: root.has-overflow;
+
+    accessible-role: slider;
+    accessible-orientation: horizontal;
+
+    Rectangle {
+        y: 0;
+        width: parent.width;
+        height: root.thickness;
+        border-radius: root.thickness / 2;
+        background: Theme.border-subtle;
+    }
+
+    Rectangle {
+        x: root.thumb-x;
+        y: 0;
+        width: root.thumb-width;
+        height: root.thickness;
+        border-radius: root.thickness / 2;
+        background: scroll-touch.pressed || scroll-touch.has-hover ? Theme.text-secondary : Theme.text-tertiary;
+        animate background { duration: 120ms; }
+    }
+
+    scroll-touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+
+        property <length> drag-start-x: 0px;
+        property <length> drag-start-content-x: 0px;
+        property <bool> dragging: false;
+
+        changed pressed => {
+            if (self.pressed) {
+                self.drag-start-x = self.mouse-x;
+                self.drag-start-content-x = root.content-x;
+                self.dragging = true;
+            } else {
+                self.dragging = false;
+            }
+        }
+
+        moved => {
+            if (self.dragging && root.viewport-width > root.thumb-width) {
+                root.content-x = Math.clamp(
+                    self.drag-start-content-x
+                        - (self.mouse-x - self.drag-start-x)
+                            * root.max-scroll
+                            / (root.viewport-width - root.thumb-width),
+                    -root.max-scroll,
+                    0px
+                );
+            }
+        }
+    }
+}

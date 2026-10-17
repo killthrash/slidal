@@ -1,0 +1,52 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+
+export component SuggestionRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> is-active: false;
+
+    callback activated;
+
+    height: Theme.control-md;
+    border-radius: Theme.radius-s;
+    background: root.is-active
+        ? Theme.selected-bg
+        : touch.has-hover ? Theme.hover-bg : transparent;
+
+    accessible-role: button;
+    accessible-label: root.text;
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.activated(); }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        Path {
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            commands: Icons.search;
+            fill: root.is-active ? Theme.text-primary : Theme.text-tertiary;
+            accessible-role: none;
+        }
+
+        Text {
+            text: root.text;
+            font-size: Theme.body-size;
+            color: root.is-active ? Theme.text-primary : Theme.text-secondary;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+    }
+}

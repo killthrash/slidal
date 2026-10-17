@@ -1,0 +1,45 @@
+import { Theme } from "../../theme.slint";
+import { MediaInfo } from "../media/media-info.slint";
+
+export component HitRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> cover;
+    in property <int> kind: 0;
+    in property <bool> is-active: false;
+
+    callback activated;
+
+    height: Theme.control-lg;
+    border-radius: Theme.radius-s;
+    background: root.is-active
+        ? Theme.selected-bg
+        : touch.has-hover ? Theme.hover-bg : transparent;
+
+    accessible-role: button;
+    accessible-label: root.title + ", " + root.subtitle;
+
+    touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.activated(); }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        MediaInfo {
+            cover-size: Theme.cover-sm;
+            cover: root.cover;
+            kind: root.kind;
+            title: root.title;
+            title-color: root.is-active ? Theme.text-primary : Theme.text-secondary;
+            subtitle: root.subtitle;
+            subtitle-color: Theme.text-tertiary;
+        }
+    }
+}

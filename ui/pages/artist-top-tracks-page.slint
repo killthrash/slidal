@@ -1,9 +1,9 @@
 import { Theme } from "../theme.slint";
 import { ArtistRef } from "../models.slint";
 import { Player, ArtistTopTracksView, Navigation } from "../state.slint";
-import { LinkText } from "../components/link-text.slint";
-import { LoadState } from "../components/load-state.slint";
-import { SongListView } from "../components/song-list-view.slint";
+import { LinkText } from "../components/primitives/link-text.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
 
 export component ArtistTopTracksPage inherits Rectangle {
     in property <length> bottom-inset: 100px;

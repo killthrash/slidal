@@ -1,0 +1,38 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../../theme.slint";
+import { ScrollBar } from "scroll-bar.slint";
+
+export component ScrollPage inherits Rectangle {
+    in property <length> bottom-inset: 100px;
+
+    HorizontalLayout {
+        spacing: Theme.spacing-sm;
+
+        scroll-view := ScrollView {
+            horizontal-stretch: 1;
+            vertical-scrollbar-policy: always-off;
+            horizontal-scrollbar-policy: always-off;
+            content-width: self.width;
+            content-height: page-column.preferred-height;
+            mouse-drag-pan-enabled: false;
+
+            page-column := VerticalLayout {
+                width: parent.width;
+                padding-left: Theme.spacing-xl;
+                padding-right: Theme.spacing-xl;
+                padding-top: Theme.spacing-xl;
+                spacing: 0;
+
+                @children
+
+                Rectangle { height: root.bottom-inset; }
+            }
+        }
+
+        ScrollBar {
+            content-y <=> scroll-view.content-y;
+            content-height: scroll-view.content-height;
+            viewport-height: scroll-view.height;
+        }
+    }
+}

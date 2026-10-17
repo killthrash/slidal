@@ -1,0 +1,27 @@
+import { Theme } from "../../theme.slint";
+import { Notifier } from "../../state.slint";
+
+export component NotificationToast inherits Rectangle {
+    width: toast-text.preferred-width + 2 * Theme.spacing-lg;
+    height: Theme.control-xl;
+    border-radius: Theme.radius-xl;
+    background: Theme.panel-bg;
+    border-width: 1px;
+    border-color: Theme.border;
+    visible: Notifier.visible;
+
+    toast-text := Text {
+        text: Notifier.message;
+        font-size: Theme.small-size;
+        color: Theme.text-primary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    notifier-timer := Timer {
+        interval: 2600ms;
+        running: Notifier.visible;
+        triggered => { Notifier.visible = false; }
+    }
+}

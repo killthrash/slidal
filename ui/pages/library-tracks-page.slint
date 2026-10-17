@@ -2,10 +2,10 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { ArtistRef } from "../models.slint";
 import { Player, LibraryTracksView } from "../state.slint";
-import { SearchBar } from "../components/search-bar.slint";
-import { ActionButton } from "../components/action-button.slint";
-import { SongListView } from "../components/song-list-view.slint";
-import { LoadState } from "../components/load-state.slint";
+import { SearchBar } from "../components/search/search-bar.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
 
 export component LibraryTracksPage inherits Rectangle {
     in property <length> bottom-inset: 100px;

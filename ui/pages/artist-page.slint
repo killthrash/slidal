@@ -2,15 +2,15 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { ArtistRef } from "../models.slint";
 import { Player, ArtistView } from "../state.slint";
-import { ActionButton } from "../components/action-button.slint";
-import { CopyLinkButton } from "../components/copy-link-button.slint";
-import { LinkText } from "../components/link-text.slint";
-import { SectionHeader } from "../components/section-header.slint";
-import { SongListView } from "../components/song-list-view.slint";
-import { CardShelf } from "../components/card-shelf.slint";
-import { LoadState } from "../components/load-state.slint";
-import { ScrollPage } from "../components/scroll-page.slint";
-import { DetailHeader } from "../components/detail-header.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
+import { LinkText } from "../components/primitives/link-text.slint";
+import { SectionHeader } from "../components/primitives/section-header.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+import { CardShelf } from "../components/media/card-shelf.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { ScrollPage } from "../components/primitives/scroll-page.slint";
+import { DetailHeader } from "../components/media/detail-header.slint";
 
 export component ArtistPage inherits Rectangle {
     in property <length> bottom-inset: 100px;
