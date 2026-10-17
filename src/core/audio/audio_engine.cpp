@@ -7,6 +7,7 @@
 #include <cstring>
 #include <future>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 
 namespace slidal::audio {
@@ -16,8 +17,8 @@ using namespace std::chrono_literals;
 AudioEngine::AudioEngine(Dispatcher dispatch)
     : dispatch_(std::move(dispatch))
 {
-    if (ma_pcm_rb_init(ma_format_f32, static_cast<ma_uint32>(output_channels_),
-                       static_cast<ma_uint32>(ring_capacity_), nullptr, nullptr, &rb_) != MA_SUCCESS)
+    if (!rb_.init(ma_format_f32, static_cast<ma_uint32>(output_channels_),
+                  static_cast<ma_uint32>(ring_capacity_)))
         throw std::runtime_error("Ring buffer initialization failed");
 
     prepare_ = std::thread([this] { prepare_loop(); });
@@ -82,7 +83,7 @@ AudioEngine::~AudioEngine()
     if (prepare_.joinable())
         prepare_.join();
     drain_retired();
-    ma_pcm_rb_uninit(&rb_);
+    rb_.uninit();
 }
 
 void AudioEngine::set_on_finished(std::function<void()> on_finished)
@@ -194,24 +195,11 @@ void AudioEngine::render(float *output, ma_uint32 frame_count)
 {
     const std::size_t channels = static_cast<std::size_t>(output_channels_);
 
-    const std::uint64_t gen = flush_generation_.load(std::memory_order_acquire);
-    if (gen != last_seen_flush_gen_) {
-        ma_pcm_rb_seek_read(&rb_, ma_pcm_rb_available_read(&rb_));
-        last_seen_flush_gen_ = gen;
-    }
+    rb_.check_flush();
 
     std::size_t filled = 0;
     if (state_.load(std::memory_order_relaxed) == State::playing && frame_count > 0) {
-        while (filled < static_cast<std::size_t>(frame_count)) {
-            ma_uint32 want = frame_count - static_cast<ma_uint32>(filled);
-            void *src = nullptr;
-            if (ma_pcm_rb_acquire_read(&rb_, &want, &src) != MA_SUCCESS || want == 0)
-                break;
-            std::memcpy(output + filled * channels, src,
-                        static_cast<std::size_t>(want) * channels * sizeof(float));
-            ma_pcm_rb_commit_read(&rb_, want);
-            filled += want;
-        }
+        filled = rb_.read(output, frame_count);
         consumed_.fetch_add(filled, std::memory_order_relaxed);
     }
 
@@ -221,25 +209,14 @@ void AudioEngine::render(float *output, ma_uint32 frame_count)
 
 void AudioEngine::flush_ring()
 {
-    flush_generation_.fetch_add(1, std::memory_order_acq_rel);
+    rb_.flush();
 }
 
 void AudioEngine::push_frames(const float *frames, std::size_t count)
 {
     if (count == 0)
         return;
-    const std::size_t channels = static_cast<std::size_t>(output_channels_);
-    std::size_t written = 0;
-    while (written < count) {
-        ma_uint32 want = static_cast<ma_uint32>(count - written);
-        void *dst = nullptr;
-        if (ma_pcm_rb_acquire_write(&rb_, &want, &dst) != MA_SUCCESS || want == 0)
-            break;
-        std::memcpy(dst, frames + written * channels,
-                    static_cast<std::size_t>(want) * channels * sizeof(float));
-        ma_pcm_rb_commit_write(&rb_, want);
-        written += want;
-    }
+    rb_.push(frames, count);
 }
 
 bool AudioEngine::configure_converter(std::uint64_t input_rate, std::uint64_t input_channels)
@@ -286,7 +263,7 @@ void AudioEngine::decode_chunk()
 
     constexpr std::size_t k_chunk = 2048;
     const std::size_t out_capacity = output_scratch_.size() / output_channels_;
-    if (ma_pcm_rb_available_read(&rb_) + out_capacity > ring_capacity_)
+    if (rb_.available_read() + out_capacity > ring_capacity_)
         return;
 
     AudioDecoder *active = nullptr;
@@ -379,10 +356,13 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
         duration_ms_.store(decoder_->total_frames() * 1000 / decoder_rate_,
                            std::memory_order_relaxed);
         if (command.play) {
+            const std::uint64_t target_gen = rb_.generation();
+            while (rb_.observed_generation() < target_gen && !stopped_)
+                std::this_thread::sleep_for(std::chrono::microseconds(100));
             constexpr std::size_t k_start_buffer_frames = 9600;
             prebuffering_ = true;
             while (!decode_done_ && !failed_
-                   && ma_pcm_rb_available_read(&rb_) < k_start_buffer_frames)
+                   && rb_.available_read() < k_start_buffer_frames)
                 decode_chunk();
             prebuffering_ = false;
             if (!failed_)
@@ -492,7 +472,7 @@ void AudioEngine::begin_splice()
     if (state_.load(std::memory_order_relaxed) != State::playing)
         return;
 
-    const std::uint64_t buffered = ma_pcm_rb_available_read(&rb_);
+    const std::uint64_t buffered = rb_.available_read();
     pending_boundary_ =
         buffered + consumed_.load(std::memory_order_relaxed);
     if (!configure_converter(static_cast<std::uint64_t>(next_decoder_->sample_rate()),
@@ -579,7 +559,7 @@ void AudioEngine::run()
                     return false;
                 const std::size_t out_capacity =
                     static_cast<std::size_t>(output_scratch_.size() / output_channels_);
-                return ma_pcm_rb_available_read(&rb_) + out_capacity <= ring_capacity_;
+                return rb_.available_read() + out_capacity <= ring_capacity_;
             });
             if (stopped_)
                 return;
@@ -601,7 +581,7 @@ void AudioEngine::run()
         drain_retired();
 
         if (!finished_posted_ && decode_done_ && !splicing_.load(std::memory_order_relaxed)
-            && ma_pcm_rb_available_read(&rb_) == 0
+            && rb_.available_read() == 0
             && !next_ready_.load(std::memory_order_relaxed)
             && !pending_present_.load(std::memory_order_relaxed)
             && !prepare_busy_.load(std::memory_order_relaxed)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio_decoder.h"
+#include "audio_ring_buffer.h"
 #include "core/dispatch.h"
 
 #include <miniaudio.h>
@@ -84,9 +85,7 @@ private:
     std::uint64_t output_rate_{48000};
     std::uint64_t output_channels_{2};
     std::uint64_t ring_capacity_{192000};
-    ma_pcm_rb rb_;
-    std::atomic<std::uint64_t> flush_generation_{0};
-    std::uint64_t last_seen_flush_gen_{0};
+    AudioRingBuffer rb_;
 
     bool prebuffering_{false};
 
