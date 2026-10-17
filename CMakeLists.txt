@@ -160,6 +160,7 @@ add_executable(slidal
     src/core/audio/aac_mft.cpp
     src/core/audio/fmp4_demux.cpp
     src/core/audio/fmp4_decoder.cpp
+    src/core/app_paths.cpp
     src/core/settings/settings_store.cpp)
 
 slint_target_sources(slidal ui/app-window.slint)
@@ -186,7 +187,7 @@ if (WIN32)
     add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:slidal> $<TARGET_FILE_DIR:slidal> COMMAND_EXPAND_LISTS)
 endif()
 
-add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/json_api.cpp src/core/tidal/playback.cpp src/core/image/image_store.cpp)
+add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/json_api.cpp src/core/tidal/playback.cpp src/core/app_paths.cpp src/core/image/image_store.cpp)
 target_compile_definitions(api_probe PRIVATE NOMINMAX)
 target_compile_options(api_probe PRIVATE /utf-8 /permissive-)
 target_include_directories(api_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)

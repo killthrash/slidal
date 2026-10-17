@@ -1,12 +1,12 @@
 #include "settings_store.h"
 
+#include "core/app_paths.h"
 #include "core/tidal/json.h"
 
 #include <simdjson.h>
 
-#include <shlobj.h>
-
 #include <array>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -30,19 +30,6 @@ bool is_valid_quality(std::string_view quality)
     return false;
 }
 
-std::filesystem::path app_settings_path()
-{
-    PWSTR raw{};
-    if (FAILED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, nullptr, &raw)) || !raw)
-        return {};
-    std::filesystem::path dir{raw};
-    CoTaskMemFree(raw);
-    dir /= "slidal";
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    return dir / "settings.json";
-}
-
 std::string read_file(const std::filesystem::path &path)
 {
     std::ifstream stream(path, std::ios::binary);
@@ -55,7 +42,14 @@ std::string read_file(const std::filesystem::path &path)
 
 } // namespace
 
-SettingsStore::SettingsStore() : path_(app_settings_path()) { load(); }
+SettingsStore::SettingsStore() : path_(settings_file())
+{
+    if (path_.empty())
+        return;
+    std::error_code ec;
+    std::filesystem::create_directories(path_.parent_path(), ec);
+    load();
+}
 
 void SettingsStore::load()
 {

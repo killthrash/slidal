@@ -1,10 +1,12 @@
 #include "core/image/image_store.h"
 
+#include "core/app_paths.h"
+
 #include <cpr/cpr.h>
 
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <system_error>
 
@@ -41,13 +43,6 @@ std::string url_extension(std::string_view url)
     if (dot == std::string_view::npos || name.size() - dot > 6)
         return ".jpg";
     return std::string{name.substr(dot)};
-}
-
-std::filesystem::path default_cache_dir()
-{
-    if (const char *base = std::getenv("LOCALAPPDATA"))
-        return std::filesystem::path{base} / "slidal" / "covers";
-    return std::filesystem::temp_directory_path() / "slidal" / "covers";
 }
 
 void sweep_partial_files(const std::filesystem::path &dir)
@@ -95,7 +90,7 @@ std::string download(cpr::Session &session, std::string_view url, const std::fil
 } // namespace
 
 ImageStore::ImageStore(Dispatcher dispatch, unsigned workers)
-    : cache_dir_(default_cache_dir()), dispatch_(std::move(dispatch))
+    : cache_dir_(covers_dir()), dispatch_(std::move(dispatch))
 {
     std::error_code error;
     std::filesystem::create_directories(cache_dir_, error);
