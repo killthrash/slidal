@@ -29,9 +29,16 @@ std::optional<bool> parse_ok(simdjson::dom::element)
     return true;
 }
 
-std::string playlist_ref_body(const std::string &playlist_id)
+std::optional<std::string> playlist_ref_body(const std::string &playlist_id)
 {
-    return "{\"data\":[{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\"}]}";
+    return tidal::json::emit([&](tidal::json::Writer &w) {
+        w.arr("data", [&](tidal::json::Writer &data) {
+            data.obj_item([&](tidal::json::Writer &ref) {
+                ref.kv("type", "playlists");
+                ref.kv("id", playlist_id);
+            });
+        });
+    });
 }
 
 } // namespace
@@ -73,14 +80,21 @@ void PlaylistController::confirm_editor()
 void PlaylistController::create_playlist(std::string name, std::string description,
                                          std::string folder_id)
 {
-    std::string attributes = "{\"name\":\"" + tidal::json::escape_json(name) + "\"";
-    if (!description.empty())
-        attributes += ",\"description\":\"" + tidal::json::escape_json(description) + "\"";
-    attributes += "}";
+    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
+        w.obj("data", [&](tidal::json::Writer &d) {
+            d.kv("type", "playlists");
+            d.obj("attributes", [&](tidal::json::Writer &a) {
+                a.kv("name", name);
+                a.kv_if("description", !description.empty(), description);
+            });
+        });
+    });
+    if (!body)
+        return fail_editor("Could not create playlist",
+                           tidal::Error{0, "serialize", "Could not build request body"});
 
     client_.mutate_json<std::string>(
-        tidal::http_method::post, tidal::routes::playlist_create(), {},
-        "{\"data\":{\"type\":\"playlists\",\"attributes\":" + attributes + "}}", parse_created_id,
+        tidal::http_method::post, tidal::routes::playlist_create(), {}, *body, parse_created_id,
         [this, folder_id = std::move(folder_id)](std::string playlist_id)
         {
             auto &editor = window_->global<PlaylistEditor>();
@@ -105,15 +119,28 @@ void PlaylistController::create_folder(std::string name)
     with_collection_id(
         [this, name = std::move(name)](std::string collection_id)
         {
-            const std::string body =
-                "{\"data\":{\"type\":\"userCollectionFolders\",\"attributes\":{\"name\":\""
-                + tidal::json::escape_json(name)
-                + "\"},\"relationships\":{\"userCollection\":{\"data\":{\"type\":"
-                  "\"userCollectionPlaylists\",\"id\":\""
-                + collection_id + "\"}}}}}";
+            const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
+                w.obj("data", [&](tidal::json::Writer &d) {
+                    d.kv("type", "userCollectionFolders");
+                    d.obj("attributes", [&](tidal::json::Writer &a) {
+                        a.kv("name", name);
+                    });
+                    d.obj("relationships", [&](tidal::json::Writer &r) {
+                        r.obj("userCollection", [&](tidal::json::Writer &uc) {
+                            uc.obj("data", [&](tidal::json::Writer &d2) {
+                                d2.kv("type", "userCollectionPlaylists");
+                                d2.kv("id", collection_id);
+                            });
+                        });
+                    });
+                });
+            });
+            if (!body)
+                return fail_editor("Could not create folder",
+                                   tidal::Error{0, "serialize", "Could not build request body"});
 
             client_.mutate_json<std::string>(
-                tidal::http_method::post, tidal::routes::folder_create(), {}, body,
+                tidal::http_method::post, tidal::routes::folder_create(), {}, *body,
                 parse_created_id,
                 [this](std::string)
                 {
@@ -158,18 +185,25 @@ void PlaylistController::remove_from_folder(std::string playlist_id, std::string
     if (playlist_id.empty() || folder_id.empty())
         return;
 
+    const auto body = playlist_ref_body(playlist_id);
+    if (!body)
+        return notify_failure(tidal::Error{0, "serialize", "Could not build request body"}, {});
+
     client_.mutate_json<bool>(
-        tidal::http_method::del, tidal::routes::folder_items(folder_id), {},
-        playlist_ref_body(playlist_id), parse_ok, [this](bool) { refresh_views(); },
+        tidal::http_method::del, tidal::routes::folder_items(folder_id), {}, *body, parse_ok,
+        [this](bool) { refresh_views(); },
         [this](tidal::Error error) { notify_failure(error, "Could not remove playlist"); });
 }
 
 void PlaylistController::add_to_folder(std::string playlist_id, std::string folder_id,
                                        std::function<void()> on_done)
 {
+    const auto body = playlist_ref_body(playlist_id);
+    if (!body)
+        return notify_failure(tidal::Error{0, "serialize", "Could not build request body"}, {});
+
     client_.mutate_json<bool>(
-        tidal::http_method::post, tidal::routes::folder_items(folder_id), {},
-        playlist_ref_body(playlist_id), parse_ok,
+        tidal::http_method::post, tidal::routes::folder_items(folder_id), {}, *body, parse_ok,
         [on_done = std::move(on_done)](bool) { on_done(); },
         [this](tidal::Error error) { notify_failure(error, "Could not move playlist"); });
 }
@@ -183,14 +217,23 @@ void PlaylistController::refresh_views()
 void PlaylistController::edit_playlist(std::string name, std::string description, bool is_public)
 {
     const std::string playlist_id{window_->global<PlaylistView>().get_playlist_id()};
-    const std::string body =
-        "{\"data\":{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\",\"attributes\":{"
-        "\"name\":\"" + tidal::json::escape_json(name)
-        + "\",\"description\":\"" + tidal::json::escape_json(description)
-        + "\",\"accessType\":\"" + (is_public ? "PUBLIC" : "UNLISTED") + "\"}}}";
+    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
+        w.obj("data", [&](tidal::json::Writer &d) {
+            d.kv("type", "playlists");
+            d.kv("id", playlist_id);
+            d.obj("attributes", [&](tidal::json::Writer &a) {
+                a.kv("name", name);
+                a.kv("description", description);
+                a.kv("accessType", is_public ? "PUBLIC" : "UNLISTED");
+            });
+        });
+    });
+    if (!body)
+        return fail_editor("Could not save playlist",
+                           tidal::Error{0, "serialize", "Could not build request body"});
 
     client_.mutate_json<tidal::Playlist>(
-        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
+        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, *body,
         tidal::parse_playlist_detail,
         [this](tidal::Playlist playlist)
         {
@@ -210,12 +253,20 @@ void PlaylistController::toggle_visibility()
         return;
 
     const bool is_public = !view.get_is_public();
-    const std::string body =
-        "{\"data\":{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\",\"attributes\":{"
-        "\"accessType\":\"" + (is_public ? "PUBLIC" : "UNLISTED") + "\"}}}";
+    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
+        w.obj("data", [&](tidal::json::Writer &d) {
+            d.kv("type", "playlists");
+            d.kv("id", playlist_id);
+            d.obj("attributes", [&](tidal::json::Writer &a) {
+                a.kv("accessType", is_public ? "PUBLIC" : "UNLISTED");
+            });
+        });
+    });
+    if (!body)
+        return notify_failure(tidal::Error{0, "serialize", "Could not build request body"}, {});
 
     client_.mutate_json<tidal::Playlist>(
-        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
+        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, *body,
         tidal::parse_playlist_detail,
         [this](tidal::Playlist playlist)
         {

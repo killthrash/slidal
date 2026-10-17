@@ -101,7 +101,7 @@ FetchContent_MakeAvailable(keychain)
 FetchContent_Declare(
     simdjson
     GIT_REPOSITORY https://github.com/simdjson/simdjson.git
-    GIT_TAG        master
+    GIT_TAG        v5.0.5
     GIT_SHALLOW    TRUE
 )
 

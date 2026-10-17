@@ -193,11 +193,28 @@ int probe_folder_create(const std::string &name)
     }
     std::printf("resolved userCollectionPlaylists id = %s\n", collection_id.c_str());
 
-    const std::string body = "{\"data\":{\"type\":\"userCollectionFolders\",\"attributes\":{\"name\":\""
-        + name + "\"},\"relationships\":{\"userCollection\":{\"data\":{\"type\":"
-        "\"userCollectionPlaylists\",\"id\":\"" + collection_id + "\"}}}}}";
+    const auto body = json::emit([&](json::Writer &w) {
+        w.obj("data", [&](json::Writer &d) {
+            d.kv("type", "userCollectionFolders");
+            d.obj("attributes", [&](json::Writer &a) {
+                a.kv("name", name);
+            });
+            d.obj("relationships", [&](json::Writer &r) {
+                r.obj("userCollection", [&](json::Writer &uc) {
+                    uc.obj("data", [&](json::Writer &d2) {
+                        d2.kv("type", "userCollectionPlaylists");
+                        d2.kv("id", collection_id);
+                    });
+                });
+            });
+        });
+    });
+    if (!body) {
+        std::printf("could not build request body\n");
+        return 1;
+    }
 
-    const MutationResult result = mutate(tokens, verb::post, routes::folder_create(), body);
+    const MutationResult result = mutate(tokens, verb::post, routes::folder_create(), *body);
     std::printf("POST userCollectionFolders -> HTTP %ld\n%s\n", result.status, result.body.c_str());
     return result.status / 100 == 2 ? 0 : 1;
 }
@@ -226,8 +243,19 @@ int probe_folder_add(const std::string &folder_id, const std::string &playlist_i
         return 1;
     }
 
-    const std::string body = "{\"data\":[{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\"}]}";
-    const MutationResult result = mutate(tokens, verb::post, routes::folder_items(folder_id), body);
+    const auto body = json::emit([&](json::Writer &w) {
+        w.arr("data", [&](json::Writer &data) {
+            data.obj_item([&](json::Writer &ref) {
+                ref.kv("type", "playlists");
+                ref.kv("id", playlist_id);
+            });
+        });
+    });
+    if (!body) {
+        std::printf("could not build request body\n");
+        return 1;
+    }
+    const MutationResult result = mutate(tokens, verb::post, routes::folder_items(folder_id), *body);
     std::printf("POST folder items -> HTTP %ld\n%s\n", result.status, result.body.c_str());
     return result.status / 100 == 2 ? 0 : 1;
 }
@@ -240,9 +268,19 @@ int probe_playlist_create(const std::string &name)
         return 1;
     }
 
-    const std::string body = "{\"data\":{\"type\":\"playlists\",\"attributes\":{\"name\":\""
-        + name + "\"}}}";
-    const MutationResult result = mutate(tokens, verb::post, routes::playlist_create(), body);
+    const auto body = json::emit([&](json::Writer &w) {
+        w.obj("data", [&](json::Writer &d) {
+            d.kv("type", "playlists");
+            d.obj("attributes", [&](json::Writer &a) {
+                a.kv("name", name);
+            });
+        });
+    });
+    if (!body) {
+        std::printf("could not build request body\n");
+        return 1;
+    }
+    const MutationResult result = mutate(tokens, verb::post, routes::playlist_create(), *body);
     std::printf("POST playlists -> HTTP %ld\n%s\n", result.status, result.body.c_str());
     return result.status / 100 == 2 ? 0 : 1;
 }
@@ -269,8 +307,19 @@ int probe_folder_remove(const std::string &folder_id, const std::string &playlis
         return 1;
     }
 
-    const std::string body = "{\"data\":[{\"type\":\"playlists\",\"id\":\"" + playlist_id + "\"}]}";
-    const MutationResult result = mutate(tokens, verb::del, routes::folder_items(folder_id), body);
+    const auto body = json::emit([&](json::Writer &w) {
+        w.arr("data", [&](json::Writer &data) {
+            data.obj_item([&](json::Writer &ref) {
+                ref.kv("type", "playlists");
+                ref.kv("id", playlist_id);
+            });
+        });
+    });
+    if (!body) {
+        std::printf("could not build request body\n");
+        return 1;
+    }
+    const MutationResult result = mutate(tokens, verb::del, routes::folder_items(folder_id), *body);
     std::printf("DELETE folder items -> HTTP %ld\n%s\n", result.status, result.body.c_str());
     return result.status / 100 == 2 ? 0 : 1;
 }

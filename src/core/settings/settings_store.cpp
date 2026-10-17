@@ -75,14 +75,19 @@ void SettingsStore::save() const
     if (path_.empty())
         return;
 
+    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
+        w.kv("version", k_version);
+        w.kv("streaming_quality", settings_.streaming_quality);
+    });
+    if (!body)
+        return;
+
     const std::filesystem::path tmp = path_.string() + ".tmp";
     {
         std::ofstream stream(tmp, std::ios::binary | std::ios::trunc);
         if (!stream)
             return;
-        stream << "{\"version\":\"" << k_version
-               << "\",\"streaming_quality\":\"" << settings_.streaming_quality
-               << "\"}";
+        stream.write(body->data(), static_cast<std::streamsize>(body->size()));
     }
     std::error_code ec;
     std::filesystem::rename(tmp, path_, ec);
