@@ -22,7 +22,7 @@ export component SideRow inherits SideClickable {
     border-width: 1px;
     border-color: root.has-focus ? Theme.accent-dim : transparent;
     background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
-    animate background { duration: 120ms; }
+    animate background { duration: Theme.duration-fast; }
     clip: true;
 
     accessible-role: button;

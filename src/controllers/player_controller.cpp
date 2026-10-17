@@ -73,8 +73,9 @@ Track ui_track(const tidal::Track &track)
     row.album_id      = track.album_id;
     row.cover_id      = slint::SharedString{track.cover_id};
     row.duration      = track.duration;
-    row.is_explicit   = track.is_explicit;
-    row.track_number  = track.track_number;
+    row.is_explicit     = track.is_explicit;
+    row.is_dolby_atmos  = track.is_dolby_atmos;
+    row.track_number    = track.track_number;
     row.disc_number   = track.disc_number;
     row.disc_start    = track.disc_start;
     return row;

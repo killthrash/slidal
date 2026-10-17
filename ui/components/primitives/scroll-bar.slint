@@ -35,7 +35,7 @@ export component ScrollBar inherits Rectangle {
         x: (parent.width - self.width) / 2;
         width: 4px;
         height: parent.height;
-        border-radius: 2px;
+        border-radius: Theme.radius-s;
         background: Theme.border-subtle;
     }
 
@@ -44,9 +44,9 @@ export component ScrollBar inherits Rectangle {
         y: root.thumb-y;
         width: 4px;
         height: root.thumb-height;
-        border-radius: 2px;
+        border-radius: Theme.radius-s;
         background: scroll-touch.pressed || scroll-touch.has-hover ? Theme.text-secondary : Theme.text-tertiary;
-        animate background { duration: 120ms; }
+        animate background { duration: Theme.duration-fast; }
     }
 
     scroll-touch := TouchArea {

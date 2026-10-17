@@ -4,7 +4,7 @@ import { Format } from "../../format.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { PlayerSlider } from "player-slider.slint";
 import { QueuePanel } from "queue-panel.slint";
-import { MediaInfo } from "../media/media-info.slint";
+import { SongInfo } from "../media/song-info.slint";
 import { TrackContextMenu } from "../song-list/track-context-menu.slint";
 import { VolumePopupView } from "volume-popup.slint";
 import { Player, Lyrics } from "../../state.slint";
@@ -33,14 +33,14 @@ export component PlayerDock inherits Rectangle {
 
     width: Math.max(Math.max(496px, self.min-width), Math.min(816px, root.available-width - 2 * Theme.spacing-lg));
     height: 64px;
-    background: Theme.panel-bg.with-alpha(0.94);
+    background: Theme.panel-bg.with-alpha(Theme.opacity-panel);
     border-width: 1px;
     border-color: Theme.border;
     border-radius: Theme.radius-xl;
     clip: true;
     drop-shadow-color: Theme.shadow-color;
-    drop-shadow-blur: 18px;
-    drop-shadow-offset-y: 6px;
+    drop-shadow-blur: Theme.elevation-lg-blur;
+    drop-shadow-offset-y: Theme.elevation-lg-offset-y;
 
     TouchArea {
         width: 100%;
@@ -124,11 +124,10 @@ export component PlayerDock inherits Rectangle {
                     spacing: Theme.spacing-sm;
                     cross-axis-alignment: center;
 
-                    MediaInfo {
+                    SongInfo {
                         cover-size: Theme.cover-sm;
                         cover: Player.cover;
-                        title: Player.title-line;
-                        artists: Player.current-track.artists;
+                        track: Player.current-track;
 
                         open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                     }

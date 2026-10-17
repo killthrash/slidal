@@ -10,7 +10,7 @@ export component TitleBarButton inherits Rectangle {
     width: Theme.control-xl;
     height: Theme.control-xl;
     background: touch.has-hover ? root.hover-background : transparent;
-    animate background { duration: 120ms; }
+    animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.label;

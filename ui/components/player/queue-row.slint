@@ -3,7 +3,7 @@ import { Icons } from "../../icons.slint";
 import { Song } from "../../models.slint";
 import { Player } from "../../state.slint";
 import { IconButton } from "../primitives/icon-button.slint";
-import { MediaInfo } from "../media/media-info.slint";
+import { SongInfo } from "../media/song-info.slint";
 import { TrackContextMenu } from "../song-list/track-context-menu.slint";
 
 export component QueueRow inherits Rectangle {
@@ -23,7 +23,7 @@ export component QueueRow inherits Rectangle {
     height: Theme.control-xl;
     border-radius: Theme.radius-s;
     background: row-touch.has-hover ? Theme.hover-bg : transparent;
-    animate background { duration: 100ms; }
+    animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label:
@@ -54,13 +54,12 @@ export component QueueRow inherits Rectangle {
             spacing: Theme.spacing-sm;
             cross-axis-alignment: center;
 
-            MediaInfo {
+            SongInfo {
                 cover-size: Theme.cover-md;
                 cover: root.song.cover;
                 bordered: false;
                 dim: root.dim;
-                title: root.song.track.title;
-                artists: root.song.track.artists;
+                track: root.song.track;
 
                 open-artist(artist) => { root.open-artist(artist.id, artist.name); }
             }

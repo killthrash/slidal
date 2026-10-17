@@ -12,7 +12,7 @@ export component MenuItem inherits Clickable {
     border-width: 1px;
     border-color: root.has-focus ? Theme.accent-dim : transparent;
     background: root.has-focus || root.has-hover ? Theme.hover-bg : transparent;
-    animate background { duration: 100ms; }
+    animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.text;

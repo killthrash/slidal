@@ -1,0 +1,14 @@
+import { Theme } from "../../theme.slint";
+import { Track, ArtistRef } from "../../models.slint";
+import { MediaInfo } from "media-info.slint";
+
+export component SongInfo inherits MediaInfo {
+    in property <Track> track;
+
+    title: root.track.version != ""
+        ? root.track.title + " (" + root.track.version + ")"
+        : root.track.title;
+    artists: root.track.artists;
+    is-explicit: root.track.is-explicit;
+    is-dolby-atmos: root.track.is-dolby-atmos;
+}

@@ -46,7 +46,7 @@ export component ScrollBarHorizontal inherits Rectangle {
         height: root.thickness;
         border-radius: root.thickness / 2;
         background: scroll-touch.pressed || scroll-touch.has-hover ? Theme.text-secondary : Theme.text-tertiary;
-        animate background { duration: 120ms; }
+        animate background { duration: Theme.duration-fast; }
     }
 
     scroll-touch := TouchArea {

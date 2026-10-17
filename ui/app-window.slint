@@ -540,7 +540,7 @@ export component AppWindow inherits Window {
                         y: 0;
                         height: 100%;
                         width: Lyrics.visible ? 360px : 0px;
-                        animate width { duration: 250ms; easing: spring(0.3); }
+                        animate width { duration: Theme.duration-normal; easing: spring(0.3); }
                         bottom-inset: root.page-bottom-inset;
                     }
                 }

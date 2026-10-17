@@ -31,8 +31,8 @@ export component Badge inherits Rectangle {
     if root.icon-commands != "" : Path {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: root.bordered ? root.badge-width - 2px : root.badge-width;
-        height: root.bordered ? root.badge-height - 2px : root.badge-height;
+        width: root.bordered ? root.badge-width - 4px : root.badge-width;
+        height: root.bordered ? root.badge-height - 4px : root.badge-height;
         viewbox-width: root.icon-viewbox-w;
         viewbox-height: root.icon-viewbox-h;
         commands: root.icon-commands;

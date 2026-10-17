@@ -22,12 +22,12 @@ export component SideFolderRow inherits SideClickable {
         x: 0;
         y: (parent.height - self.height) / 2;
         width: 100%;
-        height: root.compact ? Theme.control-lg : Theme.control-xl;
+        height: root.compact ? Theme.sidebar-compact-row : Theme.control-xl;
         border-radius: Theme.radius-m;
         border-width: 1px;
         border-color: root.has-focus ? Theme.accent-dim : transparent;
         background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
-        animate background { duration: 120ms; }
+        animate background { duration: Theme.duration-fast; }
         clip: true;
 
         HorizontalLayout {

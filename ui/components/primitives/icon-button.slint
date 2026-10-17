@@ -38,7 +38,7 @@ export component IconButton inherits Clickable {
             : (root.is-active
                 ? Theme.selected-bg
                 : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent)));
-    animate background { duration: 120ms; }
+    animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.label;

@@ -62,7 +62,7 @@ export component LyricsPanel inherits Rectangle {
             vertical-stretch: 1;
             content-height: lyric-list.preferred-height;
             content-width: self.width;
-            animate content-y { duration: 120ms; easing: ease-out; }
+            animate content-y { duration: Theme.duration-fast; easing: ease-out; }
             flicked => { root.follow = false; }
 
             lyric-list := VerticalLayout {
@@ -114,14 +114,14 @@ export component LyricsPanel inherits Rectangle {
                 width: 176px;
                 height: 4px;
                 x: (parent.width - self.width) / 2;
-                border-radius: 2px;
+                border-radius: Theme.radius-s;
                 background: Theme.border;
                 clip: true;
 
                 Rectangle {
                     width: 64px;
                     height: 100%;
-                    border-radius: 2px;
+                    border-radius: Theme.radius-s;
                     background: Theme.accent;
                     x: (parent.width - self.width) * abs(sin(180deg * animation-tick() / 900ms));
                 }

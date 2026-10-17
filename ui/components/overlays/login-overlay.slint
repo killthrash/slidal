@@ -13,7 +13,7 @@ export component LoginOverlay inherits Rectangle {
     background: Theme.scrim;
     opacity: root.login-active ? 1 : 0;
     visible: root.login-active || self.opacity > 0;
-    animate opacity { duration: 1000ms; }
+    animate opacity { duration: Theme.duration-slow; }
 
     TouchArea {
         width: 100%;
@@ -39,14 +39,14 @@ export component LoginOverlay inherits Rectangle {
             Rectangle {
                 width: 176px;
                 height: 4px;
-                border-radius: 2px;
+                border-radius: Theme.radius-s;
                 background: Theme.border;
                 clip: true;
 
                 Rectangle {
                     width: 64px;
                     height: 100%;
-                    border-radius: 2px;
+                    border-radius: Theme.radius-s;
                     background: Theme.accent;
                     x: (parent.width - self.width) * abs(sin(180deg * animation-tick() / 900ms));
                 }
@@ -60,7 +60,7 @@ export component LoginOverlay inherits Rectangle {
                 width: Theme.cover-xl;
                 height: Theme.cover-xl;
                 border-radius: self.width / 2;
-                background: root.is-logged-in ? Theme.accent.with-alpha(0.5) : Theme.danger.with-alpha(0.5);
+                background: root.is-logged-in ? Theme.accent.with-alpha(Theme.opacity-tint) : Theme.danger.with-alpha(Theme.opacity-tint);
 
                 Path {
                     width: 128px;

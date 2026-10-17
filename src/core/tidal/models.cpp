@@ -240,6 +240,14 @@ Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &include
         track.version     = json::str(*attributes, "version");
         track.duration    = iso_duration_seconds(json::str(*attributes, "duration"));
         track.is_explicit = json::boolean(*attributes, "explicit");
+
+        if (const auto tags = json::array(*attributes, "mediaTags"))
+            for (auto entry : *tags)
+                if (std::string_view tag; entry.get_string().get(tag) == simdjson::SUCCESS
+                    && tag == "DOLBY_ATMOS") {
+                    track.is_dolby_atmos = true;
+                    break;
+                }
     }
 
     if (const auto album = relationship_first(resource, "albums", included)) {

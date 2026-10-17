@@ -1,7 +1,7 @@
 import { Theme } from "../../theme.slint";
 import { Player } from "../../state.slint";
 import { ScrollView } from "std-widgets.slint";
-import { MediaInfo } from "../media/media-info.slint";
+import { SongInfo } from "../media/song-info.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
 import { ScrollBar } from "../primitives/scroll-bar.slint";
 import { ContextLink } from "context-link.slint";
@@ -140,14 +140,13 @@ export component QueuePanelView inherits PopupPanel {
                             spacing: Theme.spacing-xs;
                             cross-axis-alignment: center;
 
-                            MediaInfo {
+                            SongInfo {
                                 cover-size: Theme.cover-md;
                                 cover: Player.cover;
                                 bordered: false;
-                                title: Player.title-line;
                                 title-color: Theme.accent;
                                 subtitle-color: Theme.text-tertiary;
-                                artists: Player.current-track.artists;
+                                track: Player.current-track;
 
                                 open-artist(artist) => { root.open-artist(artist.id, artist.name); }
                             }

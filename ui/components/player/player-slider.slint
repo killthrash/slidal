@@ -78,8 +78,8 @@ export component PlayerSlider inherits Rectangle {
             border-radius: self.height / 2;
             background: Theme.text-primary;
             drop-shadow-color: Theme.shadow-color;
-            drop-shadow-blur: 4px;
-            drop-shadow-offset-y: 1px;
+            drop-shadow-blur: Theme.elevation-sm-blur;
+            drop-shadow-offset-y: Theme.elevation-sm-offset-y;
         }
 
         touch := TouchArea {
