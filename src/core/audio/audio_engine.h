@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <stop_token>
 #include <string>
 #include <thread>
 #include <vector>
@@ -58,7 +59,7 @@ private:
     static void render_trampoline(ma_device *device, void *output, const void *input,
                                   ma_uint32 frame_count);
     void render(float *output, ma_uint32 frame_count);
-    void run();
+    void run(std::stop_token stop);
     bool init_device();
     void execute(Command command, const std::function<void(std::string)> &on_error);
     void decode_chunk();
@@ -66,7 +67,7 @@ private:
     bool configure_converter(std::uint64_t input_rate, std::uint64_t input_channels);
     void flush_ring();
     void push_frames(const float *frames, std::size_t count);
-    void prepare_loop();
+    void prepare_loop(std::stop_token stop);
     void begin_splice();
     void complete_splice();
     void detach_splice();
@@ -90,9 +91,9 @@ private:
     bool prebuffering_{false};
 
     std::mutex command_mutex_;
-    std::condition_variable command_cv_;
+    std::condition_variable_any command_cv_;
     std::deque<Command> commands_;
-    bool stopped_{false};
+    std::atomic<bool> stopped_{false};
 
     std::unique_ptr<AudioDecoder> decoder_;
     std::unique_ptr<AudioDecoder> pending_next_;
@@ -101,8 +102,10 @@ private:
     std::atomic<bool> next_ready_{false};
     std::atomic<bool> prepare_busy_{false};
     std::uint64_t prepare_generation_{0};
-    std::condition_variable prepare_cv_;
-    std::thread prepare_;
+    std::condition_variable_any prepare_cv_;
+    std::jthread prepare_;
+    AudioDecoder *preparing_{nullptr};
+    AudioDecoder *seeking_{nullptr};
     std::vector<std::unique_ptr<AudioDecoder>> retired_;
 
     std::atomic<bool> splicing_{false};
@@ -116,7 +119,7 @@ private:
     std::atomic<std::uint64_t> consumed_{0};
     std::atomic<std::uint64_t> duration_ms_{0};
     std::atomic<State> state_{State::stopped};
-    std::thread worker_;
+    std::jthread worker_;
 };
 
 } // namespace slidal::audio

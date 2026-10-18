@@ -21,18 +21,18 @@ AudioEngine::AudioEngine(Dispatcher dispatch)
                   static_cast<ma_uint32>(ring_capacity_)))
         throw std::runtime_error("Ring buffer initialization failed");
 
-    prepare_ = std::thread([this] { prepare_loop(); });
+    prepare_ = std::jthread([this](std::stop_token stop) { prepare_loop(std::move(stop)); });
 
     std::promise<bool> ready;
-    worker_ = std::thread(
-        [this, &ready]
+    worker_ = std::jthread(
+        [this, &ready](std::stop_token stop)
         {
             if (!init_device()) {
                 ready.set_value(false);
                 return;
             }
             ready.set_value(true);
-            run();
+            run(std::move(stop));
             ma_device_stop(&device_);
             ma_device_uninit(&device_);
         });
@@ -63,13 +63,13 @@ AudioEngine::~AudioEngine()
 {
     {
         std::lock_guard lock(command_mutex_);
-        stopped_ = true;
-    }
-    command_cv_.notify_all();
-    {
-        std::lock_guard lock(command_mutex_);
+        stopped_.store(true, std::memory_order_relaxed);
         for (auto &decoder : retired_)
             decoder->cancel();
+        if (preparing_)
+            preparing_->cancel();
+        if (seeking_)
+            seeking_->cancel();
         if (pending_next_)
             pending_next_->cancel();
         if (next_decoder_)
@@ -77,6 +77,7 @@ AudioEngine::~AudioEngine()
         if (decoder_)
             decoder_->cancel();
     }
+    command_cv_.notify_all();
     prepare_cv_.notify_all();
     if (worker_.joinable())
         worker_.join();
@@ -294,7 +295,7 @@ void AudioEngine::decode_chunk()
             state_.store(State::stopped, std::memory_order_relaxed);
             failed_ = true;
             finished_posted_ = true;
-            if (!stopped_) {
+            if (!stopped_.load(std::memory_order_relaxed)) {
                 std::function<void(std::string)> on_error;
                 {
                     std::lock_guard lock(command_mutex_);
@@ -326,71 +327,99 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
     switch (command.kind) {
     case Command::Kind::load: {
         abandon_next();
-        if (decoder_) {
-            decoder_->cancel();
-            retired_.push_back(std::move(decoder_));
+        AudioDecoder *raw = nullptr;
+        {
+            std::lock_guard lock(command_mutex_);
+            if (decoder_) {
+                decoder_->cancel();
+                retired_.push_back(std::move(decoder_));
+            }
+            decoder_ = std::move(command.decoder);
+            decode_done_ = false;
+            failed_ = false;
+            finished_posted_ = false;
+            raw = decoder_.get();
         }
         active_start_.store(0, std::memory_order_relaxed);
         state_.store(State::paused, std::memory_order_relaxed);
         flush_ring();
         consumed_.store(0, std::memory_order_relaxed);
-        decode_done_ = false;
-        failed_ = false;
-        finished_posted_ = false;
-        decoder_ = std::move(command.decoder);
-        if (!decoder_ || !decoder_->open()) {
-            decoder_.reset();
+
+        if (!raw || !raw->open()) {
+            {
+                std::lock_guard lock(command_mutex_);
+                decoder_.reset();
+            }
             duration_ms_.store(0, std::memory_order_relaxed);
-            if (on_error && dispatch_ && !stopped_)
+            if (on_error && dispatch_ && !stopped_.load(std::memory_order_relaxed))
                 dispatch_([on_error] { on_error("Could not decode this track"); });
             return;
         }
-        decoder_rate_ = static_cast<std::uint64_t>(decoder_->sample_rate());
-        if (!configure_converter(decoder_rate_, static_cast<std::uint64_t>(decoder_->channels()))) {
-            decoder_.reset();
+        decoder_rate_ = static_cast<std::uint64_t>(raw->sample_rate());
+        if (!configure_converter(decoder_rate_, static_cast<std::uint64_t>(raw->channels()))) {
+            {
+                std::lock_guard lock(command_mutex_);
+                decoder_.reset();
+            }
             duration_ms_.store(0, std::memory_order_relaxed);
-            if (on_error && dispatch_ && !stopped_)
+            if (on_error && dispatch_ && !stopped_.load(std::memory_order_relaxed))
                 dispatch_([on_error] { on_error("Could not configure audio conversion"); });
             return;
         }
-        duration_ms_.store(decoder_->total_frames() * 1000 / decoder_rate_,
+        duration_ms_.store(raw->total_frames() * 1000 / decoder_rate_,
                            std::memory_order_relaxed);
         if (command.play) {
             const std::uint64_t target_gen = rb_.generation();
-            while (rb_.observed_generation() < target_gen && !stopped_)
+            while (rb_.observed_generation() < target_gen
+                   && !stopped_.load(std::memory_order_relaxed))
                 std::this_thread::sleep_for(std::chrono::microseconds(100));
             constexpr std::size_t k_start_buffer_frames = 9600;
             prebuffering_ = true;
             while (!decode_done_ && !failed_
+                   && !stopped_.load(std::memory_order_relaxed)
                    && rb_.available_read() < k_start_buffer_frames)
                 decode_chunk();
             prebuffering_ = false;
-            if (!failed_)
+            if (!failed_ && !stopped_.load(std::memory_order_relaxed))
                 state_.store(State::playing, std::memory_order_relaxed);
         }
         return;
     }
-    case Command::Kind::play:
+    case Command::Kind::play: {
+        std::lock_guard lock(command_mutex_);
         if (decoder_)
             state_.store(State::playing, std::memory_order_relaxed);
         return;
+    }
     case Command::Kind::pause:
         state_.store(State::paused, std::memory_order_relaxed);
         return;
-    case Command::Kind::stop:
+    case Command::Kind::stop: {
         abandon_next();
-        if (decoder_) {
-            decoder_->cancel();
-            retired_.push_back(std::move(decoder_));
+        {
+            std::lock_guard lock(command_mutex_);
+            if (decoder_) {
+                decoder_->cancel();
+                retired_.push_back(std::move(decoder_));
+            }
         }
         active_start_.store(0, std::memory_order_relaxed);
         state_.store(State::stopped, std::memory_order_relaxed);
         flush_ring();
         consumed_.store(0, std::memory_order_relaxed);
         return;
+    }
     case Command::Kind::seek: {
-        if (!decoder_ || duration_ms_.load(std::memory_order_relaxed) == 0)
-            return;
+        AudioDecoder *raw = nullptr;
+        std::uint64_t rate = 0;
+        {
+            std::lock_guard lock(command_mutex_);
+            if (!decoder_ || duration_ms_.load(std::memory_order_relaxed) == 0)
+                return;
+            raw = decoder_.get();
+            rate = decoder_rate_;
+            seeking_ = raw;
+        }
         const bool was_playing = state_.load(std::memory_order_relaxed) == State::playing;
         state_.store(State::paused, std::memory_order_relaxed);
         flush_ring();
@@ -399,7 +428,12 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
         finished_posted_ = false;
         const std::uint64_t target_ms =
             std::min<std::uint64_t>(command.target_ms, duration_ms_.load(std::memory_order_relaxed));
-        if (!decoder_->seek_frame(target_ms * decoder_rate_ / 1000)) {
+        const bool ok = raw->seek_frame(target_ms * rate / 1000);
+        {
+            std::lock_guard lock(command_mutex_);
+            seeking_ = nullptr;
+        }
+        if (!ok) {
             if (on_error && dispatch_)
                 dispatch_([on_error] { on_error("Seek failed"); });
         }
@@ -444,20 +478,30 @@ void AudioEngine::drain_retired()
 void AudioEngine::detach_splice()
 {
     std::unique_ptr<AudioDecoder> next;
+    AudioDecoder *next_raw = nullptr;
+    std::uint64_t rate = 0;
+    int decoder_channels = 0;
     {
         std::lock_guard lock(command_mutex_);
         if (!splicing_.load(std::memory_order_relaxed))
             return;
         next = std::move(next_decoder_);
+        next_raw = next.get();
         next_ready_ = false;
         splicing_ = false;
         pending_boundary_ = 0;
+        rate = decoder_rate_;
+        if (decoder_)
+            decoder_channels = decoder_->channels();
+        seeking_ = next_raw;
     }
-    if (next)
-        next->seek_frame(0);
-    configure_converter(decoder_rate_, decoder_->channels());
+    if (next_raw)
+        next_raw->seek_frame(0);
+    configure_converter(rate, static_cast<std::uint64_t>(decoder_channels));
     std::lock_guard lock(command_mutex_);
-    if (!stopped_ && !next_ready_.load(std::memory_order_relaxed)) {
+    seeking_ = nullptr;
+    if (!stopped_.load(std::memory_order_relaxed)
+        && !next_ready_.load(std::memory_order_relaxed)) {
         next_decoder_ = std::move(next);
         next_ready_ = true;
     }
@@ -509,19 +553,22 @@ void AudioEngine::complete_splice()
         dispatch_([on_advanced] { on_advanced(); });
 }
 
-void AudioEngine::prepare_loop()
+void AudioEngine::prepare_loop(std::stop_token stop)
 {
     for (;;) {
         std::unique_ptr<AudioDecoder> decoder;
         std::uint64_t generation = 0;
         {
             std::unique_lock lock(command_mutex_);
-            prepare_cv_.wait(lock, [&] { return stopped_ || pending_next_; });
-            if (stopped_)
+            prepare_cv_.wait(lock, stop, [&] {
+                return stopped_.load(std::memory_order_relaxed) || pending_next_;
+            });
+            if (stopped_.load(std::memory_order_relaxed) || stop.stop_requested())
                 return;
             decoder = std::move(pending_next_);
             pending_present_ = false;
             generation = prepare_generation_;
+            preparing_ = decoder.get();
         }
         prepare_busy_ = true;
 
@@ -530,6 +577,7 @@ void AudioEngine::prepare_loop()
 
         {
             std::lock_guard lock(command_mutex_);
+            preparing_ = nullptr;
             if (opened && generation == prepare_generation_
                 && !next_ready_.load(std::memory_order_relaxed)) {
                 next_decoder_ = std::move(decoder);
@@ -542,7 +590,7 @@ void AudioEngine::prepare_loop()
     }
 }
 
-void AudioEngine::run()
+void AudioEngine::run(std::stop_token stop)
 {
     for (;;) {
         Command command;
@@ -551,9 +599,9 @@ void AudioEngine::run()
         std::function<void(std::string)> on_error;
         {
             std::unique_lock lock(command_mutex_);
-            command_cv_.wait_for(lock, 10ms, [&]
+            command_cv_.wait_for(lock, stop, 10ms, [&]
             {
-                if (stopped_ || !commands_.empty())
+                if (stopped_.load(std::memory_order_relaxed) || !commands_.empty())
                     return true;
                 if (!decode_ready())
                     return false;
@@ -561,7 +609,7 @@ void AudioEngine::run()
                     static_cast<std::size_t>(output_scratch_.size() / output_channels_);
                 return rb_.available_read() + out_capacity <= ring_capacity_;
             });
-            if (stopped_)
+            if (stopped_.load(std::memory_order_relaxed) || stop.stop_requested())
                 return;
             if (!commands_.empty()) {
                 command = std::move(commands_.front());
