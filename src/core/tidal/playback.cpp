@@ -6,6 +6,7 @@
 #include <psa/crypto.h>
 #include <pugixml.hpp>
 #include <simdjson.h>
+#include <format>
 
 #include <cstdio>
 
@@ -243,17 +244,15 @@ namespace slidal::tidal {
 std::string format_quality(int bit_depth, int sample_rate, int bitrate)
 {
     if (bit_depth > 0 && sample_rate > 0) {
-        std::string label = std::to_string(bit_depth) + "b / ";
-        char buf[16];
         if (sample_rate % 1000 == 0)
-            std::snprintf(buf, sizeof(buf), "%dkHz", sample_rate / 1000);
-        else
-            std::snprintf(buf, sizeof(buf), "%.1fkHz", sample_rate / 1000.0);
-        label += buf;
-        return label;
+            return std::format("{}-bit {} kHz", bit_depth, sample_rate / 1000);
+
+        return std::format("{}-bit {:.1f} kHz", bit_depth, sample_rate / 1000.0);
     }
+
     if (bitrate > 0)
-        return std::to_string((bitrate + 500) / 1000) + "kbps";
+        return std::format("{} kbps", (bitrate + 500) / 1000);
+
     return {};
 }
 
