@@ -7,6 +7,8 @@ export component PlayerSlider inherits Rectangle {
     in property <string> label;
     in property <length> track-height: 4px;
     in property <length> knob-size: 8px;
+    in property <float> scroll-step: 0;
+    in property <float> scroll-step-fine: 0;
 
     callback changed(float);
     callback drag-ended(float);
@@ -103,6 +105,18 @@ export component PlayerSlider inherits Rectangle {
             moved => {
                 if (self.dragging) {
                     root.set-from-x(self.mouse-x);
+                }
+            }
+
+            scroll-event(event) => {
+                let step = event.modifiers.shift ? root.scroll-step-fine : root.scroll-step;
+                if (root.scroll-step > 0 && step > 0 && event.delta-y != 0) {
+                    let v = Math.clamp(root.v + (event.delta-y > 0 ? step : -step), 0, 1);
+                    root.changed(v);
+                    root.drag-ended(v);
+                    accept
+                } else {
+                    reject
                 }
             }
         }

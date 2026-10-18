@@ -84,12 +84,16 @@ Track ui_track(const tidal::Track &track)
 
 PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                                    CoverLoader &covers, Dispatcher dispatch,
-                                   const SettingsStore &settings,
+                                   SettingsStore &settings,
                                    slint::ComponentHandle<AppWindow> window)
     : client_(client), favorites_(favorites), covers_(covers), settings_(settings),
       window_(std::move(window)), engine_(std::move(dispatch))
 {
+    volume_ = settings_.get().volume;
+
     auto &player = window_->global<Player>();
+    player.set_volume(volume_);
+    player.set_is_muted(muted_);
 
     player.set_queue(queue_model_);
     player.set_history(history_model_);
@@ -137,6 +141,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         {
             volume_ = volume;
             engine_.set_volume(muted_ ? 0.0f : volume / 100.0f);
+            settings_.set_volume(volume);
         });
     player.on_toggle_favorite(
         [this]

@@ -26,7 +26,7 @@ class PlayerController {
 public:
     PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                      CoverLoader &covers, Dispatcher dispatch,
-                     const SettingsStore &settings,
+                     SettingsStore &settings,
                      slint::ComponentHandle<AppWindow> window);
 
     void play_track(const tidal::Track &track);
@@ -74,7 +74,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
-    const SettingsStore &settings_;
+    SettingsStore &settings_;
     slint::ComponentHandle<AppWindow> window_;
     audio::AudioEngine engine_;
     slint::Timer progress_timer_;

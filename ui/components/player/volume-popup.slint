@@ -27,6 +27,8 @@ export component VolumePopupView inherits PopupPanel {
             label: "Volume";
             value: Player.volume / 100;
             width: 96px;
+            scroll-step: 0.05;
+            scroll-step-fine: 0.01;
             changed(v) => {
                 Player.volume = round(v * 100);
                 Player.volume-changed(Player.volume);

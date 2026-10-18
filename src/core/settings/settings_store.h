@@ -8,6 +8,7 @@ namespace slidal {
 
 struct Settings {
     std::string streaming_quality{"HI_RES_LOSSLESS"};
+    int volume{70};
 };
 
 class SettingsStore {
@@ -17,6 +18,7 @@ public:
     [[nodiscard]] const Settings &get() const { return settings_; }
 
     void set_streaming_quality(std::string_view quality);
+    void set_volume(int volume);
 
 private:
     void load();

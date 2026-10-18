@@ -68,6 +68,10 @@ void SettingsStore::load()
     const auto quality = tidal::json::str(root, "streaming_quality");
     if (is_valid_quality(quality))
         settings_.streaming_quality = quality;
+
+    const auto volume = tidal::json::integer(root, "volume", -1);
+    if (volume >= 0 && volume <= 100)
+        settings_.volume = static_cast<int>(volume);
 }
 
 void SettingsStore::save() const
@@ -78,6 +82,7 @@ void SettingsStore::save() const
     const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
         w.kv("version", k_version);
         w.kv("streaming_quality", settings_.streaming_quality);
+        w.kv("volume", settings_.volume);
     });
 
     const std::filesystem::path tmp = path_.string() + ".tmp";
@@ -98,6 +103,14 @@ void SettingsStore::set_streaming_quality(std::string_view quality)
     if (!is_valid_quality(quality) || quality == settings_.streaming_quality)
         return;
     settings_.streaming_quality = std::string{quality};
+    save();
+}
+
+void SettingsStore::set_volume(int volume)
+{
+    if (volume < 0 || volume > 100 || volume == settings_.volume)
+        return;
+    settings_.volume = volume;
     save();
 }
 

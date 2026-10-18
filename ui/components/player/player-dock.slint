@@ -238,6 +238,8 @@ export component PlayerDock inherits Rectangle {
                 value: Player.volume / 100;
                 width: 80px;
                 height: 16px;
+                scroll-step: 0.05;
+                scroll-step-fine: 0.01;
                 changed(v) => {
                     Player.volume = round(v * 100);
                     Player.volume-changed(Player.volume);
