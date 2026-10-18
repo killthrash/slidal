@@ -38,6 +38,7 @@ export component ModuleRow inherits Clickable {
             title: root.item.title;
             title-color: root.is-current ? Theme.accent : Theme.text-primary;
             subtitle: root.item.subtitle;
+            is-uploaded: root.item.song.track.is-uploaded;
         }
 
         if root.item.is-track && root.item.duration > 0 : Text {

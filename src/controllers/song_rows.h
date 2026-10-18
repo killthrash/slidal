@@ -34,6 +34,7 @@ inline Song to_song(const tidal::Track &track, bool favorited = false)
     song.track.duration     = track.duration;
     song.track.is_explicit     = track.is_explicit;
     song.track.is_dolby_atmos  = track.is_dolby_atmos;
+    song.track.is_uploaded     = track.is_uploaded;
     song.track.track_number = track.track_number;
     song.track.disc_number  = track.disc_number;
     song.track.disc_start   = track.disc_start;

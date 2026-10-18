@@ -152,6 +152,13 @@ export component SongRow inherits Clickable {
                 icon-viewbox-h: 24;
                 badge-color: Theme.text-tertiary;
             }
+
+            if root.song.track.is-uploaded : Badge {
+                icon-commands: Icons.uploaded-badge;
+                icon-viewbox-w: 640;
+                icon-viewbox-h: 640;
+                badge-color: Theme.text-tertiary;
+            }
         }
 
         ArtistLinks {

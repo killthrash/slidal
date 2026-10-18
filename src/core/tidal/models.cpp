@@ -256,6 +256,9 @@ Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &include
                     track.is_dolby_atmos = true;
                     break;
                 }
+
+        track.isrc        = json::str(*attributes, "isrc");
+        track.is_uploaded = track.isrc.starts_with("UPL");
     }
 
     if (const auto album = relationship_first(resource, "albums", included)) {

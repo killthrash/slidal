@@ -17,6 +17,7 @@ export component MediaInfo inherits HorizontalLayout {
     in property <[ArtistRef]> artists;
     in property <bool> is-explicit: false;
     in property <bool> is-dolby-atmos: false;
+    in property <bool> is-uploaded: false;
     in property <color> title-color: root.dim ? Theme.text-secondary : Theme.text-primary;
     in property <color> subtitle-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
     callback open-artist(ArtistRef);
@@ -70,6 +71,14 @@ export component MediaInfo inherits HorizontalLayout {
                 icon-commands: Icons.dolby-atmos;
                 icon-viewbox-w: 24;
                 icon-viewbox-h: 24;
+                badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
+            }
+
+            if root.is-uploaded : Badge {
+                horizontal-stretch: 0;
+                icon-commands: Icons.uploaded-badge;
+                icon-viewbox-w: 640;
+                icon-viewbox-h: 640;
                 badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
             }
         }

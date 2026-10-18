@@ -55,6 +55,8 @@ struct Track {
     int duration{0};
     bool is_explicit{false};
     bool is_dolby_atmos{false};
+    std::string isrc;
+    bool is_uploaded{false};
     int track_number{0};
     int disc_number{1};
     bool disc_start{false};
