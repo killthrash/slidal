@@ -1,9 +1,14 @@
 import { Theme } from "../theme.slint";
+import { AmberDark } from "../themes/amber-dark.slint";
+import { OceanDark } from "../themes/ocean-dark.slint";
+import { CalmDark } from "../themes/calm-dark.slint";
+import { NeutralDark } from "../themes/neutral-dark.slint";
 import { Icons } from "../icons.slint";
 import { SettingsView } from "../state.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
+import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
 export component SettingsPage inherits ScrollPage {
     VerticalLayout {
@@ -67,5 +72,22 @@ export component SettingsPage inherits ScrollPage {
             color: Theme.text-tertiary;
             overflow: elide;
         }
+
+        Rectangle { height: Theme.spacing-xl; }
+
+        SectionHeader { title: "Theme"; }
+
+        Rectangle { height: Theme.spacing-md; }
+
+        ThemeGrid {
+            items: [
+                { title: "Amber Dark", description: "Default", preview: AmberDark.palette, kind: amber-dark },
+                { title: "Ocean Dark", description: "Cool blue", preview: OceanDark.palette, kind: ocean-dark },
+                { title: "Calm Dark", description: "Soft slate", preview: CalmDark.palette, kind: calm-dark },
+                { title: "Neutral Dark", description: "Pure grayscale", preview: NeutralDark.palette, kind: neutral-dark },
+            ];
+            chosen(kind) => { Theme.kind = kind; }
+        }
+
     }
 }

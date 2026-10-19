@@ -30,6 +30,20 @@ bool is_valid_quality(std::string_view quality)
     return false;
 }
 
+bool is_valid_theme_kind(std::string_view kind)
+{
+    constexpr std::array valid{
+        std::string_view{"amber-dark"},
+        std::string_view{"ocean-dark"},
+        std::string_view{"calm-dark"},
+        std::string_view{"neutral-dark"},
+    };
+    for (const auto candidate : valid)
+        if (kind == candidate)
+            return true;
+    return false;
+}
+
 std::string read_file(const std::filesystem::path &path)
 {
     std::ifstream stream(path, std::ios::binary);
@@ -72,6 +86,10 @@ void SettingsStore::load()
     const auto volume = tidal::json::integer(root, "volume", -1);
     if (volume >= 0 && volume <= 100)
         settings_.volume = static_cast<int>(volume);
+
+    const auto theme_kind = tidal::json::str(root, "theme_kind");
+    if (is_valid_theme_kind(theme_kind))
+        settings_.theme_kind = theme_kind;
 }
 
 void SettingsStore::save() const
@@ -83,6 +101,7 @@ void SettingsStore::save() const
         w.kv("version", k_version);
         w.kv("streaming_quality", settings_.streaming_quality);
         w.kv("volume", settings_.volume);
+        w.kv("theme_kind", settings_.theme_kind);
     });
 
     const std::filesystem::path tmp = path_.string() + ".tmp";
@@ -111,6 +130,14 @@ void SettingsStore::set_volume(int volume)
     if (volume < 0 || volume > 100 || volume == settings_.volume)
         return;
     settings_.volume = volume;
+    save();
+}
+
+void SettingsStore::set_theme_kind(std::string_view kind)
+{
+    if (!is_valid_theme_kind(kind) || kind == settings_.theme_kind)
+        return;
+    settings_.theme_kind = std::string{kind};
     save();
 }
 

@@ -3,37 +3,50 @@ import "../resources/fonts/Quicksand-SemiBold.ttf";
 import "../resources/fonts/Quicksand-Bold.ttf";
 import "../resources/fonts/JetbrainsMono-SemiBold.ttf";
 
+import { ThemeColors, ThemeKind } from "./themes/types.slint";
+import { AmberDark } from "./themes/amber-dark.slint";
+import { OceanDark } from "./themes/ocean-dark.slint";
+import { CalmDark } from "./themes/calm-dark.slint";
+import { NeutralDark } from "./themes/neutral-dark.slint";
+
 export global Theme {
-    out property <color> app-bg:        #080605;
-    out property <color> page-bg:       #0F0A08;
-    out property <color> page-bg-raised: #140D0A;
-    out property <color> panel-bg:      #17100C;
-    out property <color> card-bg:       #1F1510;
+    in-out property <ThemeKind> kind: amber-dark;
+    callback theme-changed(ThemeKind);
 
-    out property <color> hover-bg:      #2E1D14;
-    out property <color> selected-bg:   #4A2814;
-    out property <color> selected-bg-dim: selected-bg.with-alpha(0.45);
-    out property <color> row-alt-bg:    #ffffff05;
-    out property <color> on-accent:     #080605;
-    out property <color> title-bar-hover: #ffffff26;
-    out property <color> title-bar-close-hover: #e81123;
+    changed kind => { root.theme-changed(root.kind); }
 
-    out property <color> border:        #382015;
-    out property <color> border-subtle: #24140D;
+    private property <ThemeColors> current:
+        root.kind == amber-dark ? AmberDark.palette
+        : root.kind == ocean-dark ? OceanDark.palette
+        : root.kind == calm-dark ? CalmDark.palette
+        : root.kind == neutral-dark ? NeutralDark.palette
+        : AmberDark.palette;
 
-    out property <color> text-primary:  #F7EBE1;
-    out property <color> text-secondary:#A69385;
-    out property <color> text-tertiary: #91806F;
+    out property <color> app-bg:               root.current.app-bg;
+    out property <color> page-bg:              root.current.page-bg;
+    out property <color> page-bg-raised:       root.current.page-bg-raised;
+    out property <color> panel-bg:             root.current.panel-bg;
+    out property <color> card-bg:              root.current.card-bg;
+    out property <color> hover-bg:             root.current.hover-bg;
+    out property <color> selected-bg:          root.current.selected-bg;
+    out property <color> selected-bg-dim:      root.current.selected-bg.with-alpha(0.45);
+    out property <color> row-alt-bg:            root.current.row-alt-bg;
+    out property <color> on-accent:            root.current.on-accent;
+    out property <color> title-bar-hover:      root.current.title-bar-hover;
+    out property <color> title-bar-close-hover: root.current.title-bar-close-hover;
+    out property <color> border:               root.current.border;
+    out property <color> border-subtle:        root.current.border-subtle;
+    out property <color> text-primary:         root.current.text-primary;
+    out property <color> text-secondary:       root.current.text-secondary;
+    out property <color> text-tertiary:         root.current.text-tertiary;
+    out property <color> accent:                root.current.accent;
+    out property <color> accent-bright:         root.current.accent-bright;
+    out property <color> accent-dim:            root.current.accent-dim;
+    out property <color> danger:                root.current.danger;
+    out property <color> danger-bright:         root.current.danger-bright;
 
-    out property <color> accent:        #FF7518;
-    out property <color> accent-bright: #FFA347;
-    out property <color> accent-dim:    #993D00;
-
-    out property <color> danger:        #D62222;
-    out property <color> danger-bright: #F06060;
-
-    out property <color> scrim:         app-bg.with-alpha(0.72);
-    out property <color> shadow-color:  app-bg.with-alpha(0.55);
+    out property <color> scrim:                 root.current.app-bg.with-alpha(0.72);
+    out property <color> shadow-color:          root.current.app-bg.with-alpha(0.55);
 
     out property <length> spacing-xs: 4px;
     out property <length> spacing-sm: 8px;
@@ -77,6 +90,7 @@ export global Theme {
     out property <length> cover-xl: 160px;
 
     out property <length> card-width: 144px;
+    out property <length> theme-card-width: 240px;
 
     out property <length> sidebar-width: 232px;
     out property <length> sidebar-compact-width: 64px;

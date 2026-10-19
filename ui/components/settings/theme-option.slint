@@ -1,0 +1,185 @@
+import { Theme } from "../../theme.slint";
+import { ThemeColors, ThemeKind } from "../../themes/types.slint";
+import { Clickable } from "../primitives/clickable.slint";
+
+export component ThemeOption inherits Clickable {
+    in property <string> title;
+    in property <string> description;
+    in property <bool> selected: false;
+    in property <ThemeColors> preview;
+    in property <ThemeKind> kind;
+
+    callback chosen;
+
+    clicked => { root.chosen(); }
+
+    height: 200px;
+    border-radius: Theme.radius-m;
+    border-width: 1px;
+    border-color: root.has-focus
+        ? Theme.accent
+        : root.selected
+            ? Theme.accent-dim
+            : Theme.border;
+    background: root.is-pressed
+        ? Theme.selected-bg
+        : root.has-hover
+            ? Theme.hover-bg
+            : Theme.page-bg-raised;
+    animate background { duration: Theme.duration-fast; }
+
+    accessible-role: radio-button;
+    accessible-checked: root.selected;
+    accessible-label: root.title + ". " + root.description;
+    accessible-action-default => { root.chosen(); }
+
+    VerticalLayout {
+        padding-left: Theme.spacing-md;
+        padding-right: Theme.spacing-md;
+        padding-top: Theme.spacing-md;
+        padding-bottom: Theme.spacing-md;
+        spacing: Theme.spacing-sm;
+
+        Rectangle {
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
+            max-height: root.height;
+            border-radius: Theme.radius-s;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+
+            VerticalLayout {
+                spacing: 0;
+
+                Rectangle {
+                    height: 24px;
+                    background: root.preview.app-bg;
+                    HorizontalLayout {
+                        padding-left: Theme.spacing-sm;
+                        padding-right: Theme.spacing-sm;
+                        spacing: Theme.spacing-xs;
+                        cross-axis-alignment: center;
+
+                        Rectangle { width: 4px; height: 4px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
+                        Rectangle { width: 4px; height: 4px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
+                        Rectangle { width: 4px; height: 4px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
+
+                        Text {
+                            text: "slidal";
+                            font-size: Theme.caption-size;
+                            font-weight: Theme.font-weight-bold;
+                            color: root.preview.text-secondary;
+                            horizontal-stretch: 1;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+
+                        Rectangle { width: Theme.spacing-lg; }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 0;
+                    height: 100%;
+                    vertical-stretch: 1;
+
+                    rec := Rectangle {
+                        width: Theme.control-sm;
+                        background: root.preview.panel-bg;
+
+                        HorizontalLayout {
+                            spacing: 0;
+                            VerticalLayout {
+                                padding-top: Theme.spacing-sm;
+                                padding-left: Theme.spacing-xs;
+                                padding-right: Theme.spacing-xs;
+                                padding-bottom: Theme.spacing-sm;
+                                spacing: Theme.spacing-xs;
+
+                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.text-tertiary; }
+                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.border; }
+                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.border; }
+                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.border; }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        background: root.preview.page-bg;
+                        width: parent.width - rec.width;
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            padding: Theme.spacing-xs;
+                            padding-right: Theme.spacing-xs;
+                            spacing: Theme.spacing-xs;
+
+                            HorizontalLayout {
+                                height: Theme.control-md;
+                                spacing: Theme.spacing-xs;
+                                horizontal-stretch: 1;
+                                cross-axis-alignment: center;
+
+                                Rectangle {
+                                    width: Theme.cover-sm;
+                                    height: Theme.cover-sm;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.card-bg;
+                                }
+
+                                VerticalLayout {
+                                    spacing: Theme.spacing-xs;
+                                    horizontal-stretch: 1;
+
+                                    Rectangle { height: 4px; horizontal-stretch: 1; max-width: 108px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
+                                    Rectangle { height: 4px; horizontal-stretch: 1; max-width: 52px; border-radius: Theme.radius-s; background: root.preview.text-tertiary; }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                height: 8px;
+                                spacing: Theme.spacing-xs;
+                                cross-axis-alignment: center;
+
+                                Rectangle { height: 8px; width: 32px; border-radius: Theme.radius-s; background: root.preview.accent; }
+                                Rectangle { height: 8px; width: 32px; border-radius: Theme.radius-s; background: transparent; border-width: 1px; border-color: root.preview.border; }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+
+                            VerticalLayout {
+                                vertical-stretch: 1;
+                                spacing: 0;
+
+                                Rectangle { height: 12px; border-radius: Theme.radius-s; background: root.preview.row-alt-bg; }
+                                Rectangle { height: 12px; border-radius: Theme.radius-s; background: transparent; }
+                                Rectangle { height: 12px; border-radius: Theme.radius-s; background: root.preview.row-alt-bg; }
+                            }
+                        }
+                    }
+                }
+
+            }
+        }
+
+        VerticalLayout {
+            spacing: Theme.spacing-xs;
+
+            Text {
+                text: root.title;
+                font-size: Theme.body-size;
+                font-weight: Theme.font-weight-medium;
+                color: root.selected ? Theme.text-primary : Theme.text-secondary;
+                overflow: elide;
+            }
+
+            Text {
+                text: root.description;
+                font-size: Theme.caption-size;
+                color: Theme.text-tertiary;
+                overflow: elide;
+            }
+        }
+    }
+}

@@ -167,7 +167,6 @@ void LibraryPagesController::open_card_view(int kind, std::string_view page_id)
     with_card_global(window_, kind,
                      [&](auto &global)
                      {
-                         view.columns = global.get_columns();
                          view.filter  = std::string{global.get_filter()};
                      });
     reset_cards(kind);
@@ -263,7 +262,6 @@ void LibraryPagesController::start_snapshot_view(int kind, std::string_view page
     with_card_global(window_, kind,
                      [&](auto &global)
                      {
-                         view.columns = global.get_columns();
                          view.filter  = std::string{global.get_filter()};
                      });
     reset_cards(kind);
@@ -403,20 +401,10 @@ void LibraryPagesController::publish_cards(int kind)
     view.cards = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
     schedule_cover_patches(kind);
 
-    std::vector<LibraryGridRow> grid_rows;
-    const int count = static_cast<int>(view.cards->row_count());
-    const int columns = view.columns < 1 ? 1 : view.columns;
-    grid_rows.reserve(static_cast<std::size_t>((count + columns - 1) / columns));
-    for (int from = 0; from < count; from += columns)
-        grid_rows.push_back(LibraryGridRow{from, std::min(columns, count - from)});
-
     with_card_global(window_, kind,
                      [&](auto &global)
                      {
                          global.set_cards(view.cards);
-                         global.set_rows(
-                             std::make_shared<slint::VectorModel<LibraryGridRow>>(
-                                 std::move(grid_rows)));
                          global.set_loading(false);
                          global.set_error(slint::SharedString{});
                      });
@@ -431,8 +419,6 @@ void LibraryPagesController::reset_cards(int kind)
                      {
                          global.set_cards(std::make_shared<slint::VectorModel<MediaCardRef>>(
                              std::vector<MediaCardRef>{}));
-                         global.set_rows(std::make_shared<slint::VectorModel<LibraryGridRow>>(
-                             std::vector<LibraryGridRow>{}));
                          global.set_loading(true);
                          global.set_error(slint::SharedString{});
                      });
@@ -467,17 +453,6 @@ void LibraryPagesController::schedule_cover_patches(int kind)
 void LibraryPagesController::set_filter(int kind, std::string text)
 {
     views_[kind].filter = std::move(text);
-    publish_cards(kind);
-}
-
-void LibraryPagesController::set_columns(int kind, int columns)
-{
-    if (columns < 1)
-        columns = 1;
-    if (views_[kind].columns == columns)
-        return;
-
-    views_[kind].columns = columns;
     publish_cards(kind);
 }
 

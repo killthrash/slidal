@@ -32,7 +32,6 @@ public:
     void open_folder(std::string_view id);
     void refresh_current();
     void set_filter(int kind, std::string text);
-    void set_columns(int kind, int columns);
     void set_track_favorite(int track_id, bool favorite);
     void refresh_favorites();
 
@@ -41,7 +40,6 @@ private:
         std::vector<tidal::MediaCard> all;
         std::unordered_map<std::string, std::size_t> index_by_id;
         std::string filter;
-        int columns{5};
         std::uint64_t generation{0};
         std::shared_ptr<slint::VectorModel<MediaCardRef>> cards;
     };

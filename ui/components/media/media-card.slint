@@ -16,9 +16,9 @@ export component MediaCard inherits Clickable {
 
     clicked => { root.activated(); }
 
-    private property <length> card-width: Theme.card-width;
+    private property <length> card-width: self.width > 0px ? self.width : Theme.card-width;
 
-    width: root.card-width;
+    preferred-width: Theme.card-width;
     height: root.card-width + 56px;
     border-width: 1px;
     border-color: root.has-focus ? Theme.accent-dim : transparent;

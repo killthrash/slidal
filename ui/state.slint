@@ -1,4 +1,5 @@
 import { ArtistRef, Song, Track, PlayContext } from "models.slint";
+import { ThemeColors, ThemeKind } from "themes/types.slint";
 
 export { ArtistRef, Song, Track, PlayContext }
 
@@ -10,9 +11,11 @@ export struct MediaCardRef {
     kind: int = 0,
 }
 
-export struct LibraryGridRow {
-    from: int,
-    count: int,
+export struct ThemeItem {
+    title: string = "",
+    description: string = "",
+    preview: ThemeColors,
+    kind: ThemeKind,
 }
 
 export struct HomeRowRef {
@@ -242,34 +245,25 @@ export global LibraryTracksView {
 
 export global LibraryAlbumsView {
     in-out property <[MediaCardRef]> cards;
-    in-out property <[LibraryGridRow]> rows;
-    in-out property <int> columns: 5;
     in-out property <string> filter;
     in-out property <bool> loading: false;
     in-out property <string> error;
-    callback columns-changed(int);
     callback filter-changed(string);
 }
 
 export global LibraryProfilesView {
     in-out property <[MediaCardRef]> cards;
-    in-out property <[LibraryGridRow]> rows;
-    in-out property <int> columns: 5;
     in-out property <string> filter;
     in-out property <bool> loading: false;
     in-out property <string> error;
-    callback columns-changed(int);
     callback filter-changed(string);
 }
 
 export global LibraryPlaylistsView {
     in-out property <[MediaCardRef]> cards;
-    in-out property <[LibraryGridRow]> rows;
-    in-out property <int> columns: 5;
     in-out property <string> filter;
     in-out property <bool> loading: false;
     in-out property <string> error;
-    callback columns-changed(int);
     callback filter-changed(string);
 }
 
@@ -277,12 +271,9 @@ export global LibraryFolderView {
     in-out property <string> folder-id;
     in-out property <string> title;
     in-out property <[MediaCardRef]> cards;
-    in-out property <[LibraryGridRow]> rows;
-    in-out property <int> columns: 5;
     in-out property <string> filter;
     in-out property <bool> loading: false;
     in-out property <string> error;
-    callback columns-changed(int);
     callback filter-changed(string);
 }
 

@@ -8,6 +8,25 @@ namespace slidal {
 
 namespace {
 constexpr std::string_view k_settings_nav_id = "settings";
+
+std::string_view theme_kind_to_string(ThemeKind kind)
+{
+    switch (kind) {
+    case ThemeKind::AmberDark: return "amber-dark";
+    case ThemeKind::OceanDark: return "ocean-dark";
+    case ThemeKind::CalmDark: return "calm-dark";
+    case ThemeKind::NeutralDark: return "neutral-dark";
+    }
+    return "amber-dark";
+}
+
+ThemeKind string_to_theme_kind(std::string_view kind)
+{
+    if (kind == "ocean-dark") return ThemeKind::OceanDark;
+    if (kind == "calm-dark") return ThemeKind::CalmDark;
+    if (kind == "neutral-dark") return ThemeKind::NeutralDark;
+    return ThemeKind::AmberDark;
+}
 }
 
 SettingsController::SettingsController(SettingsStore &settings, PlayerController &player,
@@ -25,6 +44,16 @@ void SettingsController::set_quality(std::string_view quality)
     settings_.set_streaming_quality(quality);
     publish();
     player_.apply_quality_change();
+}
+
+void SettingsController::set_theme_kind(ThemeKind kind)
+{
+    settings_.set_theme_kind(theme_kind_to_string(kind));
+}
+
+void SettingsController::restore_theme()
+{
+    window_->global<Theme>().set_kind(string_to_theme_kind(settings_.get().theme_kind));
 }
 
 void SettingsController::publish()

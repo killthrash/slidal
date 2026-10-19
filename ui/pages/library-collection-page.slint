@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { MediaCardRef, LibraryGridRow, Library } from "../state.slint";
+import { MediaCardRef, Library } from "../state.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { MediaGrid } from "../components/media/media-grid.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
@@ -11,8 +11,6 @@ import { PopupPanel } from "../components/primitives/popup-panel.slint";
 export component LibraryCollectionPage inherits Rectangle {
     in property <string> page-title;
     in property <[MediaCardRef]> cards;
-    in property <[LibraryGridRow]> rows;
-    in-out property <int> columns: 5;
     in-out property <string> filter-text;
     in property <bool> is-loading: false;
     in property <string> load-error: "";
@@ -25,7 +23,6 @@ export component LibraryCollectionPage inherits Rectangle {
     in property <bool> in-folder: false;
 
     callback activated(int);
-    callback columns-changed(int);
     callback filter-changed(string);
     callback create-playlist;
     callback create-folder;
@@ -42,31 +39,6 @@ export component LibraryCollectionPage inherits Rectangle {
         root.menu-x = x - root.absolute-position.x;
         root.menu-y = y - root.absolute-position.y;
         card-menu.show();
-    }
-
-    public pure function compute-columns() -> int {
-        let available: float = (root.width - 2 * Theme.spacing-xl) / 1px;
-        let count: int = Math.floor(available / 160);
-        return count < 3 ? 3 : count;
-    }
-
-    function apply-columns() {
-        let next = root.compute-columns();
-        if next == root.columns {
-            return;
-        }
-        root.columns = next;
-        if !root.is-loading {
-            root.columns-changed(next);
-        }
-    }
-
-    init => {
-        root.apply-columns();
-    }
-
-    changed width => {
-        root.apply-columns();
     }
 
     VerticalLayout {
@@ -124,7 +96,6 @@ export component LibraryCollectionPage inherits Rectangle {
         if root.loaded && root.cards.length > 0 : MediaGrid {
             vertical-stretch: 1;
             cards: root.cards;
-            rows: root.rows;
             bottom-inset: root.bottom-inset;
             menu-enabled: root.card-menu-enabled;
 

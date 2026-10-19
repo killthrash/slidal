@@ -24,8 +24,9 @@ import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 
-import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView } from "state.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView }
+import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView, ThemeItem } from "state.slint";
+import { ThemeKind, ThemeColors } from "themes/types.slint";
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -420,8 +421,6 @@ export component AppWindow inherits Window {
                         empty-text: "No albums saved yet.";
                         filter-placeholder: "Search in albums…";
                         cards: LibraryAlbumsView.cards;
-                        rows: LibraryAlbumsView.rows;
-                        columns <=> LibraryAlbumsView.columns;
                         filter-text <=> LibraryAlbumsView.filter;
                         is-loading: LibraryAlbumsView.loading;
                         load-error: LibraryAlbumsView.error;
@@ -429,7 +428,6 @@ export component AppWindow inherits Window {
                         activated(index) => {
                             root.open-card(LibraryAlbumsView.cards[index].kind, LibraryAlbumsView.cards[index].id);
                         }
-                        columns-changed(count) => { LibraryAlbumsView.columns-changed(count); }
                         filter-changed(text) => { LibraryAlbumsView.filter-changed(text); }
                     }
 
@@ -444,8 +442,6 @@ export component AppWindow inherits Window {
                         empty-text: "No profiles saved yet.";
                         filter-placeholder: "Search in profiles…";
                         cards: LibraryProfilesView.cards;
-                        rows: LibraryProfilesView.rows;
-                        columns <=> LibraryProfilesView.columns;
                         filter-text <=> LibraryProfilesView.filter;
                         is-loading: LibraryProfilesView.loading;
                         load-error: LibraryProfilesView.error;
@@ -453,7 +449,6 @@ export component AppWindow inherits Window {
                         activated(index) => {
                             root.open-card(LibraryProfilesView.cards[index].kind, LibraryProfilesView.cards[index].id);
                         }
-                        columns-changed(count) => { LibraryProfilesView.columns-changed(count); }
                         filter-changed(text) => { LibraryProfilesView.filter-changed(text); }
                     }
 
@@ -468,8 +463,6 @@ export component AppWindow inherits Window {
                         empty-text: "No playlists saved yet.";
                         filter-placeholder: "Search in playlists…";
                         cards: LibraryPlaylistsView.cards;
-                        rows: LibraryPlaylistsView.rows;
-                        columns <=> LibraryPlaylistsView.columns;
                         filter-text <=> LibraryPlaylistsView.filter;
                         is-loading: LibraryPlaylistsView.loading;
                         load-error: LibraryPlaylistsView.error;
@@ -480,7 +473,6 @@ export component AppWindow inherits Window {
                         activated(index) => {
                             root.open-card(LibraryPlaylistsView.cards[index].kind, LibraryPlaylistsView.cards[index].id);
                         }
-                        columns-changed(count) => { LibraryPlaylistsView.columns-changed(count); }
                         filter-changed(text) => { LibraryPlaylistsView.filter-changed(text); }
                         create-playlist => { PlaylistEditor.start-create(); }
                         create-folder => { PlaylistEditor.start-create-folder(); }
@@ -500,8 +492,6 @@ export component AppWindow inherits Window {
                         empty-text: "No playlists in this folder.";
                         filter-placeholder: "Search in folder…";
                         cards: LibraryFolderView.cards;
-                        rows: LibraryFolderView.rows;
-                        columns <=> LibraryFolderView.columns;
                         filter-text <=> LibraryFolderView.filter;
                         is-loading: LibraryFolderView.loading;
                         load-error: LibraryFolderView.error;
@@ -512,7 +502,6 @@ export component AppWindow inherits Window {
                         activated(index) => {
                             root.open-card(LibraryFolderView.cards[index].kind, LibraryFolderView.cards[index].id);
                         }
-                        columns-changed(count) => { LibraryFolderView.columns-changed(count); }
                         filter-changed(text) => { LibraryFolderView.filter-changed(text); }
                         create-playlist => { PlaylistEditor.start-create-in-folder(LibraryFolderView.folder-id); }
                         create-folder => { PlaylistEditor.start-create-folder(); }

@@ -315,26 +315,18 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             player_.refresh_favorite();
         });
 
-    window_->global<LibraryAlbumsView>().on_columns_changed(
-        [this](int columns) { library_pages_.set_columns(LibraryPagesController::k_kind_albums, columns); });
     window_->global<LibraryAlbumsView>().on_filter_changed(
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::k_kind_albums, std::string{text});
         });
-    window_->global<LibraryProfilesView>().on_columns_changed(
-        [this](int columns) { library_pages_.set_columns(LibraryPagesController::k_kind_profiles, columns); });
     window_->global<LibraryProfilesView>().on_filter_changed(
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::k_kind_profiles, std::string{text});
         });
-    window_->global<LibraryPlaylistsView>().on_columns_changed(
-        [this](int columns) { library_pages_.set_columns(LibraryPagesController::k_kind_playlists, columns); });
     window_->global<LibraryPlaylistsView>().on_filter_changed(
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::k_kind_playlists, std::string{text});
         });
-    window_->global<LibraryFolderView>().on_columns_changed(
-        [this](int columns) { library_pages_.set_columns(LibraryPagesController::k_kind_folder, columns); });
     window_->global<LibraryFolderView>().on_filter_changed(
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::k_kind_folder, std::string{text});
@@ -342,6 +334,11 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
 
     window_->global<SettingsView>().on_quality_changed(
         [this](const slint::SharedString &quality) { settings_.set_quality(quality); });
+
+    window_->global<Theme>().on_theme_changed(
+        [this](ThemeKind kind) { settings_.set_theme_kind(kind); });
+
+    settings_.restore_theme();
 
     restore_session();
 }
