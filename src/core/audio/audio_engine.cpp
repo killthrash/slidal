@@ -33,7 +33,8 @@ AudioEngine::AudioEngine(Dispatcher dispatch)
             }
             ready.set_value(true);
             run(std::move(stop));
-            ma_device_stop(&device_);
+            if (ma_device_get_state(&device_) == ma_device_state_started)
+                ma_device_stop(&device_);
             ma_device_uninit(&device_);
         });
 
@@ -56,7 +57,27 @@ bool AudioEngine::init_device()
         ma_device_uninit(&device_);
         return false;
     }
+    ma_device_set_master_volume(&device_, volume_.load(std::memory_order_relaxed));
     return true;
+}
+
+void AudioEngine::ensure_device_running(std::stop_token stop)
+{
+    if (ma_device_get_state(&device_) == ma_device_state_started)
+        return;
+
+    if (ma_device_get_state(&device_) != ma_device_state_uninitialized)
+        ma_device_uninit(&device_);
+
+    while (!stopped_.load(std::memory_order_relaxed) && !stop.stop_requested()) {
+        if (init_device())
+            return;
+        std::unique_lock lock(command_mutex_);
+        command_cv_.wait_for(lock, stop, 200ms, [&]
+        {
+            return stopped_.load(std::memory_order_relaxed) || !commands_.empty();
+        });
+    }
 }
 
 AudioEngine::~AudioEngine()
@@ -182,7 +203,9 @@ void AudioEngine::seek_ms(std::uint64_t milliseconds)
 
 void AudioEngine::set_volume(float volume)
 {
-    ma_device_set_master_volume(&device_, std::clamp(volume, 0.0f, 1.0f));
+    const float clamped = std::clamp(volume, 0.0f, 1.0f);
+    volume_.store(clamped, std::memory_order_relaxed);
+    ma_device_set_master_volume(&device_, clamped);
 }
 
 void AudioEngine::render_trampoline(ma_device *device, void *output, const void *input,
@@ -593,6 +616,8 @@ void AudioEngine::prepare_loop(std::stop_token stop)
 void AudioEngine::run(std::stop_token stop)
 {
     for (;;) {
+        ensure_device_running(stop);
+
         Command command;
         bool has_command = false;
         std::function<void()> on_finished;

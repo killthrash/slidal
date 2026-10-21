@@ -61,6 +61,7 @@ private:
     void render(float *output, ma_uint32 frame_count);
     void run(std::stop_token stop);
     bool init_device();
+    void ensure_device_running(std::stop_token stop);
     void execute(Command command, const std::function<void(std::string)> &on_error);
     void decode_chunk();
     bool decode_ready() const;
@@ -118,6 +119,7 @@ private:
     bool finished_posted_{false};
     std::atomic<std::uint64_t> consumed_{0};
     std::atomic<std::uint64_t> duration_ms_{0};
+    std::atomic<float> volume_{1.0f};
     std::atomic<State> state_{State::stopped};
     std::jthread worker_;
 };
