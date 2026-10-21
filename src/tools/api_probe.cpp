@@ -470,8 +470,11 @@ int probe_dynamic_pages_raw(const std::string &page_type, const std::string &sub
         {"filter[pageType]", page_type},
         {"locale", "en-US"},
         {"include", include}};
-    if (!subject_id.empty())
-        params.emplace_back("filter[subject.id]", subject_id);
+    if (!subject_id.empty()) {
+        const std::string subject = subject_id.find(':') == std::string::npos
+            ? "users:" + subject_id : subject_id;
+        params.emplace_back("filter[subject]", subject);
+    }
     if (!refresh_seed.empty())
         params.emplace_back("refreshSeed", refresh_seed);
 
@@ -537,8 +540,11 @@ int probe_dynamic_page_parse(const std::string &page_type, const std::string &su
         {"include",
          "modules.items,modules.items.coverArt,modules.items.artists,"
          "modules.items.albums,modules.items.albums.coverArt,modules.items.profileArt"}};
-    if (!subject_id.empty())
-        params.emplace_back("filter[subject.id]", subject_id);
+    if (!subject_id.empty()) {
+        const std::string subject = subject_id.find(':') == std::string::npos
+            ? "users:" + subject_id : subject_id;
+        params.emplace_back("filter[subject]", subject);
+    }
 
     const std::string body = fetch(tokens, routes::dynamic_pages(), params);
     if (body.empty())
@@ -614,8 +620,11 @@ int probe_dynamic_feed_check(const std::string &page_type, const std::string &su
                                              "modules.items.artists,modules.items.albums,"
                                              "modules.items.albums.coverArt,"
                                              "modules.items.profileArt"});
-        if (!subject_id.empty())
-            params.push_back({"filter[subject.id]", subject_id});
+        if (!subject_id.empty()) {
+            const std::string subject = subject_id.find(':') == std::string::npos
+                ? "users:" + subject_id : subject_id;
+            params.push_back({"filter[subject]", subject});
+        }
     };
 
     for (int run = 0; run < runs; ++run) {
@@ -706,8 +715,11 @@ int probe_dynamic_cover_check(const std::string &page_type, const std::string &s
         {"include",
          "modules.items,modules.items.coverArt,modules.items.artists,"
          "modules.items.albums,modules.items.albums.coverArt,modules.items.profileArt"}};
-    if (!subject_id.empty())
-        params.emplace_back("filter[subject.id]", subject_id);
+    if (!subject_id.empty()) {
+        const std::string subject = subject_id.find(':') == std::string::npos
+            ? "users:" + subject_id : subject_id;
+        params.emplace_back("filter[subject]", subject);
+    }
 
     const std::string body = fetch(tokens, routes::dynamic_pages(), params);
     if (body.empty())

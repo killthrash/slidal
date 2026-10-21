@@ -43,7 +43,6 @@ private:
     CoverLoader &covers_;
     std::string page_type_;
     std::string refresh_seed_;
-    std::string user_id_;
     std::uint64_t generation_{0};
 };
 

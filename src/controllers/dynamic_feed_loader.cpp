@@ -133,26 +133,7 @@ void DynamicFeedLoader::load(ModulesReady on_ready, Failed on_error)
     load->on_ready   = std::move(on_ready);
     load->on_error   = std::move(on_error);
 
-    if (page_type_ == k_free_page_type || !user_id_.empty()) {
-        fetch_page(load);
-        return;
-    }
-
-    client_.get_json<std::string>(
-        tidal::routes::me_user(), {}, tidal::parse_user_id,
-        [this, load](std::string id)
-        {
-            if (load->generation != generation_)
-                return;
-            user_id_ = std::move(id);
-            fetch_page(load);
-        },
-        [this, load](tidal::Error error)
-        {
-            if (load->generation != generation_)
-                return;
-            load->on_error(message_or(std::move(error), "Could not load home"));
-        });
+    fetch_page(load);
 }
 
 void DynamicFeedLoader::fetch_page(const std::shared_ptr<Load> &load)
@@ -161,8 +142,8 @@ void DynamicFeedLoader::fetch_page(const std::shared_ptr<Load> &load)
     params.emplace_back("filter[pageType]", page_type_);
     params.emplace_back("refreshSeed", refresh_seed_);
     params.emplace_back("include", std::string{k_page_include});
-    if (!user_id_.empty())
-        params.emplace_back("filter[subject.id]", user_id_);
+    if (page_type_ != k_free_page_type)
+        params.emplace_back("filter[subject]", "users:me");
 
     client_.get_json<tidal::DynamicPage>(
         tidal::routes::dynamic_pages(), std::move(params), tidal::parse_dynamic_page,
