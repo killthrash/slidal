@@ -31,3 +31,44 @@ export struct PlayContext {
     id: string = "",
     title: string = "",
 }
+
+export struct MediaCardRef {
+    id: string = "",
+    title: string = "",
+    subtitle: string = "",
+    cover: image,
+    kind: int = 0,
+}
+
+export struct HomeRowRef {
+    kind: int = 0,
+    id: string = "",
+    title: string = "",
+    subtitle: string = "",
+    cover: image,
+    duration: int = 0,
+    is-track: bool = false,
+    track-index: int = 0,
+    song: Song,
+}
+
+export struct HomeModuleRef {
+    title: string = "",
+    layout: int = 0,
+    cards: [MediaCardRef] = [],
+    rows: [HomeRowRef] = [],
+    tracks: [Song] = [],
+}
+
+export struct PlaylistRef {
+    id: string,
+    title: string,
+    track-count: int,
+    cover: image,
+}
+
+export struct FolderRef {
+    id: string,
+    title: string,
+    playlist-count: int,
+}

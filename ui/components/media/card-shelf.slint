@@ -1,5 +1,5 @@
 import { Theme } from "../../theme.slint";
-import { MediaCardRef } from "../../state.slint";
+import { MediaCardRef } from "../../models.slint";
 import { MediaCard } from "media-card.slint";
 import { ScrollBarHorizontal } from "../primitives/scroll-bar-horizontal.slint";
 
@@ -9,7 +9,8 @@ export component CardShelf inherits Rectangle {
     in property <bool> is-loading: false;
     callback activated(int);
 
-    private property <length> card-width: Theme.card-width;
+    private property <length> card-width: Theme.card-width + Theme.spacing-md * 2;
+    private property <length> cover-size: Theme.card-width;
     private property <length> row-height: root.card-width + 56px;
     private property <length> bar-gap: Theme.spacing-md;
     private property <length> bar-height: 6px;
@@ -55,8 +56,10 @@ export component CardShelf inherits Rectangle {
                     height: root.row-height;
 
                     Rectangle {
-                        width: root.card-width;
-                        height: root.card-width;
+                        x: Theme.spacing-md;
+                        y: Theme.spacing-md;
+                        width: root.cover-size;
+                        height: root.cover-size;
                         border-width: 1px;
                         border-color: Theme.border-subtle;
                         border-radius: Theme.radius-m;
@@ -64,16 +67,18 @@ export component CardShelf inherits Rectangle {
                     }
 
                     Rectangle {
-                        y: root.card-width + 8px;
-                        width: root.card-width - 36px;
+                        x: Theme.spacing-md;
+                        y: root.cover-size + Theme.spacing-md * 2 + 8px;
+                        width: root.cover-size - 36px;
                         height: 12px;
                         border-radius: Theme.radius-s;
                         background: Theme.border-subtle;
                     }
 
                     Rectangle {
-                        y: root.card-width + 26px;
-                        width: root.card-width - 80px;
+                        x: Theme.spacing-md;
+                        y: root.cover-size + Theme.spacing-md * 2 + 26px;
+                        width: root.cover-size - 80px;
                         height: 10px;
                         border-radius: Theme.radius-s;
                         background: Theme.border-subtle;

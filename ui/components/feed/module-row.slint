@@ -1,27 +1,49 @@
 import { Theme } from "../../theme.slint";
 import { Format } from "../../format.slint";
-import { HomeRowRef } from "../../state.slint";
+import { ArtistRef, HomeRowRef } from "../../models.slint";
 import { Clickable } from "../primitives/clickable.slint";
 import { MediaInfo } from "../media/media-info.slint";
+import { SongInfo } from "../media/song-info.slint";
+import { TrackContextMenu } from "../song-list/track-context-menu.slint";
 
 export component ModuleRow inherits Clickable {
     in property <HomeRowRef> item;
     in property <bool> is-current: false;
 
     callback activated;
+    callback open-artist(ArtistRef);
+    callback open-album(int, string);
+
+    private property <length> menu-x;
+    private property <length> menu-y;
+    private property <length> menu-width: Theme.menu-width;
 
     clicked => { root.activated(); }
+
+    pointer-event(event) => {
+        if (root.item.is-track
+            && event.kind == PointerEventKind.up
+            && event.button == PointerEventButton.right) {
+            root.menu-x = Math.min(root.mouse-x, root.width - root.menu-width);
+            root.menu-y = root.mouse-y + Theme.spacing-xs;
+            row-menu.show();
+        }
+    }
 
     height: Theme.cover-md + 2 * Theme.spacing-sm;
     border-width: 1px;
     border-color: root.has-focus ? Theme.accent-dim : transparent;
     border-radius: Theme.radius-m;
-    background: root.has-hover ? Theme.hover-bg : transparent;
+    background: root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
 
     accessible-role: button;
-    accessible-label: root.item.subtitle == ""
+    accessible-label: root.item.is-track
         ? root.item.title
-        : root.item.title + ", " + root.item.subtitle;
+            + (root.item.song.track.artists[0].name == ""
+                ? "" : " by " + root.item.song.track.artists[0].name)
+        : root.item.subtitle == ""
+            ? root.item.title
+            : root.item.title + ", " + root.item.subtitle;
     accessible-action-default => { root.activated(); }
 
     HorizontalLayout {
@@ -30,7 +52,17 @@ export component ModuleRow inherits Clickable {
         spacing: Theme.spacing-sm;
         cross-axis-alignment: center;
 
-        MediaInfo {
+        if root.item.is-track : SongInfo {
+            cover-size: Theme.cover-md;
+            cover: root.item.cover;
+            kind: root.item.kind;
+            highlighted: root.has-hover;
+            track: root.item.song.track;
+            title-color: root.is-current ? Theme.accent : Theme.text-primary;
+            open-artist(artist) => { root.open-artist(artist); }
+        }
+
+        if !root.item.is-track : MediaInfo {
             cover-size: Theme.cover-md;
             cover: root.item.cover;
             kind: root.item.kind;
@@ -38,16 +70,24 @@ export component ModuleRow inherits Clickable {
             title: root.item.title;
             title-color: root.is-current ? Theme.accent : Theme.text-primary;
             subtitle: root.item.subtitle;
-            is-uploaded: root.item.song.track.is-uploaded;
         }
 
-        if root.item.is-track && root.item.duration > 0 : Text {
-            text: Format.track-duration(root.item.duration);
+        if root.item.is-track && root.item.song.track.duration > 0 : Text {
+            text: Format.track-duration(root.item.song.track.duration);
             font-family: Theme.font-mono;
             font-size: Theme.caption-size;
             color: Theme.text-tertiary;
             vertical-alignment: center;
             accessible-role: none;
         }
+    }
+
+    row-menu := TrackContextMenu {
+        anchor-x: root.menu-x;
+        anchor-y: root.menu-y;
+        song: root.item.song;
+
+        open-artist(id, name) => { root.open-artist({ id: id, name: name }); }
+        open-album(id, title) => { root.open-album(id, title); }
     }
 }

@@ -1,5 +1,5 @@
 import { Theme } from "../../theme.slint";
-import { HomeModuleRef } from "../../state.slint";
+import { ArtistRef, HomeModuleRef } from "../../models.slint";
 import { CardShelf } from "../media/card-shelf.slint";
 import { ListModule } from "list-module.slint";
 
@@ -9,6 +9,8 @@ export component ModuleFeed inherits Rectangle {
 
     callback card-activated(int, int);
     callback row-activated(int, int);
+    callback open-artist(ArtistRef);
+    callback open-album(int, string);
 
     width: 100%;
     height: feed-layout.preferred-height;
@@ -29,6 +31,8 @@ export component ModuleFeed inherits Rectangle {
                 entries: module.rows;
                 current-track-id: root.current-track-id;
                 activated(row-index) => { root.row-activated(i, row-index); }
+                open-artist(artist) => { root.open-artist(artist); }
+                open-album(id, title) => { root.open-album(id, title); }
             }
 
             if module.layout != 1 : CardShelf {

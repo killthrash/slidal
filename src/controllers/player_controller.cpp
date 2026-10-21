@@ -160,9 +160,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             if (track_id == 0)
                 return;
             copy_text_to_clipboard("https://tidal.com/track/" + std::to_string(track_id) + "/u");
-            auto &notifier = window_->global<Notifier>();
-            notifier.set_message(slint::SharedString{"Link copied"});
-            notifier.set_visible(true);
+            window_->global<Notifier>().invoke_show(slint::SharedString{"Link copied"});
         });
     player.on_play_next(
         [this](const Song &song)
@@ -563,10 +561,9 @@ Track PlayerController::current_track() const
 
 void PlayerController::notify_favorite_failure(const tidal::Error &error)
 {
-    auto &notifier = window_->global<Notifier>();
-    notifier.set_message(slint::SharedString{error.message.empty() ? "Could not update favorites"
-                                                                   : error.message});
-    notifier.set_visible(true);
+    window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
+                                                         ? "Could not update favorites"
+                                                         : error.message});
 }
 
 void PlayerController::resolve(int track_id, std::string quality, std::uint64_t generation,
@@ -673,9 +670,7 @@ void PlayerController::handle_playback_failure(std::string reason, bool skip)
         player.set_quality_label(slint::SharedString{});
         player.set_error(slint::SharedString{message});
     }
-    auto &notifier = window_->global<Notifier>();
-    notifier.set_message(slint::SharedString{message});
-    notifier.set_visible(true);
+    window_->global<Notifier>().invoke_show(slint::SharedString{message});
 
     if (advance)
         begin_track_from_queue_front();

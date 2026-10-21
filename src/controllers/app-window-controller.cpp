@@ -435,18 +435,14 @@ void AppWindowController::open_profile()
         [this](std::string artist_id)
         {
             if (artist_id.empty()) {
-                auto &notifier = window_->global<Notifier>();
-                notifier.set_message(slint::SharedString{"This account has no artist profile"});
-                notifier.set_visible(true);
+                window_->global<Notifier>().invoke_show(slint::SharedString{"This account has no artist profile"});
                 return;
             }
             artists_.open(artist_id);
         },
         [this](const tidal::Error &)
         {
-            auto &notifier = window_->global<Notifier>();
-            notifier.set_message(slint::SharedString{"Could not open artist profile"});
-            notifier.set_visible(true);
+            window_->global<Notifier>().invoke_show(slint::SharedString{"Could not open artist profile"});
         });
 }
 
@@ -461,11 +457,9 @@ std::function<void(std::optional<tidal::Error>)> AppWindowController::favorite_d
 
 void AppWindowController::notify_favorite_error(const tidal::Error &error)
 {
-    auto &notifier = window_->global<Notifier>();
-    notifier.set_message(slint::SharedString{error.message.empty()
-                                                 ? "Could not update favorites"
-                                                 : error.message});
-    notifier.set_visible(true);
+    window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
+                                                         ? "Could not update favorites"
+                                                         : error.message});
 }
 
 void AppWindowController::dismiss_search()

@@ -1,54 +1,13 @@
-import { ArtistRef, Song, Track, PlayContext } from "models.slint";
+import { ArtistRef, Song, Track, PlayContext, MediaCardRef, HomeRowRef, HomeModuleRef, PlaylistRef, FolderRef } from "models.slint";
 import { ThemeColors, ThemeKind } from "themes/types.slint";
 
 export { ArtistRef, Song, Track, PlayContext }
-
-export struct MediaCardRef {
-    id: string = "",
-    title: string = "",
-    subtitle: string = "",
-    cover: image,
-    kind: int = 0,
-}
 
 export struct ThemeItem {
     title: string = "",
     description: string = "",
     preview: ThemeColors,
     kind: ThemeKind,
-}
-
-export struct HomeRowRef {
-    kind: int = 0,
-    id: string = "",
-    title: string = "",
-    subtitle: string = "",
-    cover: image,
-    duration: int = 0,
-    is-track: bool = false,
-    track-index: int = 0,
-    song: Song,
-}
-
-export struct HomeModuleRef {
-    title: string = "",
-    layout: int = 0,
-    cards: [MediaCardRef] = [],
-    rows: [HomeRowRef] = [],
-    tracks: [Song] = [],
-}
-
-export struct PlaylistRef {
-    id: string,
-    title: string,
-    track-count: int,
-    cover: image,
-}
-
-export struct FolderRef {
-    id: string,
-    title: string,
-    playlist-count: int,
 }
 
 export struct LyricRow {
@@ -278,8 +237,19 @@ export global LibraryFolderView {
 }
 
 export global Notifier {
-    in-out property <string> message;
-    in-out property <bool> visible: false;
+    out property <string> message;
+    out property <bool> visible: false;
+    out property <int> trigger;
+
+    public function show(msg: string) {
+        message = msg;
+        visible = true;
+        trigger += 1;
+    }
+
+    public function dismiss() {
+        visible = false;
+    }
 }
 
 export global PlaylistEditor {

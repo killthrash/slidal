@@ -1,7 +1,7 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { ArtistRef } from "../models.slint";
-import { HomeModuleRef, HomeRowRef, Player } from "../state.slint";
+import { ArtistRef, HomeModuleRef, HomeRowRef } from "../models.slint";
+import { Player } from "../state.slint";
 import { ModuleFeed } from "../components/feed/module-feed.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { ScrollBar } from "../components/primitives/scroll-bar.slint";
@@ -67,6 +67,9 @@ export component FeedPage inherits Rectangle {
                             root.open-card(entry.kind, entry.id);
                         }
                     }
+
+                    open-artist(artist) => { root.open-artist(artist); }
+                    open-album(id, title) => { root.open-album(id, title); }
                 }
 
                 Rectangle { height: root.bottom-inset; }

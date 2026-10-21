@@ -283,10 +283,9 @@ void PlaylistController::fail_editor(std::string_view fallback, const tidal::Err
 
 void PlaylistController::notify_failure(const tidal::Error &error, std::string_view fallback)
 {
-    auto &notifier = window_->global<Notifier>();
-    notifier.set_message(slint::SharedString{error.message.empty() ? std::string{fallback}
-                                                                  : error.message});
-    notifier.set_visible(true);
+    window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
+                                                         ? std::string{fallback}
+                                                         : error.message});
 }
 
 } // namespace slidal
