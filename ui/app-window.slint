@@ -569,6 +569,15 @@ export component AppWindow inherits Window {
 
                 }
 
+                lyrics-panel-backing := Rectangle {
+                    y: 0;
+                    height: 100%;
+                    x: lyrics-panel.x;
+                    width: lyrics-panel.width;
+                    background: Theme.page-bg;
+                    visible: Lyrics.visible && LyricsMode.docked;
+                }
+
                 lyrics-panel := LyricsPanel {
                     y: 0;
                     height: 100%;
