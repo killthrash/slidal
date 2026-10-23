@@ -25,9 +25,9 @@ import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 
 import { PlaylistRef, FolderRef, HomeModuleRef, HomeRowRef } from "models.slint";
-import { Library, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView, ThemeItem } from "state.slint";
+import { Library, LyricRow, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView, ThemeItem } from "state.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem }
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -71,10 +71,34 @@ export component AppWindow inherits Window {
     callback toggle-artist-follow();
     callback toggle-playlist-favorite();
     callback toggle-playlist-visibility();
+    callback sidebar-toggle-requested();
 
     private property <length> dock-margin: Theme.spacing-lg;
     private property <length> page-bottom-inset: dock.height + 2 * root.dock-margin;
     private property <bool> search-keynav: false;
+    private property <length> sidebar-eff: SidebarState.user-collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
+    // Resize-driven lyrics mode flips must land at their final geometry on the
+    // same frame; the spring transition is for discrete open/close only.
+    private property <bool> live-resize: false;
+    private property <duration> lyrics-anim-duration: root.live-resize ? 0ms : Theme.duration-normal;
+
+    function update-lyrics-mode(continuous: bool) {
+        LyricsMode.update(root.width, root.sidebar-eff, Lyrics.visible, continuous);
+    }
+
+    function toggle-lyrics() {
+        Lyrics.visible = !Lyrics.visible;
+        Lyrics.toggled();
+        self.update-lyrics-mode(false);
+    }
+
+    changed width => {
+        root.live-resize = true;
+        // restart() from a changed-callback is dropped by the runtime; stop+start re-arms
+        resize-settle.stop();
+        resize-settle.start();
+        root.update-lyrics-mode(true);
+    }
 
     function move-search-selection(delta: int) {
         let count = SearchView.suggestions.length + SearchView.hits.length;
@@ -180,7 +204,10 @@ export component AppWindow inherits Window {
                     can-go-forward: Navigation.can-go-forward;
                     is-logged-in: root.is-logged-in;
 
-                    sidebar-toggled => { SidebarState.collapsed = !SidebarState.collapsed; }
+                    sidebar-toggled => {
+                        root.sidebar-toggle-requested();
+                        root.update-lyrics-mode(false);
+                    }
                     back => { Navigation.back(); }
                     forward => { Navigation.forward(); }
                     minimize => { root.minimized = true; }
@@ -215,10 +242,14 @@ export component AppWindow inherits Window {
                 }
             }
 
-            HorizontalLayout {
+            shell-row := Rectangle {
                 vertical-stretch: 1;
 
                 sidebar := Sidebar {
+                    x: 0;
+                    y: 0;
+                    height: 100%;
+
                     activate(id) => {
                         library-menu.dismiss();
                         root.activate(id);
@@ -231,12 +262,28 @@ export component AppWindow inherits Window {
                     library-menu-toggled => { library-menu.toggle(); }
                 }
 
-                content-panel := Rectangle {
+                pages-host := Rectangle {
+                    x: sidebar.width;
+                    y: 0;
+                    height: 100%;
+                    width: shell-row.width - sidebar.width;
+                    visible: !Lyrics.visible || lyrics-panel.x > sidebar.width;
                     background: Theme.page-bg;
-                    horizontal-stretch: 1;
                     border-top-left-radius: Theme.radius-xl;
                     clip: true;
                     accessible-role: main;
+
+                    states [
+                        docked-lyrics when Lyrics.visible && LyricsMode.docked: {
+                            width: shell-row.width - sidebar.width - Theme.lyrics-panel-width;
+                            in-out {
+                                animate width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: root.live-resize ? ease : spring(0.3);
+                                }
+                            }
+                        }
+                    ]
 
                     home-page := HomePage {
                         x: 0;
@@ -520,29 +567,61 @@ export component AppWindow inherits Window {
                         bottom-inset: root.page-bottom-inset;
                     }
 
-                    dock := PlayerDock {
-                        x: (content-panel.width - self.width) / 2;
-                        y: content-panel.height - self.height - root.dock-margin;
-                        available-width: content-panel.width;
-
-                        open-artist(id, name) => { root.open-artist(id, name); }
-                        open-album(id, title) => { root.open-album(id, title); }
-                        open-playlist(id, title) => { root.open-playlist(id, title); }
-                    }
                 }
 
-                Rectangle {
-                    background: Theme.page-bg;
-                    width: lyrics-panel.width;
-                    clip: true;
+                lyrics-panel := LyricsPanel {
+                    y: 0;
+                    height: 100%;
+                    x: shell-row.width;
+                    width: 0px;
+                    docked: LyricsMode.docked;
+                    bottom-inset: root.page-bottom-inset;
 
-                    lyrics-panel := LyricsPanel {
-                        y: 0;
-                        height: 100%;
-                        width: Lyrics.visible ? 360px : 0px;
-                        animate width { duration: Theme.duration-normal; easing: spring(0.3); }
-                        bottom-inset: root.page-bottom-inset;
-                    }
+                    states [
+                        docked-open when Lyrics.visible && LyricsMode.docked: {
+                            x: shell-row.width - Theme.lyrics-panel-width;
+                            width: Theme.lyrics-panel-width;
+                            in {
+                                animate x, width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: root.live-resize ? ease : spring(0.3);
+                                }
+                            }
+                        }
+                        floating-open when Lyrics.visible: {
+                            x: sidebar.width;
+                            width: shell-row.width - sidebar.width;
+                            in {
+                                animate x, width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: root.live-resize ? ease : spring(0.3);
+                                }
+                            }
+                        }
+                        hidden when !Lyrics.visible: {
+                            x: shell-row.width;
+                            width: 0px;
+                            in {
+                                animate x, width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: root.live-resize ? ease : spring(0.3);
+                                }
+                            }
+                        }
+                    ]
+
+                    lyrics-dismissed => { root.toggle-lyrics(); }
+                }
+
+                dock := PlayerDock {
+                    x: pages-host.x + (pages-host.width - self.width) / 2;
+                    y: shell-row.height - self.height - root.dock-margin;
+                    available-width: pages-host.width;
+
+                    open-artist(id, name) => { root.open-artist(id, name); }
+                    open-album(id, title) => { root.open-album(id, title); }
+                    open-playlist(id, title) => { root.open-playlist(id, title); }
+                    lyrics-toggled => { root.toggle-lyrics(); }
                 }
             }
             }
@@ -554,6 +633,12 @@ export component AppWindow inherits Window {
                     self.running = false;
                     root.search-requested(top-search.text);
                 }
+            }
+
+            resize-settle := Timer {
+                interval: 180ms;
+                running: false;
+                triggered => { root.live-resize = false; }
             }
 
             search-popup := SearchPopup {

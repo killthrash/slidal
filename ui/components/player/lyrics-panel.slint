@@ -5,8 +5,9 @@ import { LyricLineView } from "lyric-line-view.slint";
 
 export component LyricsPanel inherits Rectangle {
     in property <length> bottom-inset: 0px;
+    in property <bool> docked: false;
+    callback lyrics-dismissed();
 
-    width: 360px;
     background: Theme.page-bg-raised;
     border-top-left-radius: Theme.radius-xl;
     clip: true;
@@ -39,6 +40,32 @@ export component LyricsPanel inherits Rectangle {
             root.follow = true;
             root.scroll-to-active();
         }
+        root.sync-escape-focus();
+    }
+
+    changed docked => { root.sync-escape-focus(); }
+
+    function sync-escape-focus() {
+        if Lyrics.visible && !root.docked {
+            escape-scope.focus();
+        }
+    }
+
+    escape-scope := FocusScope {
+        key-pressed(event) => {
+            if (Lyrics.visible && !root.docked && event.text == Key.Escape) {
+                root.lyrics-dismissed();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
+
+    if !root.docked : TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => { }
     }
 
     VerticalLayout {
@@ -94,10 +121,11 @@ export component LyricsPanel inherits Rectangle {
     if !root.follow && Lyrics.lines.length > 0 : ActionButton {
         label: "Jump to current line";
         x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - Theme.spacing-md;
+        y: parent.height - self.height - root.bottom-inset;
         clicked => {
             root.follow = true;
             root.scroll-to-active();
+            escape-scope.focus();
         }
     }
 

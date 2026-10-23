@@ -5,6 +5,7 @@ import { SongColumns } from "song-columns.slint";
 export component SongTableHeader inherits Rectangle {
     in property <bool> show-covers: true;
     in property <bool> show-album: true;
+    in property <bool> show-artists: true;
 
     height: SongColumns.header-height;
     background: transparent;
@@ -41,7 +42,7 @@ export component SongTableHeader inherits Rectangle {
             overflow: elide;
         }
 
-        Text {
+        if root.show-artists : Text {
             horizontal-stretch: SongColumns.artist-stretch;
             preferred-width: 0px;
             min-width: 0px;

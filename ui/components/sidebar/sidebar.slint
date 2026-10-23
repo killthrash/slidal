@@ -21,14 +21,12 @@ export component Sidebar inherits Rectangle {
     out property <length> library-anchor-width: library-row.width;
     out property <length> rail-edge-x: self.absolute-position.x + self.width;
 
-    private property <bool> collapsed: SidebarState.collapsed;
+    private property <bool> collapsed: SidebarState.user-collapsed;
     private property <int> collection-count: Library.folders.length + Library.playlists.length;
 
-    preferred-width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
-    min-width: self.preferred-width;
-    max-width: self.preferred-width;
+    width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
     min-height: 0px;
-    animate preferred-width { duration: Theme.duration-fast; easing: spring(0.3);  }
+    animate width { duration: Theme.duration-fast; easing: spring(0.3); }
     background: Theme.app-bg;
     clip: true;
 

@@ -19,6 +19,7 @@ export component SongRow inherits Clickable {
     in property <bool> alternate: false;
     in property <bool> show-covers: true;
     in property <bool> show-album: true;
+    in property <bool> show-artists: true;
 
     callback play;
     callback toggle-favorite;
@@ -161,7 +162,7 @@ export component SongRow inherits Clickable {
             }
         }
 
-        ArtistLinks {
+        if root.show-artists : ArtistLinks {
             horizontal-stretch: SongColumns.artist-stretch;
             preferred-width: 0px;
             min-width: 0px;

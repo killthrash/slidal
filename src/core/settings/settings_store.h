@@ -10,6 +10,7 @@ struct Settings {
     std::string streaming_quality{"HI_RES_LOSSLESS"};
     int volume{70};
     std::string theme_kind{"amber-dark"};
+    bool sidebar_collapsed{false};
 };
 
 class SettingsStore {
@@ -21,6 +22,7 @@ public:
     void set_streaming_quality(std::string_view quality);
     void set_volume(int volume);
     void set_theme_kind(std::string_view kind);
+    void set_sidebar_collapsed(bool collapsed);
 
 private:
     void load();

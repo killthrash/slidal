@@ -338,6 +338,17 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->global<Theme>().on_theme_changed(
         [this](ThemeKind kind) { settings_.set_theme_kind(kind); });
 
+    window_->on_sidebar_toggle_requested(
+        [this]
+        {
+            auto &state = window_->global<SidebarState>();
+            const bool collapsed = !state.get_user_collapsed();
+            settings_store_.set_sidebar_collapsed(collapsed);
+            state.set_user_collapsed(collapsed);
+        });
+
+    window_->global<SidebarState>().set_user_collapsed(settings_store_.get().sidebar_collapsed);
+
     settings_.restore_theme();
 
     restore_session();
@@ -469,6 +480,12 @@ void AppWindowController::dismiss_search()
 
 void AppWindowController::open_entry(const NavEntry &entry, bool push)
 {
+    auto &lyrics = window_->global<Lyrics>();
+    if (lyrics.get_visible() && !window_->global<LyricsMode>().get_docked()) {
+        lyrics.set_visible(false);
+        lyrics.invoke_toggled();
+    }
+
     dismiss_search();
 
     if (push) {

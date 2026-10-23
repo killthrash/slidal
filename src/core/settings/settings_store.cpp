@@ -90,6 +90,10 @@ void SettingsStore::load()
     const auto theme_kind = tidal::json::str(root, "theme_kind");
     if (is_valid_theme_kind(theme_kind))
         settings_.theme_kind = theme_kind;
+
+    const auto sidebar_collapsed = tidal::json::integer(root, "sidebar_collapsed", -1);
+    if (sidebar_collapsed >= 0)
+        settings_.sidebar_collapsed = sidebar_collapsed != 0;
 }
 
 void SettingsStore::save() const
@@ -102,6 +106,7 @@ void SettingsStore::save() const
         w.kv("streaming_quality", settings_.streaming_quality);
         w.kv("volume", settings_.volume);
         w.kv("theme_kind", settings_.theme_kind);
+        w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
     });
 
     const std::filesystem::path tmp = path_.string() + ".tmp";
@@ -138,6 +143,14 @@ void SettingsStore::set_theme_kind(std::string_view kind)
     if (!is_valid_theme_kind(kind) || kind == settings_.theme_kind)
         return;
     settings_.theme_kind = std::string{kind};
+    save();
+}
+
+void SettingsStore::set_sidebar_collapsed(bool collapsed)
+{
+    if (collapsed == settings_.sidebar_collapsed)
+        return;
+    settings_.sidebar_collapsed = collapsed;
     save();
 }
 

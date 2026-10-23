@@ -11,6 +11,7 @@ import { Player, Lyrics } from "../../state.slint";
 
 export component PlayerDock inherits Rectangle {
     in property <length> available-width: 0px;
+    callback lyrics-toggled;
 
     private property <bool> seeking-drag: false;
     private property <float> drag-value: 0;
@@ -196,10 +197,7 @@ export component PlayerDock inherits Rectangle {
                 icon-commands: Icons.lyrics;
                 label: Lyrics.visible ? "Hide lyrics" : "Show lyrics";
                 is-active: Lyrics.visible;
-                clicked => {
-                    Lyrics.visible = !Lyrics.visible;
-                    Lyrics.toggled();
-                }
+                clicked => { root.lyrics-toggled(); }
             }
 
             share-button := IconButton {
