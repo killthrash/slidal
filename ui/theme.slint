@@ -8,6 +8,7 @@ import { AmberDark } from "./themes/amber-dark.slint";
 import { OceanDark } from "./themes/ocean-dark.slint";
 import { CalmDark } from "./themes/calm-dark.slint";
 import { NeutralDark } from "./themes/neutral-dark.slint";
+import { MistLight } from "./themes/mist-light.slint";
 
 export global Theme {
     in-out property <ThemeKind> kind: amber-dark;
@@ -20,6 +21,7 @@ export global Theme {
         : root.kind == ocean-dark ? OceanDark.palette
         : root.kind == calm-dark ? CalmDark.palette
         : root.kind == neutral-dark ? NeutralDark.palette
+        : root.kind == mist-light ? MistLight.palette
         : AmberDark.palette;
 
     out property <color> app-bg:               root.current.app-bg;
@@ -45,8 +47,8 @@ export global Theme {
     out property <color> danger:                root.current.danger;
     out property <color> danger-bright:         root.current.danger-bright;
 
-    out property <color> scrim:                 root.current.app-bg.with-alpha(0.72);
-    out property <color> shadow-color:          root.current.app-bg.with-alpha(0.55);
+    out property <color> scrim:                 root.current.scrim;
+    out property <color> shadow-color:          root.current.shadow-color;
 
     out property <length> spacing-xs: 4px;
     out property <length> spacing-sm: 8px;

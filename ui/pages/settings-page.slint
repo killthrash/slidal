@@ -3,6 +3,7 @@ import { AmberDark } from "../themes/amber-dark.slint";
 import { OceanDark } from "../themes/ocean-dark.slint";
 import { CalmDark } from "../themes/calm-dark.slint";
 import { NeutralDark } from "../themes/neutral-dark.slint";
+import { MistLight } from "../themes/mist-light.slint";
 import { Icons } from "../icons.slint";
 import { SettingsView } from "../state.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
@@ -85,6 +86,7 @@ export component SettingsPage inherits ScrollPage {
                 { title: "Ocean Dark", description: "Cool blue", preview: OceanDark.palette, kind: ocean-dark },
                 { title: "Calm Dark", description: "Soft slate", preview: CalmDark.palette, kind: calm-dark },
                 { title: "Neutral Dark", description: "Pure grayscale", preview: NeutralDark.palette, kind: neutral-dark },
+                { title: "Mist Light", description: "Soft daylight", preview: MistLight.palette, kind: mist-light },
             ];
             chosen(kind) => { Theme.kind = kind; }
         }

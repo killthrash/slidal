@@ -37,6 +37,7 @@ bool is_valid_theme_kind(std::string_view kind)
         std::string_view{"ocean-dark"},
         std::string_view{"calm-dark"},
         std::string_view{"neutral-dark"},
+        std::string_view{"mist-light"},
     };
     for (const auto candidate : valid)
         if (kind == candidate)

@@ -16,6 +16,7 @@ std::string_view theme_kind_to_string(ThemeKind kind)
     case ThemeKind::OceanDark: return "ocean-dark";
     case ThemeKind::CalmDark: return "calm-dark";
     case ThemeKind::NeutralDark: return "neutral-dark";
+    case ThemeKind::MistLight: return "mist-light";
     }
     return "amber-dark";
 }
@@ -25,6 +26,7 @@ ThemeKind string_to_theme_kind(std::string_view kind)
     if (kind == "ocean-dark") return ThemeKind::OceanDark;
     if (kind == "calm-dark") return ThemeKind::CalmDark;
     if (kind == "neutral-dark") return ThemeKind::NeutralDark;
+    if (kind == "mist-light") return ThemeKind::MistLight;
     return ThemeKind::AmberDark;
 }
 }
