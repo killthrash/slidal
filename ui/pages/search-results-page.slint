@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { ArtistRef } from "../models/index.slint";
 import { MediaKind, PlaybackContext } from "../enums/index.slint";
-import { Library, Navigation, Player, SearchResultsView } from "../state.slint";
+import { Layout, Library, Navigation, Player, SearchResultsView } from "../state.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
@@ -11,7 +11,8 @@ import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { TopResult } from "../components/search/top-result.slint";
 
 export component SearchResultsPage inherits Rectangle {
-    in property <length> bottom-inset: 100px;
+    width: 100%;
+    height: 100%;
 
     callback search-again(string);
 
@@ -20,7 +21,7 @@ export component SearchResultsPage inherits Rectangle {
         || SearchResultsView.albums.length > 0 || SearchResultsView.artists.length > 0 || SearchResultsView.playlists.length > 0;
 
     ScrollPage {
-        bottom-inset: root.bottom-inset;
+        bottom-inset: Layout.page-bottom-inset;
 
         Text {
             text: SearchResultsView.query;

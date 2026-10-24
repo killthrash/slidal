@@ -24,6 +24,10 @@ export global Library {
     callback toggle-playlist-favorite();
 }
 
+export global Layout {
+    in-out property <length> page-bottom-inset: 0px;
+}
+
 export global Navigation {
     in-out property <NavPage> page: NavPage.home;
     in-out property <bool> can-go-back: false;

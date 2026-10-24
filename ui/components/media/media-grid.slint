@@ -7,7 +7,7 @@ import { MediaCard } from "media-card.slint";
 
 export component MediaGrid inherits Rectangle {
     in property <[MediaCardRef]> cards;
-    in property <length> bottom-inset: 100px;
+    in property <length> bottom-inset: 0px;
     in property <bool> menu-enabled: false;
     in property <length> cell-width: Theme.card-width + Theme.spacing-md * 2;
     in property <length> cell-spacing: Theme.spacing-md;

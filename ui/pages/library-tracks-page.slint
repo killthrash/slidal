@@ -2,14 +2,15 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { ArtistRef } from "../models/index.slint";
 import { PlaybackContext } from "../enums/index.slint";
-import { Library, Navigation, Player, LibraryTracksView } from "../state.slint";
+import { Layout, Library, Navigation, Player, LibraryTracksView } from "../state.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 
 export component LibraryTracksPage inherits Rectangle {
-    in property <length> bottom-inset: 100px;
+    width: 100%;
+    height: 100%;
 
     private property <string> filter-text: "";
     private property <bool> loaded: !LibraryTracksView.loading && LibraryTracksView.error == "";
@@ -82,7 +83,7 @@ export component LibraryTracksPage inherits Rectangle {
             compact: root.compact;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: root.bottom-inset;
+            bottom-inset: Layout.page-bottom-inset;
             show-covers: true;
             show-album: true;
             empty-text: "No tracks saved yet.";

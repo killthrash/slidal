@@ -1,13 +1,14 @@
 import { Theme } from "../theme.slint";
 import { ArtistRef } from "../models/index.slint";
 import { PlaybackContext } from "../enums/index.slint";
-import { Library, Player, ArtistTopTracksView, Navigation } from "../state.slint";
+import { Layout, Library, Player, ArtistTopTracksView, Navigation } from "../state.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
 
 export component ArtistTopTracksPage inherits Rectangle {
-    in property <length> bottom-inset: 100px;
+    width: 100%;
+    height: 100%;
 
     private property <bool> loaded: !ArtistTopTracksView.loading && ArtistTopTracksView.error == "";
 
@@ -56,7 +57,7 @@ export component ArtistTopTracksPage inherits Rectangle {
             songs: ArtistTopTracksView.songs;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: root.bottom-inset;
+            bottom-inset: Layout.page-bottom-inset;
             show-covers: true;
             show-album: true;
             empty-text: "No top tracks.";

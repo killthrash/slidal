@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { MediaCardRef } from "../models/index.slint";
-import { Library, Navigation } from "../state.slint";
+import { Layout, Library, Navigation } from "../state.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { MediaGrid } from "../components/media/media-grid.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
@@ -10,6 +10,8 @@ import { MenuItem } from "../components/primitives/menu-item.slint";
 import { PopupPanel } from "../components/primitives/popup-panel.slint";
 
 export component LibraryCollectionPage inherits Rectangle {
+    width: 100%;
+    height: 100%;
     in property <string> page-title;
     in property <[MediaCardRef]> cards;
     in-out property <string> filter-text;
@@ -17,7 +19,6 @@ export component LibraryCollectionPage inherits Rectangle {
     in property <string> load-error: "";
     in property <string> empty-text: "Nothing here yet.";
     in property <string> filter-placeholder: "Search…";
-    in property <length> bottom-inset: 100px;
     in property <bool> show-create-playlist: false;
     in property <bool> show-create-folder: false;
     in property <bool> card-menu-enabled: false;
@@ -96,7 +97,7 @@ export component LibraryCollectionPage inherits Rectangle {
         if root.loaded && root.cards.length > 0 : MediaGrid {
             vertical-stretch: 1;
             cards: root.cards;
-            bottom-inset: root.bottom-inset;
+            bottom-inset: Layout.page-bottom-inset;
             menu-enabled: root.card-menu-enabled;
 
             activated(index) => { Navigation.open-card(root.cards[index].kind, root.cards[index].id); }

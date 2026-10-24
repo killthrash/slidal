@@ -1,7 +1,6 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { SearchBar } from "components/search/search-bar.slint";
-import { SearchPopup } from "components/search/search-popup.slint";
+import { SearchHost } from "components/search/search-host.slint";
 import { Sidebar } from "components/sidebar/sidebar.slint";
 import { LibraryMenu } from "components/sidebar/library-menu.slint";
 import { RailTooltip } from "components/sidebar/rail-tooltip.slint";
@@ -26,7 +25,7 @@ import { SettingsPage } from "pages/settings-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, ThemeItem } from "models/index.slint";
 import { LibrarySection, MediaKind, NavPage, PlaybackContext, PlaylistEditorMode, SidebarSection } from "enums/index.slint";
-import { Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "state.slint";
+import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "state.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
 export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistEditorMode, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem }
 
@@ -65,12 +64,14 @@ export component AppWindow inherits Window {
 
     private property <length> dock-margin: Theme.spacing-lg;
     private property <length> page-bottom-inset: dock.height + 2 * root.dock-margin;
-    private property <bool> search-keynav: false;
     private property <length> sidebar-eff: SidebarState.user-collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
     // Resize-driven lyrics mode flips must land at their final geometry on the
     // same frame; the spring transition is for discrete open/close only.
     private property <bool> live-resize: false;
     private property <duration> lyrics-anim-duration: root.live-resize ? 0ms : Theme.duration-normal;
+
+    init => { Layout.page-bottom-inset = root.page-bottom-inset; }
+    changed page-bottom-inset => { Layout.page-bottom-inset = root.page-bottom-inset; }
 
     function update-lyrics-mode(continuous: bool) {
         LyricsMode.update(root.width, root.sidebar-eff, Lyrics.visible, continuous);
@@ -90,82 +91,6 @@ export component AppWindow inherits Window {
         root.update-lyrics-mode(true);
     }
 
-    function move-search-selection(delta: int) {
-        let count = SearchView.suggestions.length + SearchView.hits.length;
-        if count == 0 {
-            SearchView.active-index = -1;
-            return;
-        }
-        search-keynav = true;
-        if SearchView.active-index < 0 {
-            SearchView.active-index = 0;
-            return;
-        }
-        SearchView.active-index = Math.mod(SearchView.active-index + delta + count, count);
-    }
-
-    function activate-search() {
-        if search-keynav
-                && SearchView.suggestions.length > 0
-                && SearchView.active-index >= 0
-                && SearchView.active-index < SearchView.suggestions.length {
-            let chosen = SearchView.suggestions[SearchView.active-index];
-            top-search.text = chosen;
-            SearchView.query = chosen;
-            search-keynav = false;
-            root.arm-search-debounce();
-            return;
-        }
-
-        let hit-index = SearchView.active-index - SearchView.suggestions.length;
-        if search-keynav && hit-index >= 0 && hit-index < SearchView.hits.length {
-            let kind = SearchView.hits[hit-index].kind;
-            let id = SearchView.hits[hit-index].id;
-            search-keynav = false;
-            root.dismiss-search();
-            root.search-hit(kind, id);
-            return;
-        }
-
-        if top-search.text != "" {
-            search-keynav = false;
-            root.dismiss-search();
-            Navigation.open-search-results(top-search.text);
-        }
-    }
-
-    function arm-search-debounce() {
-        search-debounce.stop();
-        search-debounce.start();
-    }
-
-    function dismiss-search() {
-        search-debounce.stop();
-        SearchView.visible = false;
-        SearchView.active-index = -1;
-        search-keynav = false;
-        top-search.blur();
-    }
-
-    function clear-search() {
-        search-debounce.stop();
-        SearchView.visible = false;
-        SearchView.active-index = -1;
-        root.search-cleared();
-    }
-
-    function reopen-search() {
-        if top-search.text == "" {
-            return;
-        }
-        search-keynav = false;
-        SearchView.query = top-search.text;
-        SearchView.visible = true;
-        if SearchView.hits.length == 0 && SearchView.suggestions.length == 0 {
-            root.arm-search-debounce();
-        }
-    }
-
     Rectangle {
         background: Theme.app-bg;
         
@@ -178,7 +103,7 @@ export component AppWindow inherits Window {
             width: 100%;
             height: 100%;
             visible: SearchView.visible;
-            clicked => { root.dismiss-search(); }
+            clicked => { search-host.dismiss(); }
         }
 
         VerticalLayout {
@@ -203,32 +128,9 @@ export component AppWindow inherits Window {
                     minimize => { root.minimized = true; }
                     maximize-toggled => { root.maximized = !root.maximized; }
                     close => { root.close(); }
-                    open-login => { root.dismiss-search(); root.open-login(); }
-                    open-profile => { root.dismiss-search(); root.open-profile(); }
-                    logout => { root.dismiss-search(); root.logout(); }
-                }
-
-                top-search := SearchBar {
-                    y: (parent.height - self.height) / 2;
-                    x: (parent.width - self.width) / 2;
-                    width: parent.width / 3;
-
-                    edited(text) => {
-                        search-keynav = false;
-                        SearchView.query = text;
-                        if text == "" {
-                            root.clear-search();
-                        } else {
-                            SearchView.visible = true;
-                            root.arm-search-debounce();
-                        }
-                    }
-                    accepted(text) => { root.activate-search(); }
-                    move-selection(delta) => { root.move-search-selection(delta); }
-                    dismissed() => { root.dismiss-search(); }
-                    focused() => { root.reopen-search(); }
-                    blurred() => { root.dismiss-search(); }
-                    interacted() => { root.reopen-search(); }
+                    open-login => { search-host.dismiss(); root.open-login(); }
+                    open-profile => { search-host.dismiss(); root.open-profile(); }
+                    logout => { search-host.dismiss(); root.logout(); }
                 }
             }
 
@@ -280,42 +182,22 @@ export component AppWindow inherits Window {
                     ]
 
                     home-page := HomePage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.home;
-                        bottom-inset: root.page-bottom-inset;
 
                     }
 
                     explore-page := ExplorePage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.explore;
-                        bottom-inset: root.page-bottom-inset;
 
                     }
 
                     uploads-page := UploadsPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.uploads;
-                        bottom-inset: root.page-bottom-inset;
 
                     }
 
                     playlist-page := PlaylistPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.playlist;
-                        bottom-inset: root.page-bottom-inset;
 
                         play-playlist => { Player.play-context(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         shuffle-playlist => { Player.play-context-shuffled(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
@@ -335,12 +217,7 @@ export component AppWindow inherits Window {
                     }
 
                     album-page := AlbumPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.album;
-                        bottom-inset: root.page-bottom-inset;
 
                         play-album => { Player.play-context(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
                         shuffle-album => { Player.play-context-shuffled(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
@@ -348,12 +225,7 @@ export component AppWindow inherits Window {
                     }
 
                     artist-page := ArtistPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.artist;
-                        bottom-inset: root.page-bottom-inset;
 
                         play-artist => { Player.play-context(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
                         shuffle-artist => { Player.play-context-shuffled(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
@@ -361,44 +233,24 @@ export component AppWindow inherits Window {
                     }
 
                     artist-top-tracks-page := ArtistTopTracksPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.artist-top-tracks;
-                        bottom-inset: root.page-bottom-inset;
                     }
 
                     search-page := SearchResultsPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.search;
-                        bottom-inset: root.page-bottom-inset;
 
                         search-again(text) => {
-                            top-search.text = text;
+                            search-host.set-query(text);
                             Navigation.open-search-results(text);
                         }
                     }
 
                     library-tracks-page := LibraryTracksPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.library-tracks;
-                        bottom-inset: root.page-bottom-inset;
                     }
 
                     library-albums-page := LibraryCollectionPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.library-albums;
-                        bottom-inset: root.page-bottom-inset;
                         page-title: "Albums";
                         empty-text: "No albums saved yet.";
                         filter-placeholder: "Search in albums…";
@@ -411,12 +263,7 @@ export component AppWindow inherits Window {
                     }
 
                     library-profiles-page := LibraryCollectionPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.library-profiles;
-                        bottom-inset: root.page-bottom-inset;
                         page-title: "Profiles";
                         empty-text: "No profiles saved yet.";
                         filter-placeholder: "Search in profiles…";
@@ -429,12 +276,7 @@ export component AppWindow inherits Window {
                     }
 
                     library-playlists-page := LibraryCollectionPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.library-playlists;
-                        bottom-inset: root.page-bottom-inset;
                         page-title: "Playlists";
                         empty-text: "No playlists saved yet.";
                         filter-placeholder: "Search in playlists…";
@@ -455,12 +297,7 @@ export component AppWindow inherits Window {
                     }
 
                     folder-page := LibraryCollectionPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.folder;
-                        bottom-inset: root.page-bottom-inset;
                         page-title: LibraryFolderView.title;
                         empty-text: "No playlists in this folder.";
                         filter-placeholder: "Search in folder…";
@@ -481,12 +318,7 @@ export component AppWindow inherits Window {
                     }
 
                     settings-page := SettingsPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
                         visible: Navigation.page == NavPage.settings;
-                        bottom-inset: root.page-bottom-inset;
                     }
 
                 }
@@ -558,42 +390,16 @@ export component AppWindow inherits Window {
             }
             }
 
-            search-debounce := Timer {
-                interval: 220ms;
-                running: false;
-                triggered => {
-                    self.running = false;
-                    root.search-requested(top-search.text);
-                }
-            }
-
             resize-settle := Timer {
                 interval: 180ms;
                 running: false;
                 triggered => { root.live-resize = false; }
             }
 
-            search-popup := SearchPopup {
-                anchor-x: top-search.anchor-x;
-                anchor-y: top-search.anchor-y + Theme.spacing-xs;
-                popup-width: top-search.width;
-                available-height: Math.max(Theme.control-xl, parent.height - (top-search.anchor-y + Theme.spacing-xs) - Theme.spacing-md);
-                visible: SearchView.visible && SearchView.query != "";
-
-                suggestion-activated(text) => {
-                    top-search.text = text;
-                    SearchView.query = text;
-                    SearchView.visible = true;
-                    root.arm-search-debounce();
-                }
-                hit-activated(kind, id) => {
-                    root.dismiss-search();
-                    root.search-hit(kind, id);
-                }
-                see-all-activated => {
-                    root.dismiss-search();
-                    Navigation.open-search-results(top-search.text);
-                }
+            search-host := SearchHost {
+                search-requested(query) => { root.search-requested(query); }
+                search-cleared => { root.search-cleared(); }
+                search-hit(kind, id) => { root.search-hit(kind, id); }
             }
 
             library-menu-backdrop := TouchArea {

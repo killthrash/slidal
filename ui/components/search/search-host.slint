@@ -1,0 +1,152 @@
+import { Theme } from "../../theme.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { Navigation, SearchView } from "../../state.slint";
+import { SearchBar } from "search-bar.slint";
+import { SearchPopup } from "search-popup.slint";
+
+export component SearchHost inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+
+    callback search-requested(string);
+    callback search-cleared();
+    callback search-hit(MediaKind, string);
+
+    private property <bool> keynav: false;
+
+    public function dismiss() {
+        search-debounce.stop();
+        SearchView.visible = false;
+        SearchView.active-index = -1;
+        keynav = false;
+        bar.blur();
+    }
+
+    public function set-query(text: string) {
+        bar.text = text;
+    }
+
+    function arm-debounce() {
+        search-debounce.stop();
+        search-debounce.start();
+    }
+
+    function clear-search() {
+        search-debounce.stop();
+        SearchView.visible = false;
+        SearchView.active-index = -1;
+        root.search-cleared();
+    }
+
+    function reopen-search() {
+        if bar.text == "" {
+            return;
+        }
+        keynav = false;
+        SearchView.query = bar.text;
+        SearchView.visible = true;
+        if SearchView.hits.length == 0 && SearchView.suggestions.length == 0 {
+            root.arm-debounce();
+        }
+    }
+
+    function move-selection(delta: int) {
+        let count = SearchView.suggestions.length + SearchView.hits.length;
+        if count == 0 {
+            SearchView.active-index = -1;
+            return;
+        }
+        keynav = true;
+        if SearchView.active-index < 0 {
+            SearchView.active-index = 0;
+            return;
+        }
+        SearchView.active-index = Math.mod(SearchView.active-index + delta + count, count);
+    }
+
+    function activate-search() {
+        if keynav
+                && SearchView.suggestions.length > 0
+                && SearchView.active-index >= 0
+                && SearchView.active-index < SearchView.suggestions.length {
+            let chosen = SearchView.suggestions[SearchView.active-index];
+            bar.text = chosen;
+            SearchView.query = chosen;
+            keynav = false;
+            root.arm-debounce();
+            return;
+        }
+
+        let hit-index = SearchView.active-index - SearchView.suggestions.length;
+        if keynav && hit-index >= 0 && hit-index < SearchView.hits.length {
+            let kind = SearchView.hits[hit-index].kind;
+            let id = SearchView.hits[hit-index].id;
+            keynav = false;
+            root.dismiss();
+            root.search-hit(kind, id);
+            return;
+        }
+
+        if bar.text != "" {
+            keynav = false;
+            root.dismiss();
+            Navigation.open-search-results(bar.text);
+        }
+    }
+
+    search-debounce := Timer {
+        interval: 220ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.search-requested(bar.text);
+        }
+    }
+
+    bar := SearchBar {
+        x: (root.width - self.width) / 2;
+        y: (Theme.control-xl - self.height) / 2;
+        width: root.width / 3;
+
+        edited(text) => {
+            keynav = false;
+            SearchView.query = text;
+            if text == "" {
+                root.clear-search();
+            } else {
+                SearchView.visible = true;
+                root.arm-debounce();
+            }
+        }
+        accepted(text) => { root.activate-search(); }
+        move-selection(delta) => { root.move-selection(delta); }
+        dismissed() => { root.dismiss(); }
+        focused() => { root.reopen-search(); }
+        blurred() => { root.dismiss(); }
+        interacted() => { root.reopen-search(); }
+    }
+
+    popup := SearchPopup {
+        anchor-x: bar.anchor-x;
+        anchor-y: bar.anchor-y + Theme.spacing-xs;
+        popup-width: bar.width;
+        available-height: Math.max(Theme.control-xl, root.height - (bar.anchor-y + Theme.spacing-xs) - Theme.spacing-md);
+        visible: SearchView.visible && SearchView.query != "";
+
+        suggestion-activated(text) => {
+            bar.text = text;
+            SearchView.query = text;
+            SearchView.visible = true;
+            root.arm-debounce();
+        }
+        hit-activated(kind, id) => {
+            root.dismiss();
+            root.search-hit(kind, id);
+        }
+        see-all-activated => {
+            root.dismiss();
+            Navigation.open-search-results(bar.text);
+        }
+    }
+}

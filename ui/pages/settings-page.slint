@@ -6,13 +6,17 @@ import { NeutralDark } from "../themes/neutral-dark.slint";
 import { MistLight } from "../themes/mist-light.slint";
 import { Icons } from "../icons.slint";
 import { StreamingQuality } from "../enums/index.slint";
-import { SettingsView } from "../state.slint";
+import { Layout, SettingsView } from "../state.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
 import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
 export component SettingsPage inherits ScrollPage {
+    width: 100%;
+    height: 100%;
+    bottom-inset: Layout.page-bottom-inset;
+
     VerticalLayout {
         spacing: 0;
 
