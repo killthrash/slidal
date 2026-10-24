@@ -7,13 +7,12 @@ export component DetailHeader inherits HorizontalLayout {
     in property <string> icon: "";
     in property <string> eyebrow: "";
     in property <string> title;
-    in property <bool> compact-cover: false;
 
     spacing: Theme.spacing-lg;
 
     CoverArt {
-        width: root.compact-cover ? Theme.cover-lg : Theme.cover-xl;
-        height: root.compact-cover ? Theme.cover-lg : Theme.cover-xl;
+        width: Theme.cover-xl;
+        height: Theme.cover-xl;
         radius: Theme.radius-l;
         round: root.round;
         icon: root.icon;

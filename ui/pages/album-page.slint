@@ -37,7 +37,6 @@ export component AlbumPage inherits Rectangle {
         DetailHeader {
             cover: AlbumView.cover;
             eyebrow: root.type-label;
-            compact-cover: root.width < 560px;
             title: AlbumView.version == "" ? AlbumView.title : AlbumView.title + " (" + AlbumView.version + ")";
 
             if AlbumView.artists.length > 0 : ArtistLinks {

@@ -44,7 +44,6 @@ export component PlaylistPage inherits Rectangle {
         DetailHeader {
             cover: PlaylistView.cover;
             title: PlaylistView.title;
-            compact-cover: root.width < 560px;
 
             if PlaylistView.description != "" : Text {
                 text: PlaylistView.description;
