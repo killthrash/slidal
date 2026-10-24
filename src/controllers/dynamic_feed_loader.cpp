@@ -16,7 +16,6 @@ namespace {
 constexpr std::string_view k_free_page_type = "HOME_FREE";
 constexpr int k_card_cover_size             = 160;
 constexpr int k_row_cover_size              = 80;
-constexpr int k_card_kind_track             = 3;
 
 constexpr std::string_view k_page_include =
     "modules.items,modules.items.coverArt,modules.items.artists,"
@@ -50,7 +49,7 @@ MediaCardRef to_card_ref(const tidal::MediaCard &card)
     ref.id       = slint::SharedString{card.id};
     ref.title    = slint::SharedString{card.title};
     ref.subtitle = slint::SharedString{card.subtitle};
-    ref.kind     = card.kind;
+    ref.kind     = to_media_kind(card.kind);
     return ref;
 }
 
@@ -243,8 +242,7 @@ DynamicFeedLoader::build_modules(const std::vector<tidal::DynamicModule> &module
         for (const auto &item : module.items) {
             if (item.is_track) {
                 HomeRowRef entry;
-                entry.kind        = k_card_kind_track;
-                entry.is_track    = true;
+                entry.kind        = MediaKind::Track;
                 entry.id          = slint::SharedString{std::to_string(item.track.id)};
                 entry.title       = slint::SharedString{track_title(item.track)};
                 entry.subtitle    = slint::SharedString{joined_artists(item.track.artists)};
@@ -263,8 +261,7 @@ DynamicFeedLoader::build_modules(const std::vector<tidal::DynamicModule> &module
 
             if (as_list) {
                 HomeRowRef entry;
-                entry.kind        = item.card.kind;
-                entry.is_track    = false;
+                entry.kind        = to_media_kind(item.card.kind);
                 entry.id          = slint::SharedString{item.card.id};
                 entry.title       = slint::SharedString{item.card.title};
                 entry.subtitle    = slint::SharedString{item.card.subtitle};
@@ -291,8 +288,7 @@ DynamicFeedLoader::build_modules(const std::vector<tidal::DynamicModule> &module
 
         HomeModuleRef row;
         row.title  = slint::SharedString{module.title};
-        row.layout = static_cast<int>(as_list ? tidal::DynamicLayout::list
-                                              : tidal::DynamicLayout::grid);
+        row.layout = as_list ? ModuleLayout::List : ModuleLayout::Grid;
         row.cards  = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(cards));
         row.rows   = std::make_shared<slint::VectorModel<HomeRowRef>>(std::move(entries));
         row.tracks = std::make_shared<slint::VectorModel<Song>>(std::move(tracks));

@@ -1,6 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
-import { Library, SidebarState, SideRail } from "../../state.slint";
+import { Library, SidebarState, SideRail, Navigation, NavPage, PlaylistView, LibraryFolderView, SidebarSection } from "../../state.slint";
 import { ScrollView } from "std-widgets.slint";
 import { ScrollBar } from "../primitives/scroll-bar.slint";
 import { SideRow } from "side-row.slint";
@@ -9,7 +9,8 @@ import { SidePlaylistRow } from "side-playlist-row.slint";
 import { SideIconButton } from "side-icon-button.slint";
 
 export component Sidebar inherits Rectangle {
-    callback activate(string);
+    callback activate-section(SidebarSection);
+    callback activate-playlist(string);
     callback activate-folder(string);
     callback create-playlist;
     callback show-sort;
@@ -23,6 +24,12 @@ export component Sidebar inherits Rectangle {
 
     private property <bool> collapsed: SidebarState.user-collapsed;
     private property <int> collection-count: Library.folders.length + Library.playlists.length;
+    private property <bool> music-selected:
+        Navigation.page == NavPage.home
+        || Navigation.page == NavPage.library-tracks
+        || Navigation.page == NavPage.library-albums
+        || Navigation.page == NavPage.library-profiles
+        || Navigation.page == NavPage.library-playlists;
 
     width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
     min-height: 0px;
@@ -41,11 +48,10 @@ export component Sidebar inherits Rectangle {
             title: "Music";
             icon-commands: Icons.music-note;
             compact: root.collapsed;
-            is-selected: Library.active-id == "music";
+            is-selected: root.music-selected;
             activated => {
                 SideRail.dismiss();
-                Library.active-id = "music";
-                root.activate("music");
+                root.activate-section(SidebarSection.music);
             }
         }
 
@@ -53,11 +59,10 @@ export component Sidebar inherits Rectangle {
             title: "Explore";
             icon-commands: Icons.explore;
             compact: root.collapsed;
-            is-selected: Library.active-id == "explore";
+            is-selected: Navigation.page == NavPage.explore;
             activated => {
                 SideRail.dismiss();
-                Library.active-id = "explore";
-                root.activate("explore");
+                root.activate-section(SidebarSection.explore);
             }
         }
 
@@ -65,11 +70,10 @@ export component Sidebar inherits Rectangle {
             title: "Uploads";
             icon-commands: Icons.uploads;
             compact: root.collapsed;
-            is-selected: Library.active-id == "uploads";
+            is-selected: Navigation.page == NavPage.uploads;
             activated => {
                 SideRail.dismiss();
-                Library.active-id = "uploads";
-                root.activate("uploads");
+                root.activate-section(SidebarSection.uploads);
             }
         }
 
@@ -203,10 +207,9 @@ export component Sidebar inherits Rectangle {
                         title: folder.title;
                         playlist-count: folder.playlist-count;
                         compact: root.collapsed;
-                        is-selected: Library.active-id == folder.id;
+                        is-selected: Navigation.page == NavPage.folder && LibraryFolderView.folder-id == folder.id;
                         activated => {
                             SideRail.dismiss();
-                            Library.active-id = folder.id;
                             root.activate-folder(folder.id);
                         }
                     }
@@ -216,11 +219,10 @@ export component Sidebar inherits Rectangle {
                         track-count: playlist.track-count;
                         cover: playlist.cover;
                         compact: root.collapsed;
-                        is-selected: Library.active-id == playlist.id;
+                        is-selected: Navigation.page == NavPage.playlist && PlaylistView.playlist-id == playlist.id;
                         activated => {
                             SideRail.dismiss();
-                            Library.active-id = playlist.id;
-                            root.activate(playlist.id);
+                            root.activate-playlist(playlist.id);
                         }
                     }
                 }
@@ -239,11 +241,10 @@ export component Sidebar inherits Rectangle {
             icon-commands: Icons.settings;
             icon-viewbox: 640;
             compact: root.collapsed;
-            is-selected: Library.active-id == "settings";
+            is-selected: Navigation.page == NavPage.settings;
             activated => {
                 SideRail.dismiss();
-                Library.active-id = "settings";
-                root.activate("settings");
+                root.activate-section(SidebarSection.settings);
             }
         }
     }

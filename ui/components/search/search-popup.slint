@@ -1,4 +1,5 @@
 import { Theme } from "../../theme.slint";
+import { MediaKind } from "../../models.slint";
 import { SearchView } from "../../state.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
 import { SuggestionRow } from "suggestion-row.slint";
@@ -11,7 +12,7 @@ export component SearchPopup inherits PopupPanel {
     in property <length> available-height: 100000px;
 
     callback suggestion-activated(string);
-    callback hit-activated(int, string);
+    callback hit-activated(MediaKind, string);
     callback see-all-activated();
 
     private property <bool> show-see-all: !SearchView.loading && SearchView.error == ""

@@ -1,6 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
-import { Song } from "../../models.slint";
+import { ArtistRef, Song } from "../../models.slint";
 import { Player } from "../../state.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { SongInfo } from "../media/song-info.slint";
@@ -17,8 +17,8 @@ export component QueueRow inherits Rectangle {
     private property <length> menu-width: Theme.menu-width;
 
     callback activated;
-    callback open-artist(int, string);
-    callback open-album(int, string);
+    callback open-artist(ArtistRef);
+    callback open-album(int);
 
     height: Theme.control-xl;
     border-radius: Theme.radius-s;
@@ -61,7 +61,7 @@ export component QueueRow inherits Rectangle {
                 dim: root.dim;
                 track: root.song.track;
 
-                open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                open-artist(artist) => { root.open-artist(artist); }
             }
             
             actions := Rectangle {
@@ -115,8 +115,8 @@ export component QueueRow inherits Rectangle {
         removable: true;
         remove-label: root.is-history ? "Remove from history" : "Remove from queue";
 
-        open-artist(id, name) => { root.open-artist(id, name); }
-        open-album(id, title) => { root.open-album(id, title); }
+        open-artist(artist) => { root.open-artist(artist); }
+        open-album(id) => { root.open-album(id); }
         remove => {
             if (root.is-history) {
                 Player.history-remove(root.row-index);

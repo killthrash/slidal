@@ -1,3 +1,11 @@
+export enum MediaKind { none, album, artist, playlist, track, folder }
+
+export enum ModuleLayout { grid, list }
+
+export enum PlaybackContext {
+    none, album, artist, playlist, search, favorites, home, explore, uploads, feed,
+}
+
 export struct ArtistRef {
     id: int = 0,
     name: string = "",
@@ -27,7 +35,7 @@ export struct Song {
 }
 
 export struct PlayContext {
-    kind: string = "",
+    kind: PlaybackContext = PlaybackContext.none,
     id: string = "",
     title: string = "",
 }
@@ -37,24 +45,23 @@ export struct MediaCardRef {
     title: string = "",
     subtitle: string = "",
     cover: image,
-    kind: int = 0,
+    kind: MediaKind = MediaKind.none,
 }
 
 export struct HomeRowRef {
-    kind: int = 0,
+    kind: MediaKind = MediaKind.none,
     id: string = "",
     title: string = "",
     subtitle: string = "",
     cover: image,
     duration: int = 0,
-    is-track: bool = false,
     track-index: int = 0,
     song: Song,
 }
 
 export struct HomeModuleRef {
     title: string = "",
-    layout: int = 0,
+    layout: ModuleLayout = ModuleLayout.grid,
     cards: [MediaCardRef] = [],
     rows: [HomeRowRef] = [],
     tracks: [Song] = [],

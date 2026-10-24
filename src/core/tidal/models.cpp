@@ -53,7 +53,7 @@ MediaCard album_card(simdjson::dom::element resource, const IncludedMap &include
 {
     MediaCard card;
     card.id   = json::str(resource, "id");
-    card.kind = 0;
+    card.kind = MediaCardKind::album;
 
     std::string release_date;
     if (const auto attributes = json::field(resource, "attributes")) {
@@ -81,7 +81,7 @@ MediaCard artist_card(simdjson::dom::element resource, const IncludedMap &includ
 {
     MediaCard card;
     card.id   = json::str(resource, "id");
-    card.kind = 1;
+    card.kind = MediaCardKind::artist;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "name");
     card.cover_id = artwork_id(resource, "profileArt", included);
@@ -95,7 +95,7 @@ MediaCard playlist_card(simdjson::dom::element resource, const IncludedMap &incl
 {
     MediaCard card;
     card.id   = json::str(resource, "id");
-    card.kind = 2;
+    card.kind = MediaCardKind::playlist;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "name");
     card.cover_id = artwork_id(resource, "coverArt", included);
@@ -109,7 +109,7 @@ MediaCard track_card(simdjson::dom::element resource, const IncludedMap &include
 {
     MediaCard card;
     card.id   = json::str(resource, "id");
-    card.kind = 3;
+    card.kind = MediaCardKind::track;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "title");
 

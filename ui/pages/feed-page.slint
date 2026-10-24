@@ -1,6 +1,6 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { ArtistRef, HomeModuleRef, HomeRowRef } from "../models.slint";
+import { ArtistRef, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext } from "../models.slint";
 import { Player } from "../state.slint";
 import { ModuleFeed } from "../components/feed/module-feed.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
@@ -11,11 +11,11 @@ export component FeedPage inherits Rectangle {
     in property <length> bottom-inset: 100px;
     in property <bool> is-loading: false;
     in property <string> load-error: "";
-    in property <string> context-kind: "feed";
+    in property <PlaybackContext> context-kind: PlaybackContext.feed;
 
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
-    callback open-card(int, string);
+    callback open-album(int);
+    callback open-card(MediaKind, string);
 
     private property <bool> loaded: !root.is-loading && root.load-error == "";
 
@@ -61,7 +61,7 @@ export component FeedPage inherits Rectangle {
 
                     row-activated(module-index, row-index) => {
                         let entry: HomeRowRef = root.modules[module-index].rows[row-index];
-                        if entry.is-track {
+                        if entry.kind == MediaKind.track {
                             root.play-module-tracks(module-index, entry.track-index);
                         } else {
                             root.open-card(entry.kind, entry.id);
@@ -69,7 +69,7 @@ export component FeedPage inherits Rectangle {
                     }
 
                     open-artist(artist) => { root.open-artist(artist); }
-                    open-album(id, title) => { root.open-album(id, title); }
+                    open-album(id) => { root.open-album(id); }
                 }
 
                 Rectangle { height: root.bottom-inset; }

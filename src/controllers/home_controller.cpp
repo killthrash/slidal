@@ -25,7 +25,7 @@ HomeController::HomeController(tidal::TidalClient &client, CoverLoader &covers,
 
 void HomeController::open()
 {
-    window_->global<Navigation>().set_page(slint::SharedString{"home"});
+    window_->global<Navigation>().set_page(NavPage::Home);
 
     auto &view = window_->global<HomeView>();
     view.set_error(slint::SharedString{});

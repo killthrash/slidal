@@ -50,6 +50,7 @@ private:
         };
         Kind kind{Home};
         std::string str_param;
+        LibrarySection section{LibrarySection::Tracks};
     };
 
     void restore_session();

@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { ArtistRef } from "../models.slint";
+import { ArtistRef, PlaybackContext } from "../models.slint";
 import { Player, LibraryTracksView } from "../state.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
@@ -11,7 +11,7 @@ export component LibraryTracksPage inherits Rectangle {
     in property <length> bottom-inset: 100px;
 
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
+    callback open-album(int);
     callback track-favorite-changed(int, bool);
 
     private property <string> filter-text: "";
@@ -56,14 +56,14 @@ export component LibraryTracksPage inherits Rectangle {
                 icon-commands: Icons.play;
                 primary: true;
                 is-disabled: LibraryTracksView.songs.length == 0;
-                clicked => { Player.play-context(LibraryTracksView.songs, 0, { kind: "favorites", id: "", title: "Tracks" }); }
+                clicked => { Player.play-context(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
             }
 
             ActionButton {
                 label: "Shuffle";
                 icon-commands: Icons.shuffle;
                 is-disabled: LibraryTracksView.songs.length == 0;
-                clicked => { Player.play-context-shuffled(LibraryTracksView.songs, 0, { kind: "favorites", id: "", title: "Tracks" }); }
+                clicked => { Player.play-context-shuffled(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
             }
 
             Rectangle { horizontal-stretch: 1; }
@@ -90,7 +90,7 @@ export component LibraryTracksPage inherits Rectangle {
             show-album: true;
             empty-text: "No tracks saved yet.";
 
-            play(index) => { Player.play-context(LibraryTracksView.songs, index, { kind: "favorites", id: "", title: "Tracks" }); }
+            play(index) => { Player.play-context(LibraryTracksView.songs, index, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
 
             toggle-favorite(index) => {
                 root.track-favorite-changed(LibraryTracksView.songs[index].track.id, LibraryTracksView.songs[index].is-favorite);
@@ -101,7 +101,7 @@ export component LibraryTracksPage inherits Rectangle {
             }
 
             open-album(index) => {
-                root.open-album(LibraryTracksView.songs[index].track.album-id, LibraryTracksView.songs[index].track.album);
+                root.open-album(LibraryTracksView.songs[index].track.album-id);
             }
         }
     }

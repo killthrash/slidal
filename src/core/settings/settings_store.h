@@ -1,15 +1,19 @@
 #pragma once
 
+#include "core/tidal/playback.h"
+
 #include <filesystem>
 #include <string>
 #include <string_view>
 
 namespace slidal {
 
+enum class ThemeId { amber_dark, ocean_dark, calm_dark, neutral_dark, mist_light };
+
 struct Settings {
-    std::string streaming_quality{"HI_RES_LOSSLESS"};
+    tidal::StreamingQuality streaming_quality{tidal::StreamingQuality::hi_res_lossless};
     int volume{70};
-    std::string theme_kind{"amber-dark"};
+    ThemeId theme_kind{ThemeId::amber_dark};
     bool sidebar_collapsed{false};
 };
 
@@ -19,9 +23,9 @@ public:
 
     [[nodiscard]] const Settings &get() const { return settings_; }
 
-    void set_streaming_quality(std::string_view quality);
+    void set_streaming_quality(tidal::StreamingQuality quality);
     void set_volume(int volume);
-    void set_theme_kind(std::string_view kind);
+    void set_theme_kind(ThemeId kind);
     void set_sidebar_collapsed(bool collapsed);
 
 private:

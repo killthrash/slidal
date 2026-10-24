@@ -226,15 +226,39 @@ std::optional<ResolvedTrack> parse_playback_info(const std::string &body)
     return resolved;
 }
 
-const char *next_quality(std::string_view quality)
+std::string_view quality_name(StreamingQuality quality)
 {
-    if (quality == "HI_RES_LOSSLESS")
-        return "LOSSLESS";
-    if (quality == "LOSSLESS")
-        return "HIGH";
-    if (quality == "HIGH")
-        return "LOW";
-    return nullptr;
+    switch (quality) {
+    case StreamingQuality::low: return "LOW";
+    case StreamingQuality::high: return "HIGH";
+    case StreamingQuality::lossless: return "LOSSLESS";
+    case StreamingQuality::hi_res_lossless: return "HI_RES_LOSSLESS";
+    }
+    return "HI_RES_LOSSLESS";
+}
+
+std::optional<StreamingQuality> parse_quality(std::string_view name)
+{
+    if (name == "LOW")
+        return StreamingQuality::low;
+    if (name == "HIGH")
+        return StreamingQuality::high;
+    if (name == "LOSSLESS")
+        return StreamingQuality::lossless;
+    if (name == "HI_RES_LOSSLESS")
+        return StreamingQuality::hi_res_lossless;
+    return std::nullopt;
+}
+
+std::optional<StreamingQuality> next_quality(StreamingQuality quality)
+{
+    switch (quality) {
+    case StreamingQuality::hi_res_lossless: return StreamingQuality::lossless;
+    case StreamingQuality::lossless: return StreamingQuality::high;
+    case StreamingQuality::high: return StreamingQuality::low;
+    case StreamingQuality::low: return std::nullopt;
+    }
+    return std::nullopt;
 }
 
 } // namespace slidal::tidal

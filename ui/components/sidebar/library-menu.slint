@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { LibrarySection } from "../../state.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
 
@@ -11,11 +12,11 @@ export component LibraryMenu inherits PopupPanel {
 
     out property <bool> open: root.pinned || (!root.dismissed && (root.want-open || root.held-open));
 
-    callback selected(string);
+    callback selected(LibrarySection);
 
     private property <bool> hovered:
         panel-touch.has-hover
-        || mixes-item.has-hover || playlists-item.has-hover
+        || playlists-item.has-hover
         || albums-item.has-hover || tracks-item.has-hover
         || profiles-item.has-hover;
     private property <bool> want-open: root.activator-hovered || root.hovered || root.pinned;
@@ -95,23 +96,13 @@ export component LibraryMenu inherits PopupPanel {
             padding: Theme.spacing-sm;
             spacing: Theme.spacing-xs;
 
-            mixes-item := MenuItem {
-                text: "Mixes & Radio";
-                icon-commands: Icons.mixes-radio;
-                icon-viewbox: 640;
-                clicked => {
-                    root.dismiss();
-                    root.selected("library-mixes");
-                }
-            }
-
             playlists-item := MenuItem {
                 text: "Playlists";
                 icon-commands: Icons.playlists;
                 icon-viewbox: 640;
                 clicked => {
                     root.dismiss();
-                    root.selected("library-playlists");
+                    root.selected(LibrarySection.playlists);
                 }
             }
 
@@ -121,7 +112,7 @@ export component LibraryMenu inherits PopupPanel {
                 icon-viewbox: 640;
                 clicked => {
                     root.dismiss();
-                    root.selected("library-albums");
+                    root.selected(LibrarySection.albums);
                 }
             }
 
@@ -131,7 +122,7 @@ export component LibraryMenu inherits PopupPanel {
                 icon-viewbox: 16;
                 clicked => {
                     root.dismiss();
-                    root.selected("library-tracks");
+                    root.selected(LibrarySection.tracks);
                 }
             }
 
@@ -141,7 +132,7 @@ export component LibraryMenu inherits PopupPanel {
                 icon-viewbox: 16;
                 clicked => {
                     root.dismiss();
-                    root.selected("library-profiles");
+                    root.selected(LibrarySection.profiles);
                 }
             }
         }

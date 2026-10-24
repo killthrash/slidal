@@ -1,11 +1,12 @@
 import { Theme } from "../../theme.slint";
+import { MediaKind } from "../../models.slint";
 import { MediaInfo } from "../media/media-info.slint";
 
 export component HitRow inherits Rectangle {
     in property <string> title;
     in property <string> subtitle;
     in property <image> cover;
-    in property <int> kind: 0;
+    in property <MediaKind> kind: MediaKind.none;
     in property <bool> is-active: false;
 
     callback activated;

@@ -1,13 +1,14 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Format } from "../../format.slint";
+import { ArtistRef, MediaKind } from "../../models.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { PlayerSlider } from "player-slider.slint";
 import { QueuePanel } from "queue-panel.slint";
 import { SongInfo } from "../media/song-info.slint";
 import { TrackContextMenu } from "../song-list/track-context-menu.slint";
 import { VolumePopupView } from "volume-popup.slint";
-import { Player, Lyrics } from "../../state.slint";
+import { Player, Lyrics, RepeatMode } from "../../state.slint";
 
 export component PlayerDock inherits Rectangle {
     in property <length> available-width: 0px;
@@ -16,9 +17,10 @@ export component PlayerDock inherits Rectangle {
     private property <bool> seeking-drag: false;
     private property <float> drag-value: 0;
 
-    callback open-artist(int, string);
-    callback open-album(int, string);
-    callback open-playlist(string, string);
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+    callback open-playlist(string);
+    callback open-card(MediaKind, string);
 
     private property <bool> show-volume-slider: root.available-width >= 640px + 2 * Theme.spacing-lg;
     private property <length> menu-x;
@@ -89,9 +91,9 @@ export component PlayerDock inherits Rectangle {
             repeat-button := IconButton {
                 compact: true;
                 icon-commands: Icons.repeat;
-                label: Player.repeat-mode == 0 ? "Repeat off" : (Player.repeat-mode == 1 ? "Repeat all" : "Repeat one track");
-                is-active: Player.repeat-mode > 0;
-                badge-text: Player.repeat-mode == 2 ? "1" : "";
+                label: Player.repeat-mode == RepeatMode.off ? "Repeat off" : (Player.repeat-mode == RepeatMode.all ? "Repeat all" : "Repeat one track");
+                is-active: Player.repeat-mode != RepeatMode.off;
+                badge-text: Player.repeat-mode == RepeatMode.one ? "1" : "";
                 clicked => { Player.cycle-repeat(); }
             }
         }
@@ -125,7 +127,7 @@ export component PlayerDock inherits Rectangle {
                         cover: Player.cover;
                         track: Player.current-track;
 
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                        open-artist(artist) => { root.open-artist(artist); }
                     }
 
                     VerticalLayout {
@@ -187,9 +189,10 @@ export component PlayerDock inherits Rectangle {
             cross-axis-alignment: center;
 
             queue-panel := QueuePanel {
-                open-artist(id, name) => { root.open-artist(id, name); }
-                open-album(id, title) => { root.open-album(id, title); }
-                open-playlist(id, title) => { root.open-playlist(id, title); }
+                open-artist(artist) => { root.open-artist(artist); }
+                open-album(id) => { root.open-album(id); }
+                open-playlist(id) => { root.open-playlist(id); }
+                open-card(kind, id) => { root.open-card(kind, id); }
             }
 
             lyrics-button := IconButton {
@@ -277,8 +280,8 @@ export component PlayerDock inherits Rectangle {
             cover: Player.cover,
         };
 
-        open-artist(id, name) => { root.open-artist(id, name); }
-        open-album(id, title) => { root.open-album(id, title); }
+        open-artist(artist) => { root.open-artist(artist); }
+        open-album(id) => { root.open-album(id); }
     }
 
     volume-popup := PopupWindow {

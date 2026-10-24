@@ -10,7 +10,6 @@ namespace slidal {
 namespace {
 
 constexpr std::string_view k_uploads_page_type = "HOME_UPLOADS";
-constexpr std::string_view k_uploads_nav_id    = "uploads";
 
 std::shared_ptr<slint::VectorModel<HomeModuleRef>> no_modules()
 {
@@ -27,7 +26,7 @@ UploadsController::UploadsController(tidal::TidalClient &client, CoverLoader &co
 
 void UploadsController::open()
 {
-    window_->global<Navigation>().set_page(slint::SharedString{k_uploads_nav_id});
+    window_->global<Navigation>().set_page(NavPage::Uploads);
 
     auto &view = window_->global<UploadsView>();
     view.set_error(slint::SharedString{});

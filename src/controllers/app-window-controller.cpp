@@ -26,12 +26,6 @@ namespace slidal {
 
 namespace {
 
-constexpr const char *k_home_nav_id    = "music";
-constexpr const char *k_explore_nav_id = "explore";
-constexpr const char *k_uploads_nav_id = "uploads";
-constexpr const char *k_settings_nav_id = "settings";
-constexpr const char *k_home_page_id   = "home";
-
 std::optional<int> parse_track_id(const std::string &id)
 {
     int value = 0;
@@ -187,62 +181,55 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->on_open_profile([this]() { open_profile(); });
     window_->on_logout([this]() { sign_out(); });
     window_->on_share_url([](const slint::SharedString &url) { copy_text_to_clipboard(url); });
-    window_->on_activate([this](const slint::SharedString &id) {
-        if (std::string_view(id) == k_home_nav_id) {
-            open_entry({NavEntry::Home}, true);
-            return;
+    window_->on_activate_section([this](SidebarSection section) {
+        switch (section) {
+        case SidebarSection::Music: open_entry({NavEntry::Home}, true); break;
+        case SidebarSection::Explore: open_entry({NavEntry::Explore}, true); break;
+        case SidebarSection::Uploads: open_entry({NavEntry::Uploads}, true); break;
+        case SidebarSection::Settings: open_entry({NavEntry::Settings}, true); break;
         }
-        if (std::string_view(id) == k_explore_nav_id) {
-            open_entry({NavEntry::Explore}, true);
-            return;
-        }
-        if (std::string_view(id) == k_uploads_nav_id) {
-            open_entry({NavEntry::Uploads}, true);
-            return;
-        }
-        if (std::string_view(id) == k_settings_nav_id) {
-            open_entry({NavEntry::Settings}, true);
-            return;
-        }
-        open_entry({NavEntry::Playlist, std::string{id}}, true);
     });
-    window_->on_open_album([this](int album_id, const slint::SharedString &) {
+    window_->on_open_album([this](int album_id) {
         open_entry({NavEntry::Album, std::to_string(album_id)}, true);
     });
-    window_->on_open_artist([this](int artist_id, const slint::SharedString &) {
+    window_->on_open_artist([this](int artist_id) {
         open_entry({NavEntry::Artist, std::to_string(artist_id)}, true);
     });
     window_->on_open_artist_top_tracks([this] {
         open_entry({NavEntry::ArtistTopTracks, std::string{window_->global<ArtistView>().get_artist_id()}}, true);
     });
-    window_->on_open_card([this](int kind, const slint::SharedString &id) {
+    window_->on_open_card([this](MediaKind kind, const slint::SharedString &id) {
         switch (kind) {
-        case 0: open_entry({NavEntry::Album, std::string{id}}, true); break;
-        case 1: open_entry({NavEntry::Artist, std::string{id}}, true); break;
-        case 2: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
-        case 4: open_entry({NavEntry::Folder, std::string{id}}, true); break;
+        case MediaKind::Album: open_entry({NavEntry::Album, std::string{id}}, true); break;
+        case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
+        case MediaKind::Playlist: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
+        case MediaKind::Folder: open_entry({NavEntry::Folder, std::string{id}}, true); break;
+        case MediaKind::Track:
+        case MediaKind::None: break;
         }
     });
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
     window_->on_search_cleared([this]() { search_.clear(); });
-    window_->on_search_hit([this](int kind, const slint::SharedString &id) {
+    window_->on_search_hit([this](MediaKind kind, const slint::SharedString &id) {
         switch (kind) {
-        case 0: open_entry({NavEntry::Album, std::string{id}}, true); break;
-        case 1: open_entry({NavEntry::Artist, std::string{id}}, true); break;
-        case 2: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
-        case 3:
+        case MediaKind::Album: open_entry({NavEntry::Album, std::string{id}}, true); break;
+        case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
+        case MediaKind::Playlist: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
+        case MediaKind::Track:
             if (const auto track = search_.hit_track(id))
                 player_.play_track(*track);
             break;
+        case MediaKind::Folder:
+        case MediaKind::None: break;
         }
     });
     window_->on_open_search_results(
         [this](const slint::SharedString &query) {
             open_entry({NavEntry::Search, std::string{query}}, true);
         });
-    window_->on_open_library([this](const slint::SharedString &id) {
-        open_entry({NavEntry::LibraryCollection, std::string{id}}, true);
+    window_->on_open_library([this](LibrarySection section) {
+        open_entry({NavEntry::LibraryCollection, {}, section}, true);
     });
     window_->on_move_playlist_to_folder(
         [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
@@ -252,7 +239,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
             playlists_.remove_from_folder(std::string{playlist_id}, std::string{folder_id});
         });
-    window_->on_open_playlist([this](const slint::SharedString &id, const slint::SharedString &) {
+    window_->on_open_playlist([this](const slint::SharedString &id) {
         open_entry({NavEntry::Playlist, std::string{id}}, true);
     });
     window_->global<Navigation>().on_back([this] { dismiss_search(); go_back(); });
@@ -317,23 +304,23 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
 
     window_->global<LibraryAlbumsView>().on_filter_changed(
         [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::k_kind_albums, std::string{text});
+            library_pages_.set_filter(LibraryPagesController::ViewKind::albums, std::string{text});
         });
     window_->global<LibraryProfilesView>().on_filter_changed(
         [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::k_kind_profiles, std::string{text});
+            library_pages_.set_filter(LibraryPagesController::ViewKind::profiles, std::string{text});
         });
     window_->global<LibraryPlaylistsView>().on_filter_changed(
         [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::k_kind_playlists, std::string{text});
+            library_pages_.set_filter(LibraryPagesController::ViewKind::playlists, std::string{text});
         });
     window_->global<LibraryFolderView>().on_filter_changed(
         [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::k_kind_folder, std::string{text});
+            library_pages_.set_filter(LibraryPagesController::ViewKind::folder, std::string{text});
         });
 
     window_->global<SettingsView>().on_quality_changed(
-        [this](const slint::SharedString &quality) { settings_.set_quality(quality); });
+        [this](StreamingQuality quality) { settings_.set_quality(quality); });
 
     window_->global<Theme>().on_theme_changed(
         [this](ThemeKind kind) { settings_.set_theme_kind(kind); });
@@ -497,7 +484,6 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push)
 
     switch (entry.kind) {
     case NavEntry::Home:
-        window_->global<Library>().set_active_id(slint::SharedString{k_home_nav_id});
         home_.open();
         break;
     case NavEntry::Explore:
@@ -522,7 +508,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push)
         search_.open_results(entry.str_param);
         break;
     case NavEntry::LibraryCollection:
-        library_pages_.open(entry.str_param);
+        library_pages_.open(entry.section);
         break;
     case NavEntry::Folder:
         library_pages_.open_folder(entry.str_param);
@@ -568,10 +554,9 @@ void AppWindowController::sign_out()
     uploads_.clear();
     history_.clear();
     history_cursor_ = -1;
-    window_->global<Navigation>().set_page(slint::SharedString{k_home_page_id});
+    window_->global<Navigation>().set_page(NavPage::Home);
     window_->global<Navigation>().set_can_go_back(false);
     window_->global<Navigation>().set_can_go_forward(false);
-    window_->global<Library>().set_active_id(slint::SharedString{k_home_nav_id});
     window_->set_is_logged_in(false);
 }
 

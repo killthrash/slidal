@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { ArtistRef } from "../models.slint";
+import { ArtistRef, MediaKind, PlaybackContext } from "../models.slint";
 import { Player, SearchResultsView } from "../state.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
@@ -14,8 +14,8 @@ export component SearchResultsPage inherits Rectangle {
 
     callback search-again(string);
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
-    callback open-card(int, string);
+    callback open-album(int);
+    callback open-card(MediaKind, string);
     callback track-favorite-changed(int, bool);
 
     private property <bool> loaded: !SearchResultsView.loading && SearchResultsView.error == "";
@@ -74,7 +74,7 @@ export component SearchResultsPage inherits Rectangle {
             empty-text: "No tracks found.";
 
             play(index) => {
-                Player.play-context(SearchResultsView.tracks, index, { kind: "search", id: "", title: SearchResultsView.query });
+                Player.play-context(SearchResultsView.tracks, index, { kind: PlaybackContext.search, id: "", title: SearchResultsView.query });
             }
 
             toggle-favorite(index) => {
@@ -86,7 +86,7 @@ export component SearchResultsPage inherits Rectangle {
             }
 
             open-album(index) => {
-                root.open-album(SearchResultsView.tracks[index].track.album-id, SearchResultsView.tracks[index].track.album);
+                root.open-album(SearchResultsView.tracks[index].track.album-id);
             }
         }
 

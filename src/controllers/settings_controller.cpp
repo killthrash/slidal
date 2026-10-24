@@ -7,26 +7,50 @@
 namespace slidal {
 
 namespace {
-constexpr std::string_view k_settings_nav_id = "settings";
 
-std::string_view theme_kind_to_string(ThemeKind kind)
+tidal::StreamingQuality to_core_quality(StreamingQuality quality)
 {
-    switch (kind) {
-    case ThemeKind::AmberDark: return "amber-dark";
-    case ThemeKind::OceanDark: return "ocean-dark";
-    case ThemeKind::CalmDark: return "calm-dark";
-    case ThemeKind::NeutralDark: return "neutral-dark";
-    case ThemeKind::MistLight: return "mist-light";
+    switch (quality) {
+    case StreamingQuality::Low: return tidal::StreamingQuality::low;
+    case StreamingQuality::High: return tidal::StreamingQuality::high;
+    case StreamingQuality::Lossless: return tidal::StreamingQuality::lossless;
+    case StreamingQuality::HiResLossless: return tidal::StreamingQuality::hi_res_lossless;
     }
-    return "amber-dark";
+    return tidal::StreamingQuality::hi_res_lossless;
 }
 
-ThemeKind string_to_theme_kind(std::string_view kind)
+StreamingQuality to_ui_quality(tidal::StreamingQuality quality)
 {
-    if (kind == "ocean-dark") return ThemeKind::OceanDark;
-    if (kind == "calm-dark") return ThemeKind::CalmDark;
-    if (kind == "neutral-dark") return ThemeKind::NeutralDark;
-    if (kind == "mist-light") return ThemeKind::MistLight;
+    switch (quality) {
+    case tidal::StreamingQuality::low: return StreamingQuality::Low;
+    case tidal::StreamingQuality::high: return StreamingQuality::High;
+    case tidal::StreamingQuality::lossless: return StreamingQuality::Lossless;
+    case tidal::StreamingQuality::hi_res_lossless: return StreamingQuality::HiResLossless;
+    }
+    return StreamingQuality::HiResLossless;
+}
+
+ThemeId to_theme_id(ThemeKind kind)
+{
+    switch (kind) {
+    case ThemeKind::AmberDark: return ThemeId::amber_dark;
+    case ThemeKind::OceanDark: return ThemeId::ocean_dark;
+    case ThemeKind::CalmDark: return ThemeId::calm_dark;
+    case ThemeKind::NeutralDark: return ThemeId::neutral_dark;
+    case ThemeKind::MistLight: return ThemeId::mist_light;
+    }
+    return ThemeId::amber_dark;
+}
+
+ThemeKind to_theme_kind(ThemeId id)
+{
+    switch (id) {
+    case ThemeId::amber_dark: return ThemeKind::AmberDark;
+    case ThemeId::ocean_dark: return ThemeKind::OceanDark;
+    case ThemeId::calm_dark: return ThemeKind::CalmDark;
+    case ThemeId::neutral_dark: return ThemeKind::NeutralDark;
+    case ThemeId::mist_light: return ThemeKind::MistLight;
+    }
     return ThemeKind::AmberDark;
 }
 }
@@ -37,31 +61,31 @@ SettingsController::SettingsController(SettingsStore &settings, PlayerController
 
 void SettingsController::open()
 {
-    window_->global<Navigation>().set_page(slint::SharedString{k_settings_nav_id});
+    window_->global<Navigation>().set_page(NavPage::Settings);
     publish();
 }
 
-void SettingsController::set_quality(std::string_view quality)
+void SettingsController::set_quality(StreamingQuality quality)
 {
-    settings_.set_streaming_quality(quality);
+    settings_.set_streaming_quality(to_core_quality(quality));
     publish();
     player_.apply_quality_change();
 }
 
 void SettingsController::set_theme_kind(ThemeKind kind)
 {
-    settings_.set_theme_kind(theme_kind_to_string(kind));
+    settings_.set_theme_kind(to_theme_id(kind));
 }
 
 void SettingsController::restore_theme()
 {
-    window_->global<Theme>().set_kind(string_to_theme_kind(settings_.get().theme_kind));
+    window_->global<Theme>().set_kind(to_theme_kind(settings_.get().theme_kind));
 }
 
 void SettingsController::publish()
 {
     window_->global<SettingsView>().set_quality(
-        slint::SharedString{settings_.get().streaming_quality});
+        to_ui_quality(settings_.get().streaming_quality));
 }
 
 } // namespace slidal

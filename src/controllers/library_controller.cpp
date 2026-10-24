@@ -69,7 +69,7 @@ void LibraryController::fetch_user_id()
         {
             user_id_ = std::move(id);
             if (!current_owner_id_.empty()
-                && std::string_view{window_->global<Navigation>().get_page()} == "playlist")
+                && window_->global<Navigation>().get_page() == NavPage::Playlist)
                 window_->global<PlaylistView>().set_is_owned(current_owner_id_ == user_id_);
         },
         [](tidal::Error) {});
@@ -176,7 +176,7 @@ void LibraryController::apply(tidal::LibrarySnapshot snapshot)
 
 void LibraryController::select(std::string_view playlist_id)
 {
-    window_->global<Navigation>().set_page(slint::SharedString{"playlist"});
+    window_->global<Navigation>().set_page(NavPage::Playlist);
     const std::uint64_t generation = ++request_generation_;
 
     const auto found = std::find_if(playlists_.begin(), playlists_.end(),

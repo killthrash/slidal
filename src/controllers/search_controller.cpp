@@ -47,7 +47,7 @@ MediaCardRef card_ref(const tidal::MediaCard &card)
     row.id       = slint::SharedString{card.id};
     row.title    = slint::SharedString{card.title};
     row.subtitle = slint::SharedString{card.subtitle};
-    row.kind     = card.kind;
+    row.kind     = to_media_kind(card.kind);
     return row;
 }
 
@@ -107,7 +107,7 @@ void SearchController::open_results(std::string_view query)
     const std::uint64_t generation = ++generation_;
 
     auto &view = window_->global<SearchResultsView>();
-    window_->global<Navigation>().set_page(slint::SharedString{"search"});
+    window_->global<Navigation>().set_page(NavPage::Search);
 
     view.set_query(slint::SharedString{text});
     view.set_did_you_mean(slint::SharedString{});

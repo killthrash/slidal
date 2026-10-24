@@ -47,6 +47,16 @@ std::string failure_reason(const tidal::Error &error)
     return "Playback failed";
 }
 
+RepeatMode next_repeat_mode(RepeatMode mode)
+{
+    switch (mode) {
+    case RepeatMode::Off: return RepeatMode::All;
+    case RepeatMode::All: return RepeatMode::One;
+    case RepeatMode::One: return RepeatMode::Off;
+    }
+    return RepeatMode::Off;
+}
+
 std::string title_line(const Track &track)
 {
     const std::string version{track.version};
@@ -118,7 +128,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     player.on_cycle_repeat(
         [this]
         {
-            repeat_mode_ = (repeat_mode_ + 1) % 3;
+            repeat_mode_ = next_repeat_mode(repeat_mode_);
             window_->global<Player>().set_repeat_mode(repeat_mode_);
         });
     player.on_toggle_mute(
@@ -387,7 +397,7 @@ bool PlayerController::is_context_track(int track_id) const
 void PlayerController::skip_forward()
 {
     if (queue_.empty()) {
-        if (repeat_mode_ == 1 && !context_full_.empty())
+        if (repeat_mode_ == RepeatMode::All && !context_full_.empty())
             refill_context();
         else
             return;
@@ -566,12 +576,12 @@ void PlayerController::notify_favorite_failure(const tidal::Error &error)
                                                          : error.message});
 }
 
-void PlayerController::resolve(int track_id, std::string quality, std::uint64_t generation,
-                               bool next)
+void PlayerController::resolve(int track_id, tidal::StreamingQuality quality,
+                               std::uint64_t generation, bool next)
 {
     client_.get_raw(
-        tidal::routes::playback_info(std::to_string(track_id), quality),
-        tidal::Params{{"audioquality", quality},
+        tidal::routes::playback_info(std::to_string(track_id), tidal::quality_name(quality)),
+        tidal::Params{{"audioquality", std::string{tidal::quality_name(quality)}},
                       {"playbackmode", "STREAM"},
                       {"assetpresentation", "FULL"}},
         [this, generation, track_id, quality, next](std::string body) mutable
@@ -585,7 +595,8 @@ void PlayerController::resolve(int track_id, std::string quality, std::uint64_t 
         });
 }
 
-void PlayerController::on_playback_info(std::string body, int track_id, std::string quality,
+void PlayerController::on_playback_info(std::string body, int track_id,
+                                        tidal::StreamingQuality quality,
                                         std::uint64_t generation, bool next)
 {
     const auto resolved = tidal::parse_playback_info(body);
@@ -611,7 +622,7 @@ void PlayerController::on_playback_info(std::string body, int track_id, std::str
     engine_.load(std::move(decoder), true);
 }
 
-void PlayerController::fallback_or_stop(int track_id, std::string quality,
+void PlayerController::fallback_or_stop(int track_id, tidal::StreamingQuality quality,
                                         std::uint64_t generation, bool next,
                                         const tidal::Error &error)
 {
@@ -619,8 +630,8 @@ void PlayerController::fallback_or_stop(int track_id, std::string quality,
         return;
 
     if (error.status != 401) {
-        if (const char *fallback = tidal::next_quality(quality)) {
-            resolve(track_id, fallback, generation, next);
+        if (const auto fallback = tidal::next_quality(quality)) {
+            resolve(track_id, *fallback, generation, next);
             return;
         }
     }
@@ -655,7 +666,7 @@ void PlayerController::handle_playback_failure(std::string reason, bool skip)
 
     bool advance = skip;
     if (advance) {
-        if (queue_.empty() && repeat_mode_ == 1 && !context_full_.empty())
+        if (queue_.empty() && repeat_mode_ == RepeatMode::All && !context_full_.empty())
             refill_context();
         advance = !queue_.empty();
     }
@@ -706,12 +717,12 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 
 void PlayerController::on_finished()
 {
-    if (repeat_mode_ == 2) {
+    if (repeat_mode_ == RepeatMode::One) {
         engine_.seek_ms(0);
         engine_.play();
         return;
     }
-    if (queue_.empty() && repeat_mode_ == 1 && !context_full_.empty())
+    if (queue_.empty() && repeat_mode_ == RepeatMode::All && !context_full_.empty())
         refill_context();
     if (queue_.empty()) {
         window_->global<Player>().set_is_playing(false);
@@ -745,7 +756,7 @@ void PlayerController::on_advanced()
 
 std::optional<std::size_t> PlayerController::next_index() const
 {
-    if (queue_.empty() || repeat_mode_ == 2)
+    if (queue_.empty() || repeat_mode_ == RepeatMode::One)
         return std::nullopt;
     return std::size_t{0};
 }

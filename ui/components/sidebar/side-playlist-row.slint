@@ -1,4 +1,5 @@
 import { Theme } from "../../theme.slint";
+import { MediaKind } from "../../models.slint";
 import { SideClickable } from "side-clickable.slint";
 import { CoverArt } from "../media/cover-art.slint";
 import { MediaInfo } from "../media/media-info.slint";
@@ -49,7 +50,7 @@ export component SidePlaylistRow inherits SideClickable {
             if !root.compact : MediaInfo {
                 cover-size: Theme.cover-md;
                 cover: root.cover;
-                kind: 2;
+                kind: MediaKind.playlist;
                 title: root.title;
                 subtitle: root.count-text;
             }

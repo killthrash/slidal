@@ -1,4 +1,4 @@
-import { Song } from "../../models.slint";
+import { ArtistRef, Song } from "../../models.slint";
 import { Theme } from "../../theme.slint";
 import { Player } from "../../state.slint";
 import { Icons } from "../../icons.slint";
@@ -14,8 +14,8 @@ export component TrackContextMenu inherits PopupWindow {
     in property <length> anchor-y: 0px;
     in property <bool> open-up: false;
 
-    callback open-artist(int, string);
-    callback open-album(int, string);
+    callback open-artist(ArtistRef);
+    callback open-album(int);
     callback remove;
 
     width: Theme.menu-width;
@@ -65,7 +65,7 @@ export component TrackContextMenu inherits PopupWindow {
                 text: "Go to artist";
                 icon-commands: Icons.account;
                 clicked => {
-                    root.open-artist(root.song.track.artists[0].id, root.song.track.artists[0].name);
+                    root.open-artist(root.song.track.artists[0]);
                     root.close();
                 }
             }
@@ -75,7 +75,7 @@ export component TrackContextMenu inherits PopupWindow {
                 icon-commands: Icons.albums;
                 icon-viewbox: 640;
                 clicked => {
-                    root.open-album(root.song.track.album-id, root.song.track.album);
+                    root.open-album(root.song.track.album-id);
                     root.close();
                 }
             }

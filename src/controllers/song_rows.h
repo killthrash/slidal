@@ -16,6 +16,18 @@ inline ArtistRef to_artist_ref(const tidal::TrackArtist &artist)
     return ArtistRef{artist.id, slint::SharedString{artist.name}};
 }
 
+inline MediaKind to_media_kind(tidal::MediaCardKind kind)
+{
+    switch (kind) {
+    case tidal::MediaCardKind::album: return MediaKind::Album;
+    case tidal::MediaCardKind::artist: return MediaKind::Artist;
+    case tidal::MediaCardKind::playlist: return MediaKind::Playlist;
+    case tidal::MediaCardKind::track: return MediaKind::Track;
+    case tidal::MediaCardKind::folder: return MediaKind::Folder;
+    }
+    return MediaKind::None;
+}
+
 inline Song to_song(const tidal::Track &track, bool favorited = false)
 {
     std::vector<ArtistRef> artists;

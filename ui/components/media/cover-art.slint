@@ -1,11 +1,12 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { MediaKind } from "../../models.slint";
 
 export component CoverArt inherits Rectangle {
     in property <image> cover;
-    in property <int> kind: -1;
+    in property <MediaKind> kind: MediaKind.none;
     in property <string> icon: "";
-    in property <bool> round: root.kind == 1;
+    in property <bool> round: root.kind == MediaKind.artist;
     in property <length> radius: Theme.radius-m;
     in property <length> icon-size: Theme.icon-md;
     in property <bool> highlighted: false;
@@ -14,13 +15,13 @@ export component CoverArt inherits Rectangle {
 
     private property <string> placeholder-icon:
         root.icon != "" ? root.icon
-        : root.kind == 0 ? Icons.albums
-        : root.kind == 1 ? Icons.account
-        : root.kind == 2 ? Icons.playlists
-        : root.kind == 4 ? Icons.folder
+        : root.kind == MediaKind.album ? Icons.albums
+        : root.kind == MediaKind.artist ? Icons.account
+        : root.kind == MediaKind.playlist ? Icons.playlists
+        : root.kind == MediaKind.folder ? Icons.folder
         : Icons.music-note;
     private property <int> placeholder-viewbox:
-        root.icon == "" && (root.kind == 0 || root.kind == 2) ? 640 : 16;
+        root.icon == "" && (root.kind == MediaKind.album || root.kind == MediaKind.playlist) ? 640 : 16;
 
     border-width: root.bordered ? 1px : 0px;
     border-color: root.highlighted ? Theme.border : Theme.border-subtle;

@@ -80,7 +80,7 @@ void ArtistController::open(std::string_view artist_id)
 {
     const std::uint64_t generation = ++generation_;
     auto &view = window_->global<ArtistView>();
-    window_->global<Navigation>().set_page(slint::SharedString{"artist"});
+    window_->global<Navigation>().set_page(NavPage::Artist);
 
     view.set_artist_id(slint::SharedString{artist_id});
     view.set_loading(true);
@@ -160,7 +160,7 @@ void ArtistController::open_top_tracks(std::string_view artist_id)
 {
     const std::uint64_t generation = ++top_tracks_generation_;
     auto &view = window_->global<ArtistTopTracksView>();
-    window_->global<Navigation>().set_page(slint::SharedString{"artist-top-tracks"});
+    window_->global<Navigation>().set_page(NavPage::ArtistTopTracks);
 
     view.set_artist_id(slint::SharedString{artist_id});
     view.set_artist_name(window_->global<ArtistView>().get_name());
@@ -345,7 +345,7 @@ ArtistController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t
         row.id       = slint::SharedString{card.id};
         row.title    = slint::SharedString{card.title};
         row.subtitle = slint::SharedString{card.subtitle};
-        row.kind     = card.kind;
+        row.kind     = to_media_kind(card.kind);
         rows.push_back(std::move(row));
     }
 

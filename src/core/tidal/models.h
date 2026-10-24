@@ -104,6 +104,8 @@ struct ArtistDetail {
     std::string biography;
 };
 
+enum class MediaCardKind { album, artist, playlist, track, folder };
+
 struct MediaCard {
     std::string id;
     std::string title;
@@ -111,7 +113,7 @@ struct MediaCard {
     std::string cover_id;
     std::string album_type;
     int artist_id{0};
-    int kind{0};
+    MediaCardKind kind{MediaCardKind::album};
 };
 
 struct SearchSuggestions {

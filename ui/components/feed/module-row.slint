@@ -1,6 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Format } from "../../format.slint";
-import { ArtistRef, HomeRowRef } from "../../models.slint";
+import { ArtistRef, HomeRowRef, MediaKind } from "../../models.slint";
 import { Clickable } from "../primitives/clickable.slint";
 import { MediaInfo } from "../media/media-info.slint";
 import { SongInfo } from "../media/song-info.slint";
@@ -12,7 +12,7 @@ export component ModuleRow inherits Clickable {
 
     callback activated;
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
+    callback open-album(int);
 
     private property <length> menu-x;
     private property <length> menu-y;
@@ -21,7 +21,7 @@ export component ModuleRow inherits Clickable {
     clicked => { root.activated(); }
 
     pointer-event(event) => {
-        if (root.item.is-track
+        if (root.item.kind == MediaKind.track
             && event.kind == PointerEventKind.up
             && event.button == PointerEventButton.right) {
             root.menu-x = Math.min(root.mouse-x, root.width - root.menu-width);
@@ -37,7 +37,7 @@ export component ModuleRow inherits Clickable {
     background: root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
 
     accessible-role: button;
-    accessible-label: root.item.is-track
+    accessible-label: root.item.kind == MediaKind.track
         ? root.item.title
             + (root.item.song.track.artists[0].name == ""
                 ? "" : " by " + root.item.song.track.artists[0].name)
@@ -52,7 +52,7 @@ export component ModuleRow inherits Clickable {
         spacing: Theme.spacing-sm;
         cross-axis-alignment: center;
 
-        if root.item.is-track : SongInfo {
+        if root.item.kind == MediaKind.track : SongInfo {
             cover-size: Theme.cover-md;
             cover: root.item.cover;
             kind: root.item.kind;
@@ -62,7 +62,7 @@ export component ModuleRow inherits Clickable {
             open-artist(artist) => { root.open-artist(artist); }
         }
 
-        if !root.item.is-track : MediaInfo {
+        if root.item.kind != MediaKind.track : MediaInfo {
             cover-size: Theme.cover-md;
             cover: root.item.cover;
             kind: root.item.kind;
@@ -72,7 +72,7 @@ export component ModuleRow inherits Clickable {
             subtitle: root.item.subtitle;
         }
 
-        if root.item.is-track && root.item.song.track.duration > 0 : Text {
+        if root.item.kind == MediaKind.track && root.item.song.track.duration > 0 : Text {
             text: Format.track-duration(root.item.song.track.duration);
             font-family: Theme.font-mono;
             font-size: Theme.caption-size;
@@ -87,7 +87,7 @@ export component ModuleRow inherits Clickable {
         anchor-y: root.menu-y;
         song: root.item.song;
 
-        open-artist(id, name) => { root.open-artist({ id: id, name: name }); }
-        open-album(id, title) => { root.open-album(id, title); }
+        open-artist(artist) => { root.open-artist(artist); }
+        open-album(id) => { root.open-album(id); }
     }
 }

@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { MediaKind } from "../../models.slint";
 import { Clickable } from "../primitives/clickable.slint";
 import { CoverArt } from "cover-art.slint";
 import { IconButton } from "../primitives/icon-button.slint";
@@ -8,7 +9,7 @@ export component MediaCard inherits Clickable {
     in property <string> title;
     in property <string> subtitle: "";
     in property <image> cover;
-    in property <int> kind: 0;
+    in property <MediaKind> kind: MediaKind.none;
     in property <bool> menu-enabled: false;
 
     callback activated;

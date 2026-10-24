@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { ArtistRef, MediaKind } from "../../models.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { QueuePanelView } from "queue-panel-view.slint";
 
@@ -7,9 +8,10 @@ export component QueuePanel inherits Rectangle {
     width: Theme.control-sm;
     height: Theme.control-sm;
 
-    callback open-artist(int, string);
-    callback open-album(int, string);
-    callback open-playlist(string, string);
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+    callback open-playlist(string);
+    callback open-card(MediaKind, string);
 
     trigger := IconButton {
         compact: true;
@@ -29,9 +31,10 @@ export component QueuePanel inherits Rectangle {
         view := QueuePanelView {
             popup-open <=> panel.is-open;
             activated => { panel.close(); }
-            open-artist(id, name) => { root.open-artist(id, name); }
-            open-album(id, title) => { root.open-album(id, title); }
-            open-playlist(id, title) => { root.open-playlist(id, title); }
+            open-artist(artist) => { root.open-artist(artist); }
+            open-album(id) => { root.open-album(id); }
+            open-playlist(id) => { root.open-playlist(id); }
+            open-card(kind, id) => { root.open-card(kind, id); }
         }
     }
 }

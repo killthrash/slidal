@@ -1,4 +1,5 @@
 import { Theme } from "../../theme.slint";
+import { ArtistRef, MediaKind } from "../../models.slint";
 import { Player } from "../../state.slint";
 import { ScrollView } from "std-widgets.slint";
 import { SongInfo } from "../media/song-info.slint";
@@ -9,9 +10,10 @@ import { QueueRow } from "queue-row.slint";
 
 export component QueuePanelView inherits PopupPanel {
     callback activated;
-    callback open-artist(int, string);
-    callback open-album(int, string);
-    callback open-playlist(string, string);
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+    callback open-playlist(string);
+    callback open-card(MediaKind, string);
 
     in property <bool> popup-open: false;
 
@@ -89,8 +91,8 @@ export component QueuePanelView inherits PopupPanel {
                         is-history: true;
                         dim: true;
                         activated => { Player.play-history(j); root.activated(); }
-                        open-artist(id, name) => { root.open-artist(id, name); root.activated(); }
-                        open-album(id, title) => { root.open-album(id, title); root.activated(); }
+                        open-artist(artist) => { root.open-artist(artist); root.activated(); }
+                        open-album(id) => { root.open-album(id); root.activated(); }
                     }
                 }
 
@@ -121,9 +123,7 @@ export component QueuePanelView inherits PopupPanel {
 
                         ContextLink {
                             y: (parent.height - self.height) / 2;
-                            open-artist(id, name) => { root.open-artist(id, name); root.activated(); }
-                            open-album(id, title) => { root.open-album(id, title); root.activated(); }
-                            open-playlist(id, title) => { root.open-playlist(id, title); root.activated(); }
+                            open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                         }
 
                         Rectangle { horizontal-stretch: 1; min-width: 0; }
@@ -148,7 +148,7 @@ export component QueuePanelView inherits PopupPanel {
                                 subtitle-color: Theme.text-tertiary;
                                 track: Player.current-track;
 
-                                open-artist(artist) => { root.open-artist(artist.id, artist.name); }
+                                open-artist(artist) => { root.open-artist(artist); }
                             }
                         }
 
@@ -187,9 +187,7 @@ export component QueuePanelView inherits PopupPanel {
                         if Player.queue-context.title != "" : ContextLink {
                             y: (parent.height - self.height) / 2;
                             horizontal-stretch: 1;
-                            open-artist(id, name) => { root.open-artist(id, name); root.activated(); }
-                            open-album(id, title) => { root.open-album(id, title); root.activated(); }
-                            open-playlist(id, title) => { root.open-playlist(id, title); root.activated(); }
+                            open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                         }
 
                         clear-touch := TouchArea {
@@ -220,8 +218,8 @@ export component QueuePanelView inherits PopupPanel {
                         song: t;
                         row-index: i;
                         activated => { Player.queue-jump(i); root.activated(); }
-                        open-artist(id, name) => { root.open-artist(id, name); root.activated(); }
-                        open-album(id, title) => { root.open-album(id, title); root.activated(); }
+                        open-artist(artist) => { root.open-artist(artist); root.activated(); }
+                        open-album(id) => { root.open-album(id); root.activated(); }
                     }
                 }
 

@@ -231,7 +231,7 @@ export component SongRow inherits Clickable {
         anchor-y: root.menu-y;
         song: root.song;
 
-        open-artist(id, name) => { root.open-artist({ id: id, name: name }); }
-        open-album(id, title) => { root.open-album(); }
+        open-artist(artist) => { root.open-artist(artist); }
+        open-album(id) => { root.open-album(); }
     }
 }

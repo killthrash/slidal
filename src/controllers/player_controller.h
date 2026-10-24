@@ -59,11 +59,12 @@ private:
     [[nodiscard]] Track current_track() const;
     [[nodiscard]] bool is_context_track(int track_id) const;
     [[nodiscard]] std::optional<std::size_t> next_index() const;
-    void resolve(int track_id, std::string quality, std::uint64_t generation, bool next = false);
-    void on_playback_info(std::string body, int track_id, std::string quality,
+    void resolve(int track_id, tidal::StreamingQuality quality, std::uint64_t generation,
+                 bool next = false);
+    void on_playback_info(std::string body, int track_id, tidal::StreamingQuality quality,
                           std::uint64_t generation, bool next);
-    void fallback_or_stop(int track_id, std::string quality, std::uint64_t generation, bool next,
-                          const tidal::Error &error);
+    void fallback_or_stop(int track_id, tidal::StreamingQuality quality, std::uint64_t generation,
+                          bool next, const tidal::Error &error);
     void on_engine_error(std::string message);
     void handle_playback_failure(std::string reason, bool skip);
     void apply_track(const Track &track, std::uint64_t generation);
@@ -91,7 +92,7 @@ private:
     std::shared_ptr<slint::VectorModel<Song>> history_model_ =
         std::make_shared<slint::VectorModel<Song>>();
     bool shuffled_{false};
-    int repeat_mode_{0};
+    RepeatMode repeat_mode_{RepeatMode::Off};
     int volume_{70};
     bool muted_{false};
     std::uint64_t generation_{0};

@@ -5,7 +5,7 @@ import { CalmDark } from "../themes/calm-dark.slint";
 import { NeutralDark } from "../themes/neutral-dark.slint";
 import { MistLight } from "../themes/mist-light.slint";
 import { Icons } from "../icons.slint";
-import { SettingsView } from "../state.slint";
+import { SettingsView, StreamingQuality } from "../state.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
@@ -36,32 +36,32 @@ export component SettingsPage inherits ScrollPage {
                 title: "Hi-Res Lossless";
                 description: "FLAC up to 24-bit / 192 kHz";
                 icon: Icons.quality-hires;
-                selected: SettingsView.quality == "HI_RES_LOSSLESS";
-                chosen => { SettingsView.quality-changed("HI_RES_LOSSLESS"); }
+                selected: SettingsView.quality == StreamingQuality.hi-res-lossless;
+                chosen => { SettingsView.quality-changed(StreamingQuality.hi-res-lossless); }
             }
 
             SettingsOption {
                 title: "Lossless";
                 description: "FLAC 16-bit / 44.1 kHz";
                 icon: Icons.quality-lossless;
-                selected: SettingsView.quality == "LOSSLESS";
-                chosen => { SettingsView.quality-changed("LOSSLESS"); }
+                selected: SettingsView.quality == StreamingQuality.lossless;
+                chosen => { SettingsView.quality-changed(StreamingQuality.lossless); }
             }
 
             SettingsOption {
                 title: "High";
                 description: "AAC 320 kbps";
                 icon: Icons.quality-high;
-                selected: SettingsView.quality == "HIGH";
-                chosen => { SettingsView.quality-changed("HIGH"); }
+                selected: SettingsView.quality == StreamingQuality.high;
+                chosen => { SettingsView.quality-changed(StreamingQuality.high); }
             }
 
             SettingsOption {
                 title: "Low";
                 description: "AAC 96 kbps";
                 icon: Icons.quality-low;
-                selected: SettingsView.quality == "LOW";
-                chosen => { SettingsView.quality-changed("LOW"); }
+                selected: SettingsView.quality == StreamingQuality.low;
+                chosen => { SettingsView.quality-changed(StreamingQuality.low); }
             }
         }
 

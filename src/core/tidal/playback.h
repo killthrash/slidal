@@ -24,9 +24,15 @@ struct ResolvedTrack {
     [[nodiscard]] bool is_dash() const { return !dash_segments.empty(); }
 };
 
+enum class StreamingQuality { low, high, lossless, hi_res_lossless };
+
 [[nodiscard]] std::optional<ResolvedTrack> parse_playback_info(const std::string &body);
 
-[[nodiscard]] const char *next_quality(std::string_view quality);
+[[nodiscard]] std::string_view quality_name(StreamingQuality quality);
+
+[[nodiscard]] std::optional<StreamingQuality> parse_quality(std::string_view name);
+
+[[nodiscard]] std::optional<StreamingQuality> next_quality(StreamingQuality quality);
 
 [[nodiscard]] std::string format_quality(int bit_depth, int sample_rate, int bitrate);
 

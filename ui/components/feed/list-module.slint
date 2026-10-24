@@ -1,5 +1,5 @@
 import { Theme } from "../../theme.slint";
-import { ArtistRef, HomeRowRef } from "../../models.slint";
+import { ArtistRef, HomeRowRef, MediaKind } from "../../models.slint";
 import { ModuleRow } from "module-row.slint";
 
 export component ListModule inherits Rectangle {
@@ -9,7 +9,7 @@ export component ListModule inherits Rectangle {
 
     callback activated(int);
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
+    callback open-album(int);
 
     width: 100%;
     height: module-layout.preferred-height;
@@ -33,10 +33,10 @@ export component ListModule inherits Rectangle {
 
         for entry[i] in root.entries : ModuleRow {
             item: entry;
-            is-current: entry.is-track && root.current-track-id == entry.song.track.id;
+            is-current: entry.kind == MediaKind.track && root.current-track-id == entry.song.track.id;
             activated => { root.activated(i); }
             open-artist(artist) => { root.open-artist(artist); }
-            open-album(id, title) => { root.open-album(id, title); }
+            open-album(id) => { root.open-album(id); }
         }
     }
 }

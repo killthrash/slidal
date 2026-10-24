@@ -10,7 +10,6 @@ namespace slidal {
 namespace {
 
 constexpr std::string_view k_explore_page_type = "HOME_FREE";
-constexpr std::string_view k_explore_nav_id    = "explore";
 
 std::shared_ptr<slint::VectorModel<HomeModuleRef>> no_modules()
 {
@@ -27,7 +26,7 @@ ExploreController::ExploreController(tidal::TidalClient &client, CoverLoader &co
 
 void ExploreController::open()
 {
-    window_->global<Navigation>().set_page(slint::SharedString{k_explore_nav_id});
+    window_->global<Navigation>().set_page(NavPage::Explore);
 
     auto &view = window_->global<ExploreView>();
     view.set_error(slint::SharedString{});

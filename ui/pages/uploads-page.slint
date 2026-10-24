@@ -1,9 +1,10 @@
 import { FeedPage } from "feed-page.slint";
+import { PlaybackContext } from "../models.slint";
 import { UploadsView } from "../state.slint";
 
 export component UploadsPage inherits FeedPage {
     modules: UploadsView.modules;
     is-loading: UploadsView.loading;
     load-error: UploadsView.error;
-    context-kind: "uploads";
+    context-kind: PlaybackContext.uploads;
 }

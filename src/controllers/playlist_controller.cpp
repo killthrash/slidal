@@ -56,25 +56,22 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
 void PlaylistController::confirm_editor()
 {
     auto &editor = window_->global<PlaylistEditor>();
-    if (editor.get_busy())
+    if (editor.get_busy() || editor.get_name().empty())
         return;
 
-    if (editor.get_folder_mode()) {
-        if (editor.get_name().empty())
-            return;
+    switch (editor.get_mode()) {
+    case PlaylistEditorMode::CreateFolder:
         create_folder(std::string{editor.get_name()});
         return;
-    }
-
-    if (editor.get_name().empty())
-        return;
-
-    if (editor.get_editing())
+    case PlaylistEditorMode::Edit:
         edit_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
                       editor.get_is_public());
-    else
+        return;
+    case PlaylistEditorMode::Create:
         create_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
                         std::string{editor.get_folder_id()});
+        return;
+    }
 }
 
 void PlaylistController::create_playlist(std::string name, std::string description,
@@ -267,8 +264,7 @@ void PlaylistController::confirm_delete()
         [this](bool)
         {
             refresh_views();
-            window_->global<Navigation>().set_page(slint::SharedString{"home"});
-            window_->global<Library>().set_active_id(slint::SharedString{"music"});
+            window_->global<Navigation>().set_page(NavPage::Home);
         },
         [this](tidal::Error error) { notify_failure(error, "Could not delete playlist"); });
 }

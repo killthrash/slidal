@@ -1,7 +1,7 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { ActionButton } from "../primitives/action-button.slint";
-import { PlaylistEditor } from "../../state.slint";
+import { PlaylistEditor, PlaylistEditorMode } from "../../state.slint";
 
 export component PlaylistEditorDialog inherits Rectangle {
     width: 100%;
@@ -29,9 +29,9 @@ export component PlaylistEditorDialog inherits Rectangle {
             spacing: Theme.spacing-md;
 
             Text {
-                text: PlaylistEditor.folder-mode
+                text: PlaylistEditor.mode == PlaylistEditorMode.create-folder
                     ? "New folder"
-                    : (PlaylistEditor.editing ? "Edit playlist" : "New playlist");
+                    : (PlaylistEditor.mode == PlaylistEditorMode.edit ? "Edit playlist" : "New playlist");
                 font-size: Theme.section-size;
                 font-weight: Theme.font-weight-semibold;
                 color: Theme.text-primary;
@@ -74,7 +74,7 @@ export component PlaylistEditorDialog inherits Rectangle {
                         x: Theme.spacing-sm;
                         height: 100%;
                         vertical-alignment: center;
-                        text: PlaylistEditor.folder-mode ? "Folder name" : "Playlist name";
+                        text: PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Folder name" : "Playlist name";
                         font-size: Theme.body-size;
                         color: Theme.text-tertiary;
                         accessible-role: none;
@@ -82,7 +82,7 @@ export component PlaylistEditorDialog inherits Rectangle {
                 }
             }
 
-            if !PlaylistEditor.folder-mode : VerticalLayout {
+            if PlaylistEditor.mode != PlaylistEditorMode.create-folder : VerticalLayout {
                 spacing: Theme.spacing-xs;
 
                 Text {
@@ -125,7 +125,7 @@ export component PlaylistEditorDialog inherits Rectangle {
                 }
             }
 
-            if !PlaylistEditor.folder-mode : HorizontalLayout {
+            if PlaylistEditor.mode != PlaylistEditorMode.create-folder : HorizontalLayout {
                 spacing: Theme.spacing-sm;
 
                 Text {
@@ -176,9 +176,9 @@ export component PlaylistEditorDialog inherits Rectangle {
                 ActionButton {
                     label: PlaylistEditor.busy
                         ? "Saving…"
-                        : (PlaylistEditor.editing
+                        : (PlaylistEditor.mode == PlaylistEditorMode.edit
                             ? "Save"
-                            : (PlaylistEditor.folder-mode ? "Create folder" : "Create"));
+                            : (PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Create folder" : "Create"));
                     primary: true;
                     is-disabled: PlaylistEditor.busy || PlaylistEditor.name == "";
                     clicked => { PlaylistEditor.confirmed(); }

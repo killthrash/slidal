@@ -17,7 +17,7 @@ public:
                        slint::ComponentHandle<AppWindow> window);
 
     void open();
-    void set_quality(std::string_view quality);
+    void set_quality(StreamingQuality quality);
     void set_theme_kind(ThemeKind kind);
     void restore_theme();
 

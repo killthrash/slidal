@@ -20,18 +20,15 @@ namespace slidal {
 
 class LibraryPagesController {
 public:
-    static constexpr int k_kind_albums    = 0;
-    static constexpr int k_kind_profiles  = 1;
-    static constexpr int k_kind_playlists = 2;
-    static constexpr int k_kind_folder    = 3;
+    enum class ViewKind : std::size_t { albums, profiles, playlists, folder };
 
     LibraryPagesController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                            CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
-    void open(std::string_view id);
+    void open(LibrarySection section);
     void open_folder(std::string_view id);
     void refresh_current();
-    void set_filter(int kind, std::string text);
+    void set_filter(ViewKind kind, std::string text);
     void set_track_favorite(int track_id, bool favorite);
     void refresh_favorites();
 
@@ -52,18 +49,23 @@ private:
     void open_tracks();
     void fetch_tracks_page(std::uint64_t generation, std::string cursor);
     void attach_song_covers(std::size_t first_row);
-    void open_card_view(int kind, std::string_view page_id);
-    void fetch_cards_page(int kind, std::string cursor,
+    void open_card_view(ViewKind kind, NavPage page);
+    void fetch_cards_page(ViewKind kind, std::string cursor,
                           std::shared_ptr<std::vector<tidal::MediaCard>> accumulated);
     void open_playlists();
-    void start_snapshot_view(int kind, std::string_view page_id);
-    void fetch_snapshot_page(int kind, SnapshotSource source, std::string cursor,
+    void start_snapshot_view(ViewKind kind, NavPage page);
+    void fetch_snapshot_page(ViewKind kind, SnapshotSource source, std::string cursor,
                              std::shared_ptr<tidal::LibrarySnapshot> accumulated);
-    void apply_snapshot(int kind, tidal::LibrarySnapshot snapshot);
+    void apply_snapshot(ViewKind kind, tidal::LibrarySnapshot snapshot);
     std::string folder_title(const std::string &id) const;
-    void publish_cards(int kind);
-    void reset_cards(int kind);
-    void schedule_cover_patches(int kind);
+    void publish_cards(ViewKind kind);
+    void reset_cards(ViewKind kind);
+    void schedule_cover_patches(ViewKind kind);
+
+    [[nodiscard]] CardView &view_for(ViewKind kind)
+    {
+        return views_[static_cast<std::size_t>(kind)];
+    }
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;

@@ -71,7 +71,7 @@ void AlbumController::open(std::string_view album_id)
 {
     const std::uint64_t generation = ++generation_;
     auto &view = window_->global<AlbumView>();
-    window_->global<Navigation>().set_page(slint::SharedString{"album"});
+    window_->global<Navigation>().set_page(NavPage::Album);
 
     view.set_album_id(slint::SharedString{album_id});
     view.set_share_url(slint::SharedString{"https://tidal.com/album/" + std::string(album_id)});
@@ -341,7 +341,7 @@ AlbumController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t 
         row.id       = slint::SharedString{card.id};
         row.title    = slint::SharedString{card.title};
         row.subtitle = slint::SharedString{card.subtitle};
-        row.kind     = card.kind;
+        row.kind     = to_media_kind(card.kind);
         rows.push_back(std::move(row));
     }
 

@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { ArtistRef } from "../models.slint";
+import { ArtistRef, MediaKind, PlaybackContext } from "../models.slint";
 import { Player, ArtistView } from "../state.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
@@ -20,10 +20,10 @@ export component ArtistPage inherits Rectangle {
     callback follow-changed(bool);
     callback share(string);
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
-    callback open-card(int, string);
+    callback open-album(int);
+    callback open-card(MediaKind, string);
     callback track-favorite-changed(int, bool);
-    callback view-all(string);
+    callback view-all();
 
     private property <bool> bio-expanded: false;
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
@@ -121,7 +121,7 @@ export component ArtistPage inherits Rectangle {
         if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SectionHeader {
             title: "Top tracks";
             action-label: "View all";
-            action => { root.view-all("top-tracks"); }
+            action => { root.view-all(); }
         }
 
         if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SongListView {
@@ -135,7 +135,7 @@ export component ArtistPage inherits Rectangle {
             empty-text: "No top tracks.";
 
             play(index) => {
-                Player.play-context(ArtistView.top-tracks, index, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name });
+                Player.play-context(ArtistView.top-tracks, index, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name });
             }
 
             toggle-favorite(index) => {
@@ -147,7 +147,7 @@ export component ArtistPage inherits Rectangle {
             }
 
             open-album(index) => {
-                root.open-album(ArtistView.top-tracks[index].track.album-id, ArtistView.top-tracks[index].track.album);
+                root.open-album(ArtistView.top-tracks[index].track.album-id);
             }
         }
 

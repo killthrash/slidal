@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { MediaKind } from "../../models.slint";
 import { SideClickable } from "side-clickable.slint";
 import { MediaInfo } from "../media/media-info.slint";
 
@@ -54,7 +55,7 @@ export component SideFolderRow inherits SideClickable {
 
             if !root.compact : MediaInfo {
                 cover-size: Theme.cover-md;
-                kind: 4;
+                kind: MediaKind.folder;
                 title: root.title;
                 subtitle: root.count-text;
             }

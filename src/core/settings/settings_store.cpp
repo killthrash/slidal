@@ -5,9 +5,9 @@
 
 #include <simdjson.h>
 
-#include <array>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
 
 namespace slidal {
@@ -16,33 +16,26 @@ namespace {
 
 constexpr std::string_view k_version = "1";
 
-bool is_valid_quality(std::string_view quality)
+std::string_view theme_id_name(ThemeId id)
 {
-    constexpr std::array valid{
-        std::string_view{"LOW"},
-        std::string_view{"HIGH"},
-        std::string_view{"LOSSLESS"},
-        std::string_view{"HI_RES_LOSSLESS"},
-    };
-    for (const auto candidate : valid)
-        if (quality == candidate)
-            return true;
-    return false;
+    switch (id) {
+    case ThemeId::amber_dark: return "amber-dark";
+    case ThemeId::ocean_dark: return "ocean-dark";
+    case ThemeId::calm_dark: return "calm-dark";
+    case ThemeId::neutral_dark: return "neutral-dark";
+    case ThemeId::mist_light: return "mist-light";
+    }
+    return "amber-dark";
 }
 
-bool is_valid_theme_kind(std::string_view kind)
+std::optional<ThemeId> parse_theme_id(std::string_view name)
 {
-    constexpr std::array valid{
-        std::string_view{"amber-dark"},
-        std::string_view{"ocean-dark"},
-        std::string_view{"calm-dark"},
-        std::string_view{"neutral-dark"},
-        std::string_view{"mist-light"},
-    };
-    for (const auto candidate : valid)
-        if (kind == candidate)
-            return true;
-    return false;
+    if (name == "amber-dark") return ThemeId::amber_dark;
+    if (name == "ocean-dark") return ThemeId::ocean_dark;
+    if (name == "calm-dark") return ThemeId::calm_dark;
+    if (name == "neutral-dark") return ThemeId::neutral_dark;
+    if (name == "mist-light") return ThemeId::mist_light;
+    return std::nullopt;
 }
 
 std::string read_file(const std::filesystem::path &path)
@@ -81,16 +74,16 @@ void SettingsStore::load()
         return;
 
     const auto quality = tidal::json::str(root, "streaming_quality");
-    if (is_valid_quality(quality))
-        settings_.streaming_quality = quality;
+    if (const auto parsed = tidal::parse_quality(quality))
+        settings_.streaming_quality = *parsed;
 
     const auto volume = tidal::json::integer(root, "volume", -1);
     if (volume >= 0 && volume <= 100)
         settings_.volume = static_cast<int>(volume);
 
     const auto theme_kind = tidal::json::str(root, "theme_kind");
-    if (is_valid_theme_kind(theme_kind))
-        settings_.theme_kind = theme_kind;
+    if (const auto parsed = parse_theme_id(theme_kind))
+        settings_.theme_kind = *parsed;
 
     const auto sidebar_collapsed = tidal::json::integer(root, "sidebar_collapsed", -1);
     if (sidebar_collapsed >= 0)
@@ -104,9 +97,9 @@ void SettingsStore::save() const
 
     const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
         w.kv("version", k_version);
-        w.kv("streaming_quality", settings_.streaming_quality);
+        w.kv("streaming_quality", tidal::quality_name(settings_.streaming_quality));
         w.kv("volume", settings_.volume);
-        w.kv("theme_kind", settings_.theme_kind);
+        w.kv("theme_kind", theme_id_name(settings_.theme_kind));
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
     });
 
@@ -123,11 +116,11 @@ void SettingsStore::save() const
         std::filesystem::remove(tmp, ec);
 }
 
-void SettingsStore::set_streaming_quality(std::string_view quality)
+void SettingsStore::set_streaming_quality(tidal::StreamingQuality quality)
 {
-    if (!is_valid_quality(quality) || quality == settings_.streaming_quality)
+    if (quality == settings_.streaming_quality)
         return;
-    settings_.streaming_quality = std::string{quality};
+    settings_.streaming_quality = quality;
     save();
 }
 
@@ -139,11 +132,11 @@ void SettingsStore::set_volume(int volume)
     save();
 }
 
-void SettingsStore::set_theme_kind(std::string_view kind)
+void SettingsStore::set_theme_kind(ThemeId kind)
 {
-    if (!is_valid_theme_kind(kind) || kind == settings_.theme_kind)
+    if (kind == settings_.theme_kind)
         return;
-    settings_.theme_kind = std::string{kind};
+    settings_.theme_kind = kind;
     save();
 }
 

@@ -1,5 +1,5 @@
 import { Theme } from "../theme.slint";
-import { ArtistRef } from "../models.slint";
+import { ArtistRef, PlaybackContext } from "../models.slint";
 import { Player, ArtistTopTracksView, Navigation } from "../state.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
@@ -10,7 +10,7 @@ export component ArtistTopTracksPage inherits Rectangle {
 
     callback back-to-artist();
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
+    callback open-album(int);
     callback track-favorite-changed(int, bool);
 
     private property <bool> loaded: !ArtistTopTracksView.loading && ArtistTopTracksView.error == "";
@@ -66,7 +66,7 @@ export component ArtistTopTracksPage inherits Rectangle {
             empty-text: "No top tracks.";
 
             play(index) => {
-                Player.play-context(ArtistTopTracksView.songs, index, { kind: "artist", id: ArtistTopTracksView.artist-id, title: ArtistTopTracksView.artist-name });
+                Player.play-context(ArtistTopTracksView.songs, index, { kind: PlaybackContext.artist, id: ArtistTopTracksView.artist-id, title: ArtistTopTracksView.artist-name });
             }
 
             toggle-favorite(index) => {
@@ -78,7 +78,7 @@ export component ArtistTopTracksPage inherits Rectangle {
             }
 
             open-album(index) => {
-                root.open-album(ArtistTopTracksView.songs[index].track.album-id, ArtistTopTracksView.songs[index].track.album);
+                root.open-album(ArtistTopTracksView.songs[index].track.album-id);
             }
         }
     }

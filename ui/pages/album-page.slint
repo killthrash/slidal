@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
-import { ArtistRef } from "../models.slint";
+import { ArtistRef, MediaKind, PlaybackContext } from "../models.slint";
 import { Player, AlbumView } from "../state.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { ArtistLinks } from "../components/media/artist-links.slint";
@@ -20,8 +20,8 @@ export component AlbumPage inherits Rectangle {
     callback favorite-changed(bool);
     callback share(string);
     callback open-artist(ArtistRef);
-    callback open-album(int, string);
-    callback open-card(int, string);
+    callback open-album(int);
+    callback open-card(MediaKind, string);
     callback track-favorite-changed(int, bool);
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
@@ -147,7 +147,7 @@ export component AlbumPage inherits Rectangle {
             empty-text: "This album has no tracks yet.";
 
             play(index) => {
-                Player.play-context(AlbumView.songs, index, { kind: "album", id: AlbumView.album-id, title: AlbumView.title });
+                Player.play-context(AlbumView.songs, index, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title });
             }
 
             toggle-favorite(index) => {
@@ -159,7 +159,7 @@ export component AlbumPage inherits Rectangle {
             }
 
             open-album(index) => {
-                root.open-album(AlbumView.songs[index].track.album-id, AlbumView.songs[index].track.album);
+                root.open-album(AlbumView.songs[index].track.album-id);
             }
         }
 
