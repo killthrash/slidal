@@ -1,0 +1,16 @@
+import { MediaCardRef } from "../models/index.slint";
+
+export global LibraryProfilesView {
+    in-out property <[MediaCardRef]> cards;
+    in-out property <string> filter;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+    callback filter-changed(string);
+
+    public function clear() {
+        cards = [];
+        filter = "";
+        loading = false;
+        error = "";
+    }
+}

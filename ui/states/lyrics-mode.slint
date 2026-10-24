@@ -1,0 +1,15 @@
+// Gate: docked lyrics needs room for the 360px column plus a 544px dock-able
+// center (904). 968 adds a 64px deadband so continuous window resizes cannot
+// strobe the mode at the boundary; discrete actions (toggle, open) bypass it.
+export global LyricsMode {
+    in-out property <bool> docked: false;
+
+    public function update(width: length, sidebar_eff: length, visible: bool, continuous: bool) {
+        if (!visible) {
+            docked = false;
+            return;
+        }
+        let room = width - sidebar_eff;
+        docked = continuous ? (room >= (docked ? 904px : 968px)) : (room >= 904px);
+    }
+}

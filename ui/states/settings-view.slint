@@ -1,0 +1,6 @@
+import { StreamingQuality } from "../enums/index.slint";
+
+export global SettingsView {
+    in-out property <StreamingQuality> quality: StreamingQuality.hi-res-lossless;
+    callback quality-changed(StreamingQuality);
+}

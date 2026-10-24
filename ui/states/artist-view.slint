@@ -1,0 +1,37 @@
+import { MediaCardRef, Song } from "../models/index.slint";
+
+export global ArtistView {
+    in-out property <string> artist-id;
+    in-out property <string> name;
+    in-out property <string> fan-count-text;
+    in-out property <string> biography;
+    in-out property <string> biography-short;
+    in-out property <bool> biography-expandable: false;
+    in-out property <image> portrait;
+    in-out property <string> share-url;
+    in-out property <[Song]> top-tracks;
+    in-out property <[MediaCardRef]> albums;
+    in-out property <[MediaCardRef]> eps-singles;
+    in-out property <[MediaCardRef]> similar-artists;
+    in-out property <bool> is-following: false;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        artist-id = "";
+        name = "";
+        fan-count-text = "";
+        biography = "";
+        biography-short = "";
+        biography-expandable = false;
+        portrait = @image-url("");
+        share-url = "";
+        top-tracks = [];
+        albums = [];
+        eps-singles = [];
+        similar-artists = [];
+        is-following = false;
+        loading = false;
+        error = "";
+    }
+}

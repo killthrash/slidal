@@ -1,0 +1,7 @@
+import { HomeModuleRef } from "../models/index.slint";
+
+export global HomeView {
+    in-out property <[HomeModuleRef]> modules;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+}

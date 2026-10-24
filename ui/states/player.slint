@@ -1,0 +1,44 @@
+import { PlayContext, Song, Track } from "../models/index.slint";
+import { RepeatMode } from "../enums/index.slint";
+
+export global Player {
+    in-out property <Track> current-track;
+    out property <bool> has-track: current-track.id != 0;
+    out property <int> duration: current-track.duration;
+    in-out property <[Song]> queue;
+    in-out property <[Song]> history;
+    in-out property <PlayContext> queue-context;
+    in-out property <int> queue-runtime-seconds: 0;
+    in-out property <bool> is-playing: false;
+    in-out property <bool> is-favorite: false;
+    in-out property <bool> is-shuffled: false;
+    in-out property <RepeatMode> repeat-mode: RepeatMode.off;
+    in-out property <bool> is-muted: false;
+    in-out property <int> volume: 70;
+    in-out property <float> progress: 0;
+    in-out property <image> cover;
+    in-out property <string> title-line;
+    in-out property <string> quality-label;
+    in-out property <string> error;
+
+    callback play-context([Song], int, PlayContext);
+    callback play-context-shuffled([Song], int, PlayContext);
+    callback toggle-play;
+    callback previous;
+    callback next;
+    callback toggle-shuffle;
+    callback cycle-repeat;
+    callback toggle-mute;
+    callback seek(float);
+    callback volume-changed(int);
+    callback share-track(int);
+    callback play-next(Song);
+    callback add-to-queue(Song);
+    callback add-songs-to-queue([Song]);
+    callback play-history(int);
+    callback history-remove(int);
+    callback queue-jump(int);
+    callback queue-remove(int);
+    callback queue-clear();
+    callback queue-panel-opened();
+}

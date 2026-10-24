@@ -63,11 +63,6 @@ std::string shortened_biography(std::string_view text, bool &expandable)
     return preview + "…";
 }
 
-std::shared_ptr<slint::VectorModel<MediaCardRef>> empty_cards()
-{
-    return std::make_shared<slint::VectorModel<MediaCardRef>>(std::vector<MediaCardRef>{});
-}
-
 } // namespace
 
 ArtistController::ArtistController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
@@ -82,23 +77,13 @@ void ArtistController::open(std::string_view artist_id)
     auto &view = window_->global<ArtistView>();
     window_->global<Navigation>().set_page(NavPage::Artist);
 
+    view.invoke_clear();
     view.set_artist_id(slint::SharedString{artist_id});
     view.set_loading(true);
-    view.set_error(slint::SharedString{});
-    view.set_name(slint::SharedString{});
-    view.set_fan_count_text(slint::SharedString{});
-    view.set_biography(slint::SharedString{});
-    view.set_biography_short(slint::SharedString{});
-    view.set_biography_expandable(false);
-    view.set_portrait(slint::Image{});
     view.set_is_following(
         favorites_.is_favorite(tidal::fav_kind::artist, std::string{artist_id}));
     view.set_share_url(slint::SharedString{"https://listen.tidal.com/artist/" +
                                            std::string{artist_id}});
-    view.set_top_tracks(std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{}));
-    view.set_albums(empty_cards());
-    view.set_eps_singles(empty_cards());
-    view.set_similar_artists(empty_cards());
 
     tidal::Params params = {
         {"include", "biography,profileArt"},
@@ -162,10 +147,10 @@ void ArtistController::open_top_tracks(std::string_view artist_id)
     auto &view = window_->global<ArtistTopTracksView>();
     window_->global<Navigation>().set_page(NavPage::ArtistTopTracks);
 
+    view.invoke_clear();
     view.set_artist_id(slint::SharedString{artist_id});
     view.set_artist_name(window_->global<ArtistView>().get_name());
     view.set_loading(true);
-    view.set_error(slint::SharedString{});
     auto model = std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{});
     view.set_songs(model);
 

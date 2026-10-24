@@ -1,0 +1,13 @@
+import { Song } from "../models/index.slint";
+
+export global LibraryTracksView {
+    in-out property <[Song]> songs;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        songs = [];
+        loading = false;
+        error = "";
+    }
+}

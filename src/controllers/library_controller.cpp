@@ -190,20 +190,9 @@ void LibraryController::select(std::string_view playlist_id)
     }
 
     auto &view = window_->global<PlaylistView>();
+    view.invoke_clear();
     view.set_playlist_id(slint::SharedString{playlist_id});
-    view.set_title(slint::SharedString{});
-    view.set_description(slint::SharedString{});
-    view.set_owner_name(slint::SharedString{});
-    view.set_owner_artist_id(0);
-    view.set_share_url(slint::SharedString{});
-    view.set_duration_seconds(0);
-    view.set_cover(slint::Image{});
-    view.set_songs(songs_model({}));
-    view.set_is_owned(false);
-    view.set_is_public(false);
-    view.set_is_favorite(false);
     view.set_loading(true);
-    view.set_error(slint::SharedString{});
 
     const std::string id{playlist_id};
     client_.get_json<tidal::Playlist>(
@@ -377,20 +366,7 @@ void LibraryController::clear()
     library.set_error(slint::SharedString{});
 
     auto &view = window_->global<PlaylistView>();
-    view.set_playlist_id(slint::SharedString{});
-    view.set_title(slint::SharedString{});
-    view.set_description(slint::SharedString{});
-    view.set_owner_name(slint::SharedString{});
-    view.set_owner_artist_id(0);
-    view.set_share_url(slint::SharedString{});
-    view.set_duration_seconds(0);
-    view.set_cover(slint::Image{});
-    view.set_songs(songs_model({}));
-    view.set_is_owned(false);
-    view.set_is_public(false);
-    view.set_is_favorite(false);
-    view.set_loading(false);
-    view.set_error(slint::SharedString{});
+    view.invoke_clear();
 }
 
 void LibraryController::update_playlist(const tidal::Playlist &playlist)

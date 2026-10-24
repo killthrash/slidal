@@ -77,9 +77,9 @@ void LibraryPagesController::open_tracks()
     tracks_model_ = std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{});
 
     auto &view = window_->global<LibraryTracksView>();
+    view.invoke_clear();
     view.set_songs(tracks_model_);
     view.set_loading(true);
-    view.set_error(slint::SharedString{});
 
     fetch_tracks_page(tracks_generation_, {});
 }
@@ -162,11 +162,6 @@ void LibraryPagesController::open_card_view(ViewKind kind, NavPage page)
 
     CardView &view = view_for(kind);
     ++view.generation;
-    with_card_global(window_, kind,
-                     [&](auto &global)
-                     {
-                         view.filter  = std::string{global.get_filter()};
-                     });
     reset_cards(kind);
 
     fetch_cards_page(kind, {}, std::make_shared<std::vector<tidal::MediaCard>>());
@@ -257,11 +252,6 @@ void LibraryPagesController::start_snapshot_view(ViewKind kind, NavPage page)
 
     CardView &view = view_for(kind);
     ++view.generation;
-    with_card_global(window_, kind,
-                     [&](auto &global)
-                     {
-                         view.filter  = std::string{global.get_filter()};
-                     });
     reset_cards(kind);
 
     SnapshotSource source = kind == ViewKind::folder
@@ -412,13 +402,12 @@ void LibraryPagesController::reset_cards(ViewKind kind)
 {
     view_for(kind).all.clear();
     view_for(kind).index_by_id.clear();
+    view_for(kind).filter.clear();
     with_card_global(window_, kind,
                      [&](auto &global)
                      {
-                         global.set_cards(std::make_shared<slint::VectorModel<MediaCardRef>>(
-                             std::vector<MediaCardRef>{}));
+                         global.invoke_clear();
                          global.set_loading(true);
-                         global.set_error(slint::SharedString{});
                      });
 }
 

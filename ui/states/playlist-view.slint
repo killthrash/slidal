@@ -1,0 +1,35 @@
+import { Song } from "../models/index.slint";
+
+export global PlaylistView {
+    in-out property <string> playlist-id;
+    in-out property <string> title;
+    in-out property <string> description;
+    in-out property <string> owner-name;
+    in-out property <int> owner-artist-id;
+    in-out property <string> share-url;
+    in-out property <int> duration-seconds;
+    in-out property <image> cover;
+    in-out property <[Song]> songs;
+    in-out property <bool> is-owned: false;
+    in-out property <bool> is-public: false;
+    in-out property <bool> is-favorite: false;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        playlist-id = "";
+        title = "";
+        description = "";
+        owner-name = "";
+        owner-artist-id = 0;
+        share-url = "";
+        duration-seconds = 0;
+        cover = @image-url("");
+        songs = [];
+        is-owned = false;
+        is-public = false;
+        is-favorite = false;
+        loading = false;
+        error = "";
+    }
+}

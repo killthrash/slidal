@@ -1,0 +1,20 @@
+import { MediaCardRef } from "../models/index.slint";
+
+export global LibraryFolderView {
+    in-out property <string> folder-id;
+    in-out property <string> title;
+    in-out property <[MediaCardRef]> cards;
+    in-out property <string> filter;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+    callback filter-changed(string);
+
+    public function clear() {
+        folder-id = "";
+        title = "";
+        cards = [];
+        filter = "";
+        loading = false;
+        error = "";
+    }
+}

@@ -36,11 +36,6 @@ query_model(const std::vector<std::string> &queries)
     return std::make_shared<slint::VectorModel<slint::SharedString>>(std::move(rows));
 }
 
-std::shared_ptr<slint::VectorModel<MediaCardRef>> empty_cards()
-{
-    return std::make_shared<slint::VectorModel<MediaCardRef>>(std::vector<MediaCardRef>{});
-}
-
 MediaCardRef card_ref(const tidal::MediaCard &card)
 {
     MediaCardRef row;
@@ -109,19 +104,11 @@ void SearchController::open_results(std::string_view query)
     auto &view = window_->global<SearchResultsView>();
     window_->global<Navigation>().set_page(NavPage::Search);
 
+    view.invoke_clear();
     view.set_query(slint::SharedString{text});
-    view.set_did_you_mean(slint::SharedString{});
-    view.set_top_result(MediaCardRef{});
-    view.set_tracks(std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{}));
-    view.set_albums(empty_cards());
-    view.set_artists(empty_cards());
-    view.set_playlists(empty_cards());
-    view.set_error(slint::SharedString{});
 
-    if (text.empty()) {
-        view.set_loading(false);
+    if (text.empty())
         return;
-    }
 
     view.set_loading(true);
 
@@ -173,12 +160,7 @@ void SearchController::clear()
     ++generation_;
     hit_tracks_.clear();
     auto &view = window_->global<SearchView>();
-    view.set_suggestions(query_model({}));
-    view.set_hits(std::make_shared<slint::VectorModel<MediaCardRef>>(std::vector<MediaCardRef>{}));
-    view.set_loading(false);
-    view.set_error(slint::SharedString{});
-    view.set_active_index(-1);
-    view.set_visible(false);
+    view.invoke_clear();
 }
 
 std::optional<tidal::Track> SearchController::hit_track(std::string_view id) const

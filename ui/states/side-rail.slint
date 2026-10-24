@@ -1,0 +1,23 @@
+export global SideRail {
+    in-out property <bool> wanted: false;
+    in-out property <string> text;
+    in-out property <length> y;
+    in-out property <int> token: 0;
+
+    public function show(t: string, anchor-y: length) {
+        token += 1;
+        text = t;
+        self.y = anchor-y;
+        wanted = true;
+    }
+
+    public function hide(t: int) {
+        if (token == t) {
+            wanted = false;
+        }
+    }
+
+    public function dismiss() {
+        wanted = false;
+    }
+}

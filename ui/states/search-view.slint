@@ -1,0 +1,21 @@
+import { MediaCardRef } from "../models/index.slint";
+
+export global SearchView {
+    in-out property <string> query;
+    in-out property <[string]> suggestions;
+    in-out property <[MediaCardRef]> hits;
+    in-out property <int> active-index: -1;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+    in-out property <bool> visible: false;
+
+    public function clear() {
+        query = "";
+        suggestions = [];
+        hits = [];
+        active-index = -1;
+        loading = false;
+        error = "";
+        visible = false;
+    }
+}

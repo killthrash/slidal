@@ -54,11 +54,6 @@ std::string title_base(std::string_view title)
     return normalized(title_base_raw(title));
 }
 
-std::shared_ptr<slint::VectorModel<MediaCardRef>> empty_cards()
-{
-    return std::make_shared<slint::VectorModel<MediaCardRef>>(std::vector<MediaCardRef>{});
-}
-
 } // namespace
 
 AlbumController::AlbumController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
@@ -73,31 +68,10 @@ void AlbumController::open(std::string_view album_id)
     auto &view = window_->global<AlbumView>();
     window_->global<Navigation>().set_page(NavPage::Album);
 
+    view.invoke_clear();
     view.set_album_id(slint::SharedString{album_id});
     view.set_share_url(slint::SharedString{"https://tidal.com/album/" + std::string(album_id)});
     view.set_loading(true);
-    view.set_error(slint::SharedString{});
-    view.set_title(slint::SharedString{});
-    view.set_version(slint::SharedString{});
-    view.set_album_type(slint::SharedString{});
-    view.set_track_count(0);
-    view.set_duration_seconds(0);
-    view.set_disc_count(1);
-    view.set_release_date(slint::SharedString{});
-    view.set_copyright(slint::SharedString{});
-    view.set_label(slint::SharedString{});
-    view.set_is_favorite(false);
-    view.set_cover(slint::Image{});
-    view.set_songs(std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{}));
-    view.set_artists(std::make_shared<slint::VectorModel<ArtistRef>>(std::vector<ArtistRef>{}));
-    view.set_other_versions(empty_cards());
-    view.set_more_albums(empty_cards());
-    view.set_related_artists(empty_cards());
-    view.set_related_albums(empty_cards());
-    view.set_versions_loading(false);
-    view.set_more_albums_loading(false);
-    view.set_related_artists_loading(false);
-    view.set_related_albums_loading(false);
 
     tidal::Params params = {
         {"include", "items,items.artists,items.albums,artists,coverArt,providers"},

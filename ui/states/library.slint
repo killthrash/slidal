@@ -1,0 +1,13 @@
+import { FolderRef, PlaylistRef } from "../models/index.slint";
+
+export global Library {
+    in-out property <[PlaylistRef]> playlists;
+    in-out property <[FolderRef]> folders;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    callback toggle-track-favorite(int);
+    callback toggle-album-favorite();
+    callback toggle-artist-follow();
+    callback toggle-playlist-favorite();
+}
