@@ -23,6 +23,8 @@ using namespace slidal::tidal;
 
 namespace {
 
+constexpr int k_probe_row_size = 80;
+
 std::string fetch(const TokenStore &tokens, const Route &route,
                   const std::vector<std::pair<std::string, std::string>> &params)
 {
@@ -94,8 +96,8 @@ int probe_playlists()
 
     if (const auto snapshot = parse_library(root)) {
         for (const auto &playlist : snapshot->playlists)
-            std::printf("playlist %-40s cover_id='%s' owner='%s' artist_id=%d\n",
-                        playlist.title.c_str(), playlist.cover_id.c_str(),
+            std::printf("playlist %-40s cover='%s' owner='%s' artist_id=%d\n",
+                        playlist.title.c_str(), cover_url(playlist.cover, 160).c_str(),
                         playlist.owner_name.c_str(), playlist.owner_artist_id);
         for (const auto &folder : snapshot->folders)
             std::printf("folder   %-40s items=%d\n", folder.name.c_str(),
@@ -583,13 +585,13 @@ int probe_dynamic_page_parse(const std::string &page_type, const std::string &su
             if (item.is_track) {
                 std::printf("      track  %-38s album='%s' cover='%s' artists=%zu dur=%d\n",
                             item.track.title.c_str(), item.track.album.c_str(),
-                            item.track.cover_id.c_str(), item.track.artists.size(),
-                            item.track.duration);
+                            cover_url(item.track.cover, k_probe_row_size).c_str(),
+                            item.track.artists.size(), item.track.duration);
                 continue;
             }
             std::printf("      card   kind=%d %-34s sub='%s' cover='%s'\n", item.card.kind,
                         item.card.title.c_str(), item.card.subtitle.c_str(),
-                        item.card.cover_id.c_str());
+                        cover_url(item.card.cover, k_probe_row_size).c_str());
         }
     }
 
@@ -739,19 +741,21 @@ int probe_dynamic_cover_check(const std::string &page_type, const std::string &s
     int failures = 0;
     for (const auto &module : page->modules) {
         for (const auto &item : module.items) {
-            if (item.is_track || item.card.cover_id.empty())
+            if (item.is_track || item.card.cover.empty())
                 continue;
 
-            const std::string url = cover_url(item.card.cover_id, 160);
-            const auto response   = cpr::Get(cpr::Url{url}, cpr::Timeout{15000});
-            const bool ok         = response.status_code == 200 && !response.text.empty();
-            if (!ok)
-                ++failures;
+            for (const int size : {k_probe_row_size, 640}) {
+                const std::string url = cover_url(item.card.cover, size);
+                const auto response   = cpr::Get(cpr::Url{url}, cpr::Timeout{15000});
+                const bool ok         = response.status_code == 200 && !response.text.empty();
+                if (!ok)
+                    ++failures;
 
-            std::printf("%-28s kind=%d %-34s -> %ld %s\n", module.title.c_str(), item.card.kind,
-                        item.card.title.c_str(), response.status_code,
-                        ok ? "ok" : "FAIL");
-            std::this_thread::sleep_for(std::chrono::milliseconds(80));
+                std::printf("%-28s kind=%d %4dpx %-34s -> %ld %s\n", module.title.c_str(),
+                            item.card.kind, size, item.card.title.c_str(), response.status_code,
+                            ok ? "ok" : "FAIL");
+                std::this_thread::sleep_for(std::chrono::milliseconds(80));
+            }
         }
     }
 
@@ -862,29 +866,36 @@ int probe_url_selftest()
             check(false, "next_page_cursor no-cursor parse");
     }
 
-    check(cover_url("baf1bba0-e74f-471a-90ae-c8f623d376e3", 160)
-              == "https://resources.tidal.com/images/baf1bba0/e74f/471a/90ae/c8f623d376e3/160x160.jpg",
-          "cover_url UUID round-trip");
+    const auto variant = [](const char *href, int width) { return ArtworkFile{href, width}; };
 
-    check(cover_url("https://resources.tidal.com/images/abc/def/320x320.jpg", 160)
-              == "https://resources.tidal.com/images/abc/def/320x320.jpg",
-          "cover_url signed URL passthrough preserves bytes");
+    check(cover_url({variant("https://resources.tidal.com/images/a/b/160x160.jpg", 160),
+                     variant("https://resources.tidal.com/images/a/b/320x320.jpg", 320)}, 80)
+              == "https://resources.tidal.com/images/a/b/160x160.jpg",
+          "cover_url picks the smallest variant covering the request");
 
-    check(cover_url("HTTPS://resources.tidal.com/images/abc/def/320x320.jpg", 160)
-              == "HTTPS://resources.tidal.com/images/abc/def/320x320.jpg",
-          "cover_url uppercase-scheme signed URL accepted");
+    check(cover_url({variant("https://resources.tidal.com/images/a/b/160x160.jpg", 160),
+                     variant("https://resources.tidal.com/images/a/b/320x320.jpg", 320)}, 320)
+              == "https://resources.tidal.com/images/a/b/320x320.jpg",
+          "cover_url picks the exact variant when present");
 
-    check(cover_url("http://evil.com/x", 160).empty(),
-          "cover_url rejects http scheme");
+    check(cover_url({variant("https://resources.tidal.com/images/a/b/160x160.jpg", 160)}, 640)
+              == "https://resources.tidal.com/images/a/b/160x160.jpg",
+          "cover_url falls back to the largest variant");
 
-    check(cover_url("https://evil.com/x", 160).empty(),
-          "cover_url rejects non-tidal host");
+    check(cover_url({variant("https://evil.com/x.jpg", 80),
+                     variant("https://resources.tidal.com/images/a/b/160x160.jpg", 160)}, 80)
+              == "https://resources.tidal.com/images/a/b/160x160.jpg",
+          "cover_url skips untrusted variants");
 
-    check(cover_url("HTTPS://evil.com/x", 160).empty(),
-          "cover_url rejects uppercase-scheme non-tidal host");
+    check(cover_url({variant("http://resources.tidal.com/images/a/b/80x80.jpg", 80),
+                     variant("https://evil.com/x.jpg", 160)}, 80).empty(),
+          "cover_url rejects non-tidal variants");
 
-    check(cover_url("http://[invalid", 160).empty(),
-          "cover_url rejects malformed URL-like id");
+    check(cover_url({}, 160).empty(), "cover_url empty without variants");
+
+    check(cover_url({variant("https://resources.tidal.com/images/a/b/320x320.jpg", 0)}, 160)
+              == "https://resources.tidal.com/images/a/b/320x320.jpg",
+          "cover_url tolerates missing width metadata");
 
     check(slidal::url_extension("https://resources.tidal.com/images/abc/def/320x320.jpg") == ".jpg",
           "url_extension extracts extension from pathname");
@@ -1100,9 +1111,10 @@ int main(int argc, char **argv)
 
     if (const auto detail = parse_album_detail(root)) {
         for (std::size_t i = 0; i < detail->tracks.size() && i < 5; ++i)
-            std::printf("track %-40s album_id=%d album='%s' cover_id='%s'\n",
+            std::printf("track %-40s album_id=%d album='%s' cover='%s'\n",
                         detail->tracks[i].title.c_str(), detail->tracks[i].album_id,
-                        detail->tracks[i].album.c_str(), detail->tracks[i].cover_id.c_str());
+                        detail->tracks[i].album.c_str(),
+                        cover_url(detail->tracks[i].cover, k_probe_row_size).c_str());
     }
 
     return 0;

@@ -11,6 +11,8 @@
 
 namespace slidal {
 
+inline constexpr int k_song_cover_size = 80;
+
 inline ArtistRef to_artist_ref(const tidal::TrackArtist &artist)
 {
     return ArtistRef{artist.id, slint::SharedString{artist.name}};
@@ -42,7 +44,7 @@ inline Song to_song(const tidal::Track &track, bool favorited = false)
     song.track.artists      = std::make_shared<slint::VectorModel<ArtistRef>>(std::move(artists));
     song.track.album        = slint::SharedString{track.album};
     song.track.album_id     = track.album_id;
-    song.track.cover_id     = slint::SharedString{track.cover_id};
+    song.track.cover_url    = slint::SharedString{tidal::cover_url(track.cover, k_song_cover_size)};
     song.track.duration     = track.duration;
     song.track.is_explicit     = track.is_explicit;
     song.track.is_dolby_atmos  = track.is_dolby_atmos;

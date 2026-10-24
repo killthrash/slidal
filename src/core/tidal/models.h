@@ -14,7 +14,7 @@ struct Playlist {
     std::string id;
     std::string title;
     std::string description;
-    std::string cover_id;
+    std::vector<ArtworkFile> cover;
     std::string owner_name;
     std::string owner_id;
     int owner_artist_id{0};
@@ -51,7 +51,7 @@ struct Track {
     std::vector<TrackArtist> artists;
     std::string album;
     int album_id{0};
-    std::string cover_id;
+    std::vector<ArtworkFile> cover;
     int duration{0};
     bool is_explicit{false};
     bool is_dolby_atmos{false};
@@ -70,7 +70,7 @@ struct Album {
     std::string title;
     std::string version;
     std::string album_type;
-    std::string cover_id;
+    std::vector<ArtworkFile> cover;
     std::string release_date;
     std::string copyright;
     int number_of_items{0};
@@ -93,7 +93,7 @@ struct Artist {
     std::string id;
     std::string name;
     int number_of_followers{0};
-    std::string cover_id;
+    std::vector<ArtworkFile> cover;
 
     [[nodiscard]] static Artist from_v2(simdjson::dom::element resource,
                                         const IncludedMap &included);
@@ -110,7 +110,7 @@ struct MediaCard {
     std::string id;
     std::string title;
     std::string subtitle;
-    std::string cover_id;
+    std::vector<ArtworkFile> cover;
     std::string album_type;
     int artist_id{0};
     MediaCardKind kind{MediaCardKind::album};

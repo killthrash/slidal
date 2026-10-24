@@ -203,7 +203,7 @@ void SearchController::apply_main(tidal::SearchResults results, std::uint64_t ge
     auto song_model = std::make_shared<slint::VectorModel<Song>>(std::move(songs));
 
     for (std::size_t index = 0; index < results.tracks.size(); ++index) {
-        const std::string url = tidal::cover_url(results.tracks[index].cover_id, k_card_cover_size);
+        const std::string url = tidal::cover_url(results.tracks[index].cover, k_card_cover_size);
         if (url.empty())
             continue;
 
@@ -252,7 +252,7 @@ void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t gener
     }
 
     MediaCardRef row      = card_ref(card);
-    const std::string url = tidal::cover_url(card.cover_id, k_card_cover_size);
+    const std::string url = tidal::cover_url(card.cover, k_card_cover_size);
     if (!url.empty())
         row.cover = covers_.get(url);
     view.set_top_result(row);
@@ -290,7 +290,7 @@ SearchController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t
     auto model = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
 
     for (std::size_t index = 0; index < cards.size(); ++index) {
-        const std::string url = tidal::cover_url(cards[index].cover_id, k_card_cover_size);
+        const std::string url = tidal::cover_url(cards[index].cover, k_card_cover_size);
         if (url.empty())
             continue;
 

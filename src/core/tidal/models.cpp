@@ -62,7 +62,7 @@ MediaCard album_card(simdjson::dom::element resource, const IncludedMap &include
         release_date    = json::str(*attributes, "releaseDate");
     }
 
-    card.cover_id = artwork_id(resource, "coverArt", included);
+    card.cover = artwork_files(resource, "coverArt", included);
 
     if (const auto artist = relationship_first(resource, "artists", included)) {
         card.artist_id = numeric_id(json::str(*artist, "id"));
@@ -84,7 +84,7 @@ MediaCard artist_card(simdjson::dom::element resource, const IncludedMap &includ
     card.kind = MediaCardKind::artist;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "name");
-    card.cover_id = artwork_id(resource, "profileArt", included);
+    card.cover = artwork_files(resource, "profileArt", included);
     card.subtitle = "Artist";
     if (card.title.empty())
         card.title = "Unknown Artist";
@@ -98,7 +98,7 @@ MediaCard playlist_card(simdjson::dom::element resource, const IncludedMap &incl
     card.kind = MediaCardKind::playlist;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "name");
-    card.cover_id = artwork_id(resource, "coverArt", included);
+    card.cover = artwork_files(resource, "coverArt", included);
     card.subtitle = "Playlist";
     if (card.title.empty())
         card.title = "Untitled Playlist";
@@ -121,7 +121,7 @@ MediaCard track_card(simdjson::dom::element resource, const IncludedMap &include
         card.subtitle = "Song";
 
     if (const auto album = relationship_first(resource, "albums", included))
-        card.cover_id = artwork_id(*album, "coverArt", included);
+        card.cover = artwork_files(*album, "coverArt", included);
 
     if (card.title.empty())
         card.title = "Unknown Track";
@@ -205,7 +205,7 @@ Playlist Playlist::from_v2(simdjson::dom::element resource, const IncludedMap &i
     if (playlist.share_url.empty())
         playlist.share_url = "https://listen.tidal.com/playlist/" + playlist.id;
 
-    playlist.cover_id = artwork_id(resource, "coverArt", included);
+    playlist.cover = artwork_files(resource, "coverArt", included);
     playlist.owner_id = relationship_reference_id(resource, "owners");
 
     if (const auto owner = relationship_first(resource, "ownerProfiles", included)) {
@@ -265,7 +265,7 @@ Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &include
         track.album_id = numeric_id(json::str(*album, "id"));
         if (const auto attributes = json::field(*album, "attributes"))
             track.album = json::str(*attributes, "title");
-        track.cover_id = artwork_id(*album, "coverArt", included);
+        track.cover = artwork_files(*album, "coverArt", included);
     }
 
     if (track.title.empty())
@@ -295,7 +295,7 @@ Album Album::from_v2(simdjson::dom::element resource, const IncludedMap &include
 
     if (album.number_of_volumes < 1)
         album.number_of_volumes = 1;
-    album.cover_id = artwork_id(resource, "coverArt", included);
+    album.cover = artwork_files(resource, "coverArt", included);
     if (album.title.empty())
         album.title = "Unknown Album";
 
@@ -313,7 +313,7 @@ Artist Artist::from_v2(simdjson::dom::element resource, const IncludedMap &inclu
             static_cast<int>(json::integer(*attributes, "numberOfFollowers"));
     }
 
-    artist.cover_id = artwork_id(resource, "profileArt", included);
+    artist.cover = artwork_files(resource, "profileArt", included);
     if (artist.name.empty())
         artist.name = "Unknown Artist";
 
@@ -435,8 +435,8 @@ std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
             track.album_id = numeric_id(detail.album.id);
         if (track.album.empty())
             track.album = detail.album.title;
-        if (track.cover_id.empty())
-            track.cover_id = detail.album.cover_id;
+        if (track.cover.empty())
+            track.cover = detail.album.cover;
     }
 
     return detail;

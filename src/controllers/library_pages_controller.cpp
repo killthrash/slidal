@@ -12,7 +12,6 @@ namespace slidal {
 
 namespace {
 
-constexpr int k_song_cover_size  = 80;
 constexpr int k_card_cover_size  = 160;
 
 std::string to_lower(std::string text)
@@ -132,7 +131,7 @@ void LibraryPagesController::attach_song_covers(std::size_t first_row)
 {
     for (std::size_t index = first_row; index < tracks_model_->row_count(); ++index) {
         const Song row = tracks_model_->row_data(index).value();
-        const std::string url = tidal::cover_url(row.track.cover_id, k_song_cover_size);
+        const std::string url{row.track.cover_url};
         if (url.empty() || row.cover.size().width > 0)
             continue;
 
@@ -341,7 +340,7 @@ void LibraryPagesController::apply_snapshot(ViewKind kind, tidal::LibrarySnapsho
         card.title    = playlist.title;
         card.subtitle = playlist.owner_name.empty() ? track_count_text(playlist.number_of_items)
                                                     : playlist.owner_name;
-        card.cover_id = playlist.cover_id;
+        card.cover = playlist.cover;
         card.kind = tidal::MediaCardKind::playlist;
         cards.push_back(std::move(card));
     }
@@ -381,7 +380,7 @@ void LibraryPagesController::publish_cards(ViewKind kind)
             slint::SharedString{card.id},
             slint::SharedString{card.title},
             slint::SharedString{card.subtitle},
-            covers_.get(tidal::cover_url(card.cover_id, k_card_cover_size)),
+            covers_.get(tidal::cover_url(card.cover, k_card_cover_size)),
             to_media_kind(card.kind),
         });
     }
@@ -414,7 +413,7 @@ void LibraryPagesController::reset_cards(ViewKind kind)
 void LibraryPagesController::schedule_cover_patches(ViewKind kind)
 {
     for (const auto &card : view_for(kind).all) {
-        const std::string url = tidal::cover_url(card.cover_id, k_card_cover_size);
+        const std::string url = tidal::cover_url(card.cover, k_card_cover_size);
         if (url.empty() || covers_.get(url).size().width > 0)
             continue;
 

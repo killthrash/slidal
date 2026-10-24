@@ -16,8 +16,6 @@ namespace slidal {
 
 namespace {
 
-constexpr int k_song_cover_size = 80;
-
 std::optional<std::string> parse_user_id(simdjson::dom::element root)
 {
     const auto data = tidal::json::field(root, "data");
@@ -31,7 +29,7 @@ std::optional<std::string> parse_user_id(simdjson::dom::element root)
 
 slint::Image load_cover(CoverLoader &covers, const tidal::Playlist &playlist, int size)
 {
-    return covers.get(tidal::cover_url(playlist.cover_id, size));
+    return covers.get(tidal::cover_url(playlist.cover, size));
 }
 
 std::shared_ptr<slint::VectorModel<Song>> songs_model(std::vector<Song> songs)
@@ -144,7 +142,7 @@ void LibraryController::apply(tidal::LibrarySnapshot snapshot)
     auto model = std::make_shared<slint::VectorModel<PlaylistRef>>(std::move(rows));
 
     for (std::size_t index = 0; index < playlists_.size(); ++index) {
-        const std::string url = tidal::cover_url(playlists_[index].cover_id, 160);
+        const std::string url = tidal::cover_url(playlists_[index].cover, 160);
         if (url.empty() || load_cover(covers_, playlists_[index], 160).size().width > 0)
             continue;
 
@@ -237,7 +235,7 @@ void LibraryController::apply_playlist(const tidal::Playlist &playlist, std::uin
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::playlist, playlist.id));
     view.set_error(slint::SharedString{});
 
-    const std::string url = tidal::cover_url(playlist.cover_id, 640);
+    const std::string url = tidal::cover_url(playlist.cover, 640);
     view.set_cover(covers_.get(url));
     if (!url.empty() && covers_.get(url).size().width == 0) {
         covers_.when_ready(url,
@@ -324,8 +322,8 @@ void LibraryController::attach_covers(const std::shared_ptr<slint::VectorModel<S
                                      std::size_t first_row, std::uint64_t generation)
 {
     for (std::size_t index = first_row; index < model->row_count(); ++index) {
-        const Song row      = model->row_data(index).value();
-        const std::string url = tidal::cover_url(row.track.cover_id, k_song_cover_size);
+        const Song row = model->row_data(index).value();
+        const std::string url{row.track.cover_url};
         if (url.empty() || row.cover.size().width > 0)
             continue;
 

@@ -2,7 +2,8 @@
 #include "url_policy.h"
 
 #include <ada.h>
-#include <algorithm>
+
+#include <utility>
 
 namespace slidal::tidal {
 
@@ -66,85 +67,63 @@ std::string relationship_reference_id(simdjson::dom::element resource,
     return json::str(*reference, "id");
 }
 
-std::string artwork_files_href(simdjson::dom::element artwork_resource)
+std::vector<ArtworkFile> artwork_files(simdjson::dom::element resource,
+                                       std::string_view relationship, const IncludedMap &map)
 {
-    const auto attributes = json::field(artwork_resource, "attributes");
+    std::vector<ArtworkFile> files;
+
+    const auto artwork = relationship_first(resource, relationship, map);
+    if (!artwork)
+        return files;
+
+    const auto attributes = json::field(*artwork, "attributes");
     if (!attributes)
-        return {};
-    const auto files = json::array(*attributes, "files");
-    if (!files)
-        return {};
+        return files;
+    const auto entries = json::array(*attributes, "files");
+    if (!entries)
+        return files;
 
-    std::string first_href;
-    for (auto file : *files) {
-        const std::string href = json::str(file, "href");
-        if (href.empty())
+    for (auto entry : *entries) {
+        ArtworkFile file;
+        file.href = json::str(entry, "href");
+        if (file.href.empty())
             continue;
-        if (first_href.empty())
-            first_href = href;
-        if (const auto meta = json::field(file, "meta"); meta && json::integer(*meta, "width") == 160)
-            return href;
+        if (const auto meta = json::field(entry, "meta"))
+            file.width = static_cast<int>(json::integer(*meta, "width"));
+        files.push_back(std::move(file));
     }
-    return first_href;
+
+    return files;
 }
 
-std::string artwork_id(simdjson::dom::element resource, std::string_view relationship,
-                       const IncludedMap &map)
+std::string cover_url(const std::vector<ArtworkFile> &files, int size)
 {
-    std::string reference_id;
-    if (const auto relationships = json::field(resource, "relationships")) {
-        if (const auto relation = json::field(*relationships, relationship)) {
-            if (const auto data = json::array(*relation, "data")) {
-                if (const auto reference = json::first(*data))
-                    reference_id = json::str(*reference, "id");
-            }
-        }
-    }
+    const ArtworkFile *smallest_fit = nullptr;
+    const ArtworkFile *largest      = nullptr;
+    const ArtworkFile *first        = nullptr;
 
-    if (const auto artwork = relationship_first(resource, relationship, map)) {
-        const std::string href = artwork_files_href(*artwork);
-        if (!href.empty()) {
-            auto parsed = ada::parse<ada::url_aggregator>(href);
-            if (parsed) {
-                constexpr std::string_view prefix = "/images/";
-                const std::string_view path = parsed->get_pathname();
-                if (parsed->get_hostname() == "resources.tidal.com" && path.starts_with(prefix)) {
-                    const auto last_slash = path.rfind('/');
-                    if (last_slash != std::string_view::npos && last_slash > prefix.size()) {
-                        std::string id{path.substr(prefix.size(), last_slash - prefix.size())};
-                        std::replace(id.begin(), id.end(), '/', '-');
-                        if (!id.empty())
-                            return id;
-                    }
-                } else if (is_trusted_tidal_url(*parsed)) {
-                    return href;
-                }
-            }
-        }
-    }
-
-    return reference_id;
-}
-
-std::string cover_url(std::string_view id, int size)
-{
-    if (id.empty())
-        return {};
-
-    if (ada::can_parse(id)) {
-        auto url = ada::parse<ada::url_aggregator>(id);
+    for (const auto &file : files) {
+        if (file.href.empty())
+            continue;
+        auto url = ada::parse<ada::url_aggregator>(file.href);
         if (!url || !is_trusted_tidal_url(*url))
-            return {};
-        return std::string{id};
+            continue;
+
+        if (!first)
+            first = &file;
+        if (file.width <= 0)
+            continue;
+        if (!largest || file.width > largest->width)
+            largest = &file;
+        if (file.width >= size && (!smallest_fit || file.width < smallest_fit->width))
+            smallest_fit = &file;
     }
 
-    if (id.find("://") != std::string_view::npos)
-        return {};
-
-    std::string path{id};
-    std::replace(path.begin(), path.end(), '-', '/');
-    return "https://resources.tidal.com/images/" + path + "/" + std::to_string(size) + "x" +
-           std::to_string(size) + ".jpg";
+    if (smallest_fit)
+        return smallest_fit->href;
+    if (largest)
+        return largest->href;
+    return first ? first->href : std::string{};
 }
 
 int iso_duration_seconds(std::string_view iso)

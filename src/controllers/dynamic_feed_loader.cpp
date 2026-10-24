@@ -250,7 +250,7 @@ DynamicFeedLoader::build_modules(const std::vector<tidal::DynamicModule> &module
                 entry.track_index = static_cast<int>(tracks.size());
                 entry.song        = to_song(item.track);
 
-                const std::string url = tidal::cover_url(item.track.cover_id, k_row_cover_size);
+                const std::string url = tidal::cover_url(item.track.cover, k_row_cover_size);
                 local_pending.push_back({0, entries.size(), CoverTarget::entry, url});
                 local_pending.push_back({0, tracks.size(), CoverTarget::track, url});
 
@@ -269,13 +269,13 @@ DynamicFeedLoader::build_modules(const std::vector<tidal::DynamicModule> &module
                 entry.track_index = 0;
 
                 local_pending.push_back({0, entries.size(), CoverTarget::entry,
-                                         tidal::cover_url(item.card.cover_id, k_row_cover_size)});
+                                         tidal::cover_url(item.card.cover, k_row_cover_size)});
                 entries.push_back(std::move(entry));
                 continue;
             }
 
             local_pending.push_back({0, cards.size(), CoverTarget::card,
-                                     tidal::cover_url(item.card.cover_id, k_card_cover_size)});
+                                     tidal::cover_url(item.card.cover, k_card_cover_size)});
             cards.push_back(to_card_ref(item.card));
         }
 

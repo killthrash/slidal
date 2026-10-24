@@ -18,6 +18,8 @@ namespace slidal {
 
 namespace {
 
+constexpr int k_song_cover_size = 80;
+
 constexpr std::uint64_t k_restart_threshold_ms = 3000;
 constexpr std::uint64_t k_prefetch_remaining_ms = 30000;
 constexpr std::size_t k_history_limit = 50;
@@ -81,7 +83,7 @@ Track ui_track(const tidal::Track &track)
     row.artists       = std::make_shared<slint::VectorModel<ArtistRef>>(std::move(artists));
     row.album         = slint::SharedString{track.album};
     row.album_id      = track.album_id;
-    row.cover_id      = slint::SharedString{track.cover_id};
+    row.cover_url     = slint::SharedString{tidal::cover_url(track.cover, k_song_cover_size)};
     row.duration      = track.duration;
     row.is_explicit     = track.is_explicit;
     row.is_dolby_atmos  = track.is_dolby_atmos;
@@ -95,7 +97,7 @@ Song queue_song(const CoverLoader &covers, const Track &track)
 {
     Song song;
     song.track = track;
-    song.cover = covers.get(tidal::cover_url(track.cover_id, 80));
+    song.cover = covers.get(track.cover_url);
     return song;
 }
 
@@ -518,7 +520,7 @@ void PlayerController::update_queue_runtime()
 void PlayerController::request_cover(std::shared_ptr<slint::VectorModel<Song>> model,
                                      const Track &track, std::size_t index)
 {
-    const std::string url = tidal::cover_url(track.cover_id, 80);
+    const std::string url{track.cover_url};
     if (url.empty())
         return;
 
@@ -720,7 +722,7 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
     player.set_progress(0);
     pending_quality_label_.clear();
 
-    const std::string url = tidal::cover_url(track.cover_id, 80);
+    const std::string url{track.cover_url};
     if (url.empty()) {
         player.set_cover(slint::Image());
         return;

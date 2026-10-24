@@ -18,7 +18,6 @@ namespace {
 
 constexpr int k_artist_cover_size = 480;
 constexpr int k_card_cover_size   = 160;
-constexpr int k_song_cover_size   = 80;
 constexpr std::size_t k_top_tracks_cap  = 10;
 constexpr std::size_t k_shelf_cap       = 25;
 constexpr std::size_t k_album_pages_cap = 10;
@@ -121,7 +120,7 @@ void ArtistController::apply_detail(tidal::ArtistDetail detail, std::uint64_t ge
     view.set_biography_short(slint::SharedString{preview});
     view.set_biography_expandable(biography_expandable);
 
-    const std::string url = tidal::cover_url(detail.artist.cover_id, k_artist_cover_size);
+    const std::string url = tidal::cover_url(detail.artist.cover, k_artist_cover_size);
     view.set_portrait(covers_.get(url));
     if (!url.empty() && covers_.get(url).size().width == 0) {
         covers_.when_ready(url,
@@ -337,7 +336,7 @@ ArtistController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t
     auto model = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
 
     for (std::size_t index = 0; index < cards.size(); ++index) {
-        const std::string url = tidal::cover_url(cards[index].cover_id, k_card_cover_size);
+        const std::string url = tidal::cover_url(cards[index].cover, k_card_cover_size);
         if (url.empty())
             continue;
 
@@ -381,7 +380,7 @@ void ArtistController::attach_covers(const std::shared_ptr<slint::VectorModel<So
 {
     for (std::size_t index = first_row; index < model->row_count(); ++index) {
         const Song row = model->row_data(index).value();
-        const std::string url = tidal::cover_url(row.track.cover_id, k_song_cover_size);
+        const std::string url{row.track.cover_url};
         if (url.empty() || row.cover.size().width > 0)
             continue;
 

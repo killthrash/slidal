@@ -8,6 +8,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace slidal::tidal {
 
@@ -26,13 +27,16 @@ using IncludedMap = std::unordered_map<std::string, simdjson::dom::element>;
 [[nodiscard]] std::string relationship_reference_id(simdjson::dom::element resource,
                                                     std::string_view relationship);
 
-[[nodiscard]] std::string artwork_files_href(simdjson::dom::element artwork_resource);
+struct ArtworkFile {
+    std::string href;
+    int width{0};
+};
 
-[[nodiscard]] std::string artwork_id(simdjson::dom::element resource,
-                                     std::string_view relationship,
-                                     const IncludedMap &map);
+[[nodiscard]] std::vector<ArtworkFile> artwork_files(simdjson::dom::element resource,
+                                                     std::string_view relationship,
+                                                     const IncludedMap &map);
 
-[[nodiscard]] std::string cover_url(std::string_view id, int size);
+[[nodiscard]] std::string cover_url(const std::vector<ArtworkFile> &files, int size);
 
 [[nodiscard]] int iso_duration_seconds(std::string_view iso);
 

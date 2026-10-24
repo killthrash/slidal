@@ -130,7 +130,7 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
         artists.push_back(to_artist_ref(artist));
     view.set_artists(std::make_shared<slint::VectorModel<ArtistRef>>(std::move(artists)));
 
-    const std::string url = tidal::cover_url(detail.album.cover_id, k_album_cover_size);
+    const std::string url = tidal::cover_url(detail.album.cover, k_album_cover_size);
     view.set_cover(covers_.get(url));
     if (!url.empty() && covers_.get(url).size().width == 0) {
         covers_.when_ready(url,
@@ -322,7 +322,7 @@ AlbumController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t 
     auto model = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
 
     for (std::size_t index = 0; index < cards.size(); ++index) {
-        const std::string url = tidal::cover_url(cards[index].cover_id, k_card_cover_size);
+        const std::string url = tidal::cover_url(cards[index].cover, k_card_cover_size);
         if (url.empty())
             continue;
 
