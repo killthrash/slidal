@@ -189,16 +189,17 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         case SidebarSection::Settings: open_entry({NavEntry::Settings}, true); break;
         }
     });
-    window_->on_open_album([this](int album_id) {
+    auto &nav = window_->global<Navigation>();
+    nav.on_open_album([this](int album_id) {
         open_entry({NavEntry::Album, std::to_string(album_id)}, true);
     });
-    window_->on_open_artist([this](int artist_id) {
+    nav.on_open_artist([this](int artist_id) {
         open_entry({NavEntry::Artist, std::to_string(artist_id)}, true);
     });
-    window_->on_open_artist_top_tracks([this] {
+    nav.on_open_artist_top_tracks([this] {
         open_entry({NavEntry::ArtistTopTracks, std::string{window_->global<ArtistView>().get_artist_id()}}, true);
     });
-    window_->on_open_card([this](MediaKind kind, const slint::SharedString &id) {
+    nav.on_open_card([this](MediaKind kind, const slint::SharedString &id) {
         switch (kind) {
         case MediaKind::Album: open_entry({NavEntry::Album, std::string{id}}, true); break;
         case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
@@ -207,6 +208,16 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         case MediaKind::Track:
         case MediaKind::None: break;
         }
+    });
+    nav.on_open_search_results(
+        [this](const slint::SharedString &query) {
+            open_entry({NavEntry::Search, std::string{query}}, true);
+        });
+    nav.on_open_library([this](LibrarySection section) {
+        open_entry({NavEntry::LibraryCollection, {}, section}, true);
+    });
+    nav.on_open_playlist([this](const slint::SharedString &id) {
+        open_entry({NavEntry::Playlist, std::string{id}}, true);
     });
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
@@ -224,13 +235,6 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         case MediaKind::None: break;
         }
     });
-    window_->on_open_search_results(
-        [this](const slint::SharedString &query) {
-            open_entry({NavEntry::Search, std::string{query}}, true);
-        });
-    window_->on_open_library([this](LibrarySection section) {
-        open_entry({NavEntry::LibraryCollection, {}, section}, true);
-    });
     window_->on_move_playlist_to_folder(
         [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
             playlists_.move_to_folder(std::string{playlist_id}, std::string{folder_id});
@@ -239,25 +243,23 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
             playlists_.remove_from_folder(std::string{playlist_id}, std::string{folder_id});
         });
-    window_->on_open_playlist([this](const slint::SharedString &id) {
-        open_entry({NavEntry::Playlist, std::string{id}}, true);
-    });
-    window_->global<Navigation>().on_back([this] { dismiss_search(); go_back(); });
-    window_->global<Navigation>().on_forward([this] { dismiss_search(); go_forward(); });
-    window_->on_toggle_track_favorite([this](int track_id) {
+    nav.on_back([this] { dismiss_search(); go_back(); });
+    nav.on_forward([this] { dismiss_search(); go_forward(); });
+    auto &library_view = window_->global<Library>();
+    library_view.on_toggle_track_favorite([this](int track_id) {
         favorites_.toggle(tidal::fav_kind::track, std::to_string(track_id), favorite_done());
     });
-    window_->on_toggle_album_favorite([this] {
+    library_view.on_toggle_album_favorite([this] {
         favorites_.toggle(tidal::fav_kind::album,
                           std::string{window_->global<AlbumView>().get_album_id()},
                           favorite_done());
     });
-    window_->on_toggle_artist_follow([this] {
+    library_view.on_toggle_artist_follow([this] {
         favorites_.toggle(tidal::fav_kind::artist,
                           std::string{window_->global<ArtistView>().get_artist_id()},
                           favorite_done());
     });
-    window_->on_toggle_playlist_favorite([this] {
+    library_view.on_toggle_playlist_favorite([this] {
         favorites_.toggle(tidal::fav_kind::playlist,
                           std::string{window_->global<PlaylistView>().get_playlist_id()},
                           favorite_done());

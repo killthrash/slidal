@@ -1,36 +1,5 @@
-import { ArtistRef, Song, Track, PlayContext, MediaCardRef, HomeRowRef, HomeModuleRef, PlaylistRef, FolderRef } from "models.slint";
-import { ThemeColors, ThemeKind } from "themes/types.slint";
-
-export { ArtistRef, Song, Track, PlayContext }
-
-export struct ThemeItem {
-    title: string = "",
-    description: string = "",
-    preview: ThemeColors,
-    kind: ThemeKind,
-}
-
-export struct LyricRow {
-    time-ms: int,
-    text: string,
-    is-gap: bool,
-}
-
-export enum NavPage {
-    home, explore, uploads, playlist, album, artist, artist-top-tracks,
-    search, library-tracks, library-albums, library-profiles,
-    library-playlists, folder, settings,
-}
-
-export enum LibrarySection { tracks, albums, profiles, playlists }
-
-export enum SidebarSection { music, explore, uploads, settings }
-
-export enum PlaylistEditorMode { create, edit, create-folder }
-
-export enum StreamingQuality { low, high, lossless, hi-res-lossless }
-
-export enum RepeatMode { off, all, one }
+import { ArtistRef, FolderRef, HomeModuleRef, LyricRow, MediaCardRef, PlayContext, PlaylistRef, Song, Track } from "models/index.slint";
+import { LibrarySection, MediaKind, NavPage, PlaylistEditorMode, RepeatMode, StreamingQuality } from "enums/index.slint";
 
 export global Lyrics {
     in-out property <bool> visible: false;
@@ -48,6 +17,11 @@ export global Library {
     in-out property <[FolderRef]> folders;
     in-out property <bool> loading: false;
     in-out property <string> error;
+
+    callback toggle-track-favorite(int);
+    callback toggle-album-favorite();
+    callback toggle-artist-follow();
+    callback toggle-playlist-favorite();
 }
 
 export global Navigation {
@@ -56,6 +30,13 @@ export global Navigation {
     in-out property <bool> can-go-forward: false;
     callback back();
     callback forward();
+    callback open-album(int);
+    callback open-artist(int);
+    callback open-artist-top-tracks();
+    callback open-playlist(string);
+    callback open-card(MediaKind, string);
+    callback open-library(LibrarySection);
+    callback open-search-results(string);
 }
 
 export global Player {
@@ -88,7 +69,6 @@ export global Player {
     callback toggle-mute;
     callback seek(float);
     callback volume-changed(int);
-    callback toggle-favorite;
     callback share-track(int);
     callback play-next(Song);
     callback add-to-queue(Song);
@@ -98,6 +78,7 @@ export global Player {
     callback queue-jump(int);
     callback queue-remove(int);
     callback queue-clear();
+    callback queue-panel-opened();
 }
 
 export global AlbumView {

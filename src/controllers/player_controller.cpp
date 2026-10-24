@@ -21,6 +21,7 @@ namespace {
 constexpr std::uint64_t k_restart_threshold_ms = 3000;
 constexpr std::uint64_t k_prefetch_remaining_ms = 30000;
 constexpr std::size_t k_history_limit = 50;
+constexpr std::size_t k_queue_cover_hydrate_limit = 200;
 constexpr int k_max_consecutive_failures = 3;
 
 std::unique_ptr<audio::AudioDecoder> make_decoder(const tidal::ResolvedTrack &resolved)
@@ -90,6 +91,14 @@ Track ui_track(const tidal::Track &track)
     return row;
 }
 
+Song queue_song(const CoverLoader &covers, const Track &track)
+{
+    Song song;
+    song.track = track;
+    song.cover = covers.get(tidal::cover_url(track.cover_id, 80));
+    return song;
+}
+
 } // namespace
 
 PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
@@ -107,6 +116,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
 
     player.set_queue(queue_model_);
     player.set_history(history_model_);
+    player.on_queue_panel_opened([this] { hydrate_queue_covers(); });
 
     player.on_play_context(
         [this](std::shared_ptr<slint::Model<Song>> songs, int index, const PlayContext &context)
@@ -153,17 +163,6 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             engine_.set_volume(muted_ ? 0.0f : volume / 100.0f);
             settings_.set_volume(volume);
         });
-    player.on_toggle_favorite(
-        [this]
-        {
-            favorites_.toggle(tidal::fav_kind::track,
-                              std::to_string(window_->global<Player>().get_current_track().id),
-                              [this](std::optional<tidal::Error> error)
-                              {
-                                  if (error)
-                                      notify_favorite_failure(*error);
-                              });
-        });
     player.on_share_track(
         [this](int track_id)
         {
@@ -178,15 +177,16 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             invalidate_prefetch();
             queue_.insert(queue_.begin(), song.track);
             ++manual_count_;
-            sync_queue_model();
+            insert_queue_rows(0, 1);
         });
     player.on_add_to_queue(
         [this](const Song &song)
         {
             invalidate_prefetch();
+            const auto index = static_cast<std::size_t>(manual_count_);
             queue_.insert(queue_.begin() + manual_count_, song.track);
             ++manual_count_;
-            sync_queue_model();
+            insert_queue_rows(index, 1);
         });
     player.on_add_songs_to_queue(
         [this](std::shared_ptr<slint::Model<Song>> songs)
@@ -195,12 +195,16 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                 return;
             const int count = static_cast<int>(songs->row_count());
             invalidate_prefetch();
+            const auto index = static_cast<std::size_t>(manual_count_);
+            std::size_t inserted = 0;
             queue_.reserve(queue_.size() + static_cast<std::size_t>(count));
             for (int i = 0; i < count; ++i)
-                if (const auto song = songs->row_data(static_cast<std::size_t>(i)))
+                if (const auto song = songs->row_data(static_cast<std::size_t>(i))) {
                     queue_.insert(queue_.begin() + manual_count_, song->track);
+                    ++inserted;
+                }
             manual_count_ += count;
-            sync_queue_model();
+            insert_queue_rows(index, inserted);
         });
     player.on_play_history([this](int position) { play_history(position); });
     player.on_queue_jump([this](int position) { play_queue_index(position); });
@@ -212,7 +216,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             if (position < 0 || static_cast<std::size_t>(position) >= history_.size())
                 return;
             history_.erase(history_.begin() + position);
-            sync_queue_model();
+            sync_history_model();
         });
 
     engine_.set_volume(volume_ / 100.0f);
@@ -266,6 +270,7 @@ void PlayerController::play_context(std::shared_ptr<slint::Model<Song>> songs, i
     if (shuffled_)
         std::shuffle(queue_.begin(), queue_.end(), random_);
 
+    rebuild_queue_model();
     player.set_queue_context(context);
     start_track(clicked->track);
 }
@@ -280,6 +285,7 @@ void PlayerController::play_track(const tidal::Track &track)
     preceding_.clear();
     context_full_.assign(1, ui_track(track));
     manual_count_ = 0;
+    rebuild_queue_model();
     window_->global<Player>().set_queue_context(PlayContext{});
     start_track(ui_track(track));
 }
@@ -292,13 +298,13 @@ void PlayerController::play_queue_index(int position)
     invalidate_prefetch();
     const auto index = static_cast<std::size_t>(position);
     const Track track = queue_[index];
-    if (manual_count_ > 0 && static_cast<std::size_t>(manual_count_) > index) {
-        queue_.erase(queue_.begin() + index);
+    const bool manual = manual_count_ > 0 && static_cast<std::size_t>(manual_count_) > index;
+    const auto first = manual ? index : static_cast<std::size_t>(manual_count_);
+    const auto count = index - first + 1;
+    queue_.erase(queue_.begin() + first, queue_.begin() + index + 1);
+    if (manual)
         --manual_count_;
-    } else {
-        queue_.erase(queue_.begin() + manual_count_, queue_.begin() + index);
-        queue_.erase(queue_.begin() + manual_count_);
-    }
+    remove_queue_rows(first, count);
     if (has_current())
         push_history(current_track());
     start_track(track);
@@ -325,7 +331,7 @@ void PlayerController::start_track(const Track &track)
     prefetch_in_flight_ = false;
     apply_track(track, generation_);
     resolve(track.id, settings_.get().streaming_quality, generation_);
-    sync_queue_model();
+    sync_history_model();
 }
 
 void PlayerController::begin_track_from_queue_front()
@@ -334,6 +340,7 @@ void PlayerController::begin_track_from_queue_front()
     queue_.erase(queue_.begin());
     if (manual_count_ > 0)
         --manual_count_;
+    remove_queue_rows(0, 1);
     if (has_current())
         push_history(current_track());
     start_track(track);
@@ -344,6 +351,7 @@ void PlayerController::refill_context()
     queue_.insert(queue_.end(), context_full_.begin(), context_full_.end());
     if (shuffled_)
         std::shuffle(queue_.begin() + manual_count_, queue_.end(), random_);
+    rebuild_queue_model();
 }
 
 void PlayerController::remove_context_track(int track_id)
@@ -384,7 +392,9 @@ void PlayerController::go_back()
         return;
 
     invalidate_prefetch();
+    const auto index = static_cast<std::size_t>(manual_count_);
     queue_.insert(queue_.begin() + manual_count_, current_track());
+    insert_queue_rows(index, 1);
     start_track(track);
 }
 
@@ -418,7 +428,7 @@ void PlayerController::queue_remove(int position)
         --manual_count_;
     else
         remove_context_track(track.id);
-    sync_queue_model();
+    remove_queue_rows(index, 1);
 }
 
 void PlayerController::queue_clear()
@@ -431,7 +441,8 @@ void PlayerController::queue_clear()
     manual_count_ = 0;
     context_full_.clear();
     preceding_.clear();
-    sync_queue_model();
+    queue_model_->clear();
+    update_queue_runtime();
 }
 
 void PlayerController::toggle_shuffle()
@@ -463,81 +474,97 @@ void PlayerController::toggle_shuffle()
                              });
         }
     }
-    sync_queue_model();
+    rebuild_queue_model();
 }
 
-void PlayerController::sync_queue_model()
+void PlayerController::rebuild_queue_model()
 {
     std::vector<Song> rows;
     rows.reserve(queue_.size());
-    for (const Track &track : queue_) {
-        Song song;
-        song.track = track;
-        song.cover = covers_.get(tidal::cover_url(track.cover_id, 80));
-        rows.push_back(std::move(song));
+    for (const Track &track : queue_)
+        rows.push_back(queue_song(covers_, track));
+    queue_model_->set_vector(std::move(rows));
+    update_queue_runtime();
+}
+
+void PlayerController::insert_queue_rows(std::size_t index, std::size_t count)
+{
+    for (std::size_t offset = 0; offset < count; ++offset)
+        queue_model_->insert(index + offset, queue_song(covers_, queue_[index + offset]));
+    const std::size_t hydrate = std::min(count, k_queue_cover_hydrate_limit);
+    for (std::size_t offset = 0; offset < hydrate; ++offset) {
+        const std::size_t row = index + offset;
+        request_cover(queue_model_, queue_[row], row);
     }
-    queue_model_->set_vector(rows);
+    update_queue_runtime();
+}
 
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        const std::string url = tidal::cover_url(queue_[i].cover_id, 80);
-        if (url.empty())
-            continue;
-        const int track_id = queue_[i].id;
-        covers_.when_ready(url,
-                           [this, track_id, i](slint::Image image)
-                           {
-                               if (i >= queue_.size() || queue_[i].id != track_id)
-                                   return;
-                               auto song = queue_model_->row_data(i);
-                               if (song && song->cover.size().width == 0) {
-                                   song->cover = image;
-                                   queue_model_->set_row_data(i, *song);
-                               }
-                           });
-    }
+void PlayerController::remove_queue_rows(std::size_t index, std::size_t count)
+{
+    for (std::size_t offset = 0; offset < count; ++offset)
+        queue_model_->erase(index);
+    update_queue_runtime();
+}
 
-    auto &player = window_->global<Player>();
-    player.set_queue(queue_model_);
-    sync_history_model();
-
+void PlayerController::update_queue_runtime()
+{
     const std::uint64_t runtime =
         std::accumulate(queue_.begin(), queue_.end(), std::uint64_t{0},
                         [](std::uint64_t sum, const Track &track)
                         { return sum + static_cast<std::uint64_t>(std::max(track.duration, 0)); });
-    player.set_queue_runtime_seconds(static_cast<int>(runtime));
+    window_->global<Player>().set_queue_runtime_seconds(static_cast<int>(runtime));
+}
+
+void PlayerController::request_cover(std::shared_ptr<slint::VectorModel<Song>> model,
+                                     const Track &track, std::size_t index)
+{
+    const std::string url = tidal::cover_url(track.cover_id, 80);
+    if (url.empty())
+        return;
+
+    const auto song = model->row_data(index);
+    if (!song || song->cover.size().width != 0)
+        return;
+
+    const int track_id = track.id;
+    covers_.when_ready(url,
+                       [model = std::move(model), index, track_id](slint::Image image)
+                       {
+                           auto row = model->row_data(index);
+                           if (!row || row->track.id != track_id
+                               || row->cover.size().width != 0)
+                               return;
+                           row->cover = image;
+                           model->set_row_data(index, *row);
+                       });
+}
+
+void PlayerController::hydrate_queue_covers()
+{
+    // ponytail: 200 rows per open, cursor rotates; per-visible hydration needs ListView.
+    if (!queue_.empty()) {
+        const std::size_t start = queue_cover_cursor_ % queue_.size();
+        const std::size_t count = std::min(k_queue_cover_hydrate_limit, queue_.size() - start);
+        for (std::size_t offset = 0; offset < count; ++offset) {
+            const std::size_t index = start + offset;
+            request_cover(queue_model_, queue_[index], index);
+        }
+        queue_cover_cursor_ = (start + count) % queue_.size();
+    }
+
+    for (std::size_t index = 0; index < history_.size(); ++index)
+        request_cover(history_model_, history_[index], index);
 }
 
 void PlayerController::sync_history_model()
 {
     std::vector<Song> rows;
     rows.reserve(history_.size());
-    for (const Track &track : history_) {
-        Song song;
-        song.track = track;
-        song.cover = covers_.get(tidal::cover_url(track.cover_id, 80));
-        rows.push_back(std::move(song));
-    }
-    history_model_->set_vector(rows);
-
-    for (std::size_t i = 0; i < rows.size(); ++i) {
-        const std::string url = tidal::cover_url(history_[i].cover_id, 80);
-        if (url.empty())
-            continue;
-        const int track_id = history_[i].id;
-        covers_.when_ready(url,
-                           [this, track_id, i](slint::Image image)
-                           {
-                               if (i >= history_.size() || history_[i].id != track_id)
-                                   return;
-                               auto song = history_model_->row_data(i);
-                               if (song && song->cover.size().width == 0) {
-                                   song->cover = image;
-                                   history_model_->set_row_data(i, *song);
-                               }
-                           });
-    }
-
-    window_->global<Player>().set_history(history_model_);
+    for (const Track &track : history_)
+        rows.push_back(queue_song(covers_, track));
+    history_model_->set_vector(std::move(rows));
+    if (!history_.empty())
+        request_cover(history_model_, history_.back(), history_.size() - 1);
 }
 
 void PlayerController::push_history(const Track &track)
@@ -567,13 +594,6 @@ bool PlayerController::has_current() const
 Track PlayerController::current_track() const
 {
     return window_->global<Player>().get_current_track();
-}
-
-void PlayerController::notify_favorite_failure(const tidal::Error &error)
-{
-    window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
-                                                         ? "Could not update favorites"
-                                                         : error.message});
 }
 
 void PlayerController::resolve(int track_id, tidal::StreamingQuality quality,
@@ -745,13 +765,14 @@ void PlayerController::on_advanced()
     queue_.erase(queue_.begin());
     if (manual_count_ > 0)
         --manual_count_;
+    remove_queue_rows(0, 1);
     if (has_current())
         push_history(current_track());
     apply_track(track, generation_);
     if (!pending_quality_label_.empty())
         window_->global<Player>().set_quality_label(
             slint::SharedString{std::exchange(pending_quality_label_, {})});
-    sync_queue_model();
+    sync_history_model();
 }
 
 std::optional<std::size_t> PlayerController::next_index() const

@@ -1,8 +1,9 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
-import { Player, PlaylistView } from "../state.slint";
-import { ArtistRef, PlaybackContext } from "../models.slint";
+import { Library, Navigation, Player, PlaylistView } from "../state.slint";
+import { ArtistRef } from "../models/index.slint";
+import { PlaybackContext } from "../enums/index.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
@@ -21,13 +22,9 @@ export component PlaylistPage inherits Rectangle {
     callback shuffle-playlist;
     callback edit-playlist;
     callback visibility-changed(bool);
-    callback favorite-changed(bool);
     callback share(string);
     callback add-to-queue;
     callback delete-playlist;
-    callback open-artist(ArtistRef);
-    callback open-album(int);
-    callback track-favorite-changed(int, bool);
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-count-text:
@@ -73,7 +70,7 @@ export component PlaylistPage inherits Rectangle {
                     text: PlaylistView.owner-name;
                     font-weight: Theme.font-weight-semibold;
                     text-color: Theme.text-secondary;
-                    clicked => { root.open-artist({ id: PlaylistView.owner-artist-id, name: PlaylistView.owner-name }); }
+                    clicked => { Navigation.open-artist(PlaylistView.owner-artist-id); }
                 }
 
                 if PlaylistView.owner-artist-id == 0 : Text {
@@ -147,7 +144,7 @@ export component PlaylistPage inherits Rectangle {
                 label: PlaylistView.is-favorite ? "Remove from favorites" : "Add to favorites";
                 is-active: PlaylistView.is-favorite;
                 clicked => {
-                    root.favorite-changed(PlaylistView.is-favorite);
+                    Library.toggle-playlist-favorite();
                 }
             }
 
@@ -268,15 +265,15 @@ export component PlaylistPage inherits Rectangle {
             }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(PlaylistView.songs[index].track.id, PlaylistView.songs[index].is-favorite);
+                Library.toggle-track-favorite(PlaylistView.songs[index].track.id);
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(PlaylistView.songs[index].track.album-id);
+                Navigation.open-album(PlaylistView.songs[index].track.album-id);
             }
         }
     }

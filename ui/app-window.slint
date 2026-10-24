@@ -24,8 +24,9 @@ import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 
-import { PlaylistRef, FolderRef, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext } from "models.slint";
-import { Library, LyricRow, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, LibrarySection, SidebarSection, PlaylistEditorMode, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView, ThemeItem } from "state.slint";
+import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, ThemeItem } from "models/index.slint";
+import { LibrarySection, MediaKind, NavPage, PlaybackContext, PlaylistEditorMode, SidebarSection } from "enums/index.slint";
+import { Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "state.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
 export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistEditorMode, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem }
 
@@ -54,22 +55,11 @@ export component AppWindow inherits Window {
     callback logout();
     callback share-url(string);
     callback activate-section(SidebarSection);
-    callback open-album(int);
-    callback open-artist(int);
-    callback open-artist-top-tracks();
-    callback open-playlist(string);
-    callback open-card(MediaKind, string);
     callback search-requested(string);
     callback search-cleared();
     callback search-hit(MediaKind, string);
-    callback open-search-results(string);
-    callback open-library(LibrarySection);
     callback move-playlist-to-folder(string, string);
     callback remove-playlist-from-folder(string, string);
-    callback toggle-track-favorite(int);
-    callback toggle-album-favorite();
-    callback toggle-artist-follow();
-    callback toggle-playlist-favorite();
     callback toggle-playlist-visibility();
     callback sidebar-toggle-requested();
 
@@ -140,7 +130,7 @@ export component AppWindow inherits Window {
         if top-search.text != "" {
             search-keynav = false;
             root.dismiss-search();
-            root.open-search-results(top-search.text);
+            Navigation.open-search-results(top-search.text);
         }
     }
 
@@ -256,11 +246,11 @@ export component AppWindow inherits Window {
                     }
                     activate-playlist(id) => {
                         library-menu.dismiss();
-                        root.open-playlist(id);
+                        Navigation.open-playlist(id);
                     }
                     activate-folder(id) => {
                         library-menu.dismiss();
-                        root.open-card(MediaKind.folder, id);
+                        Navigation.open-card(MediaKind.folder, id);
                     }
                     create-playlist => { PlaylistEditor.start-create(); }
                     library-menu-toggled => { library-menu.toggle(); }
@@ -297,9 +287,6 @@ export component AppWindow inherits Window {
                         visible: Navigation.page == NavPage.home;
                         bottom-inset: root.page-bottom-inset;
 
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
                     }
 
                     explore-page := ExplorePage {
@@ -310,9 +297,6 @@ export component AppWindow inherits Window {
                         visible: Navigation.page == NavPage.explore;
                         bottom-inset: root.page-bottom-inset;
 
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
                     }
 
                     uploads-page := UploadsPage {
@@ -323,9 +307,6 @@ export component AppWindow inherits Window {
                         visible: Navigation.page == NavPage.uploads;
                         bottom-inset: root.page-bottom-inset;
 
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
                     }
 
                     playlist-page := PlaylistPage {
@@ -342,9 +323,6 @@ export component AppWindow inherits Window {
                         visibility-changed(is-public) => {
                             root.toggle-playlist-visibility();
                         }
-                        favorite-changed(is-favorite) => {
-                            root.toggle-playlist-favorite();
-                        }
                         share(url) => { root.share-url(url); }
                         add-to-queue => { Player.add-songs-to-queue(PlaylistView.songs); }
                         delete-playlist => {
@@ -353,11 +331,6 @@ export component AppWindow inherits Window {
                             ConfirmDialog.confirm-label = "Delete";
                             ConfirmDialog.destructive = true;
                             ConfirmDialog.visible = true;
-                        }
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
                         }
                     }
 
@@ -371,16 +344,7 @@ export component AppWindow inherits Window {
 
                         play-album => { Player.play-context(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
                         shuffle-album => { Player.play-context-shuffled(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
-                        favorite-changed(is-favorite) => {
-                            root.toggle-album-favorite();
-                        }
                         share(url) => { root.share-url(url); }
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
                     }
 
                     artist-page := ArtistPage {
@@ -393,19 +357,7 @@ export component AppWindow inherits Window {
 
                         play-artist => { Player.play-context(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
                         shuffle-artist => { Player.play-context-shuffled(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
-                        follow-changed(is-following) => {
-                            root.toggle-artist-follow();
-                        }
                         share(url) => { root.share-url(url); }
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
-                        view-all => {
-                            root.open-artist-top-tracks();
-                        }
                     }
 
                     artist-top-tracks-page := ArtistTopTracksPage {
@@ -415,13 +367,6 @@ export component AppWindow inherits Window {
                         height: 100%;
                         visible: Navigation.page == NavPage.artist-top-tracks;
                         bottom-inset: root.page-bottom-inset;
-
-                        back-to-artist => { Navigation.back(); }
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
                     }
 
                     search-page := SearchResultsPage {
@@ -434,13 +379,7 @@ export component AppWindow inherits Window {
 
                         search-again(text) => {
                             top-search.text = text;
-                            root.open-search-results(text);
-                        }
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
+                            Navigation.open-search-results(text);
                         }
                     }
 
@@ -451,12 +390,6 @@ export component AppWindow inherits Window {
                         height: 100%;
                         visible: Navigation.page == NavPage.library-tracks;
                         bottom-inset: root.page-bottom-inset;
-
-                        open-artist(artist) => { root.open-artist(artist.id); }
-                        open-album(album-id) => { root.open-album(album-id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
                     }
 
                     library-albums-page := LibraryCollectionPage {
@@ -474,9 +407,6 @@ export component AppWindow inherits Window {
                         is-loading: LibraryAlbumsView.loading;
                         load-error: LibraryAlbumsView.error;
 
-                        activated(index) => {
-                            root.open-card(LibraryAlbumsView.cards[index].kind, LibraryAlbumsView.cards[index].id);
-                        }
                         filter-changed(text) => { LibraryAlbumsView.filter-changed(text); }
                     }
 
@@ -495,9 +425,6 @@ export component AppWindow inherits Window {
                         is-loading: LibraryProfilesView.loading;
                         load-error: LibraryProfilesView.error;
 
-                        activated(index) => {
-                            root.open-card(LibraryProfilesView.cards[index].kind, LibraryProfilesView.cards[index].id);
-                        }
                         filter-changed(text) => { LibraryProfilesView.filter-changed(text); }
                     }
 
@@ -519,9 +446,6 @@ export component AppWindow inherits Window {
                         show-create-folder: true;
                         card-menu-enabled: true;
 
-                        activated(index) => {
-                            root.open-card(LibraryPlaylistsView.cards[index].kind, LibraryPlaylistsView.cards[index].id);
-                        }
                         filter-changed(text) => { LibraryPlaylistsView.filter-changed(text); }
                         create-playlist => { PlaylistEditor.start-create(); }
                         create-folder => { PlaylistEditor.start-create-folder(); }
@@ -548,9 +472,6 @@ export component AppWindow inherits Window {
                         card-menu-enabled: true;
                         in-folder: true;
 
-                        activated(index) => {
-                            root.open-card(LibraryFolderView.cards[index].kind, LibraryFolderView.cards[index].id);
-                        }
                         filter-changed(text) => { LibraryFolderView.filter-changed(text); }
                         create-playlist => { PlaylistEditor.start-create-in-folder(LibraryFolderView.folder-id); }
                         create-folder => { PlaylistEditor.start-create-folder(); }
@@ -628,10 +549,10 @@ export component AppWindow inherits Window {
                     y: shell-row.height - self.height - root.dock-margin;
                     available-width: pages-host.width;
 
-                    open-artist(artist) => { root.open-artist(artist.id); }
-                    open-album(id) => { root.open-album(id); }
-                    open-playlist(id) => { root.open-playlist(id); }
-                    open-card(kind, id) => { root.open-card(kind, id); }
+                    open-artist(artist) => { Navigation.open-artist(artist.id); }
+                    open-album(id) => { Navigation.open-album(id); }
+                    open-playlist(id) => { Navigation.open-playlist(id); }
+                    open-card(kind, id) => { Navigation.open-card(kind, id); }
                     lyrics-toggled => { root.toggle-lyrics(); }
                 }
             }
@@ -671,7 +592,7 @@ export component AppWindow inherits Window {
                 }
                 see-all-activated => {
                     root.dismiss-search();
-                    root.open-search-results(top-search.text);
+                    Navigation.open-search-results(top-search.text);
                 }
             }
 
@@ -689,7 +610,7 @@ export component AppWindow inherits Window {
                 anchor-y: sidebar.library-anchor-y;
                 max-y: parent.height - Theme.spacing-sm;
                 activator-hovered: sidebar.library-hovered;
-                selected(id) => { root.open-library(id); }
+                selected(id) => { Navigation.open-library(id); }
             }
         }
 

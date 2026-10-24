@@ -1,8 +1,9 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
-import { ArtistRef, MediaKind, PlaybackContext } from "../models.slint";
-import { Player, AlbumView } from "../state.slint";
+import { ArtistRef } from "../models/index.slint";
+import { MediaKind, PlaybackContext } from "../enums/index.slint";
+import { Library, Navigation, Player, AlbumView } from "../state.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { ArtistLinks } from "../components/media/artist-links.slint";
 import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
@@ -17,12 +18,7 @@ export component AlbumPage inherits Rectangle {
 
     callback play-album;
     callback shuffle-album;
-    callback favorite-changed(bool);
     callback share(string);
-    callback open-artist(ArtistRef);
-    callback open-album(int);
-    callback open-card(MediaKind, string);
-    callback track-favorite-changed(int, bool);
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-label:
@@ -48,7 +44,7 @@ export component AlbumPage inherits Rectangle {
                 font-size: Theme.body-size;
                 font-weight: Theme.font-weight-semibold;
 
-                open-artist(artist) => { root.open-artist(artist); }
+                open-artist(artist) => { Navigation.open-artist(artist.id); }
             }
 
             HorizontalLayout {
@@ -112,7 +108,7 @@ export component AlbumPage inherits Rectangle {
                 icon-only: true;
                 is-active: AlbumView.is-favorite;
                 clicked => {
-                    root.favorite-changed(AlbumView.is-favorite);
+                    Library.toggle-album-favorite();
                 }
             }
 
@@ -151,15 +147,15 @@ export component AlbumPage inherits Rectangle {
             }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(AlbumView.songs[index].track.id, AlbumView.songs[index].is-favorite);
+                Library.toggle-track-favorite(AlbumView.songs[index].track.id);
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(AlbumView.songs[index].track.album-id);
+                Navigation.open-album(AlbumView.songs[index].track.album-id);
             }
         }
 
@@ -203,7 +199,7 @@ export component AlbumPage inherits Rectangle {
             title: "Other versions";
             items: AlbumView.other-versions;
             is-loading: AlbumView.versions-loading;
-            activated(index) => { root.open-card(AlbumView.other-versions[index].kind, AlbumView.other-versions[index].id); }
+            activated(index) => { Navigation.open-card(AlbumView.other-versions[index].kind, AlbumView.other-versions[index].id); }
         }
 
         if AlbumView.more-albums-loading || AlbumView.more-albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
@@ -211,7 +207,7 @@ export component AlbumPage inherits Rectangle {
             title: root.more-albums-title;
             items: AlbumView.more-albums;
             is-loading: AlbumView.more-albums-loading;
-            activated(index) => { root.open-card(AlbumView.more-albums[index].kind, AlbumView.more-albums[index].id); }
+            activated(index) => { Navigation.open-card(AlbumView.more-albums[index].kind, AlbumView.more-albums[index].id); }
         }
 
         if AlbumView.related-artists-loading || AlbumView.related-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
@@ -219,7 +215,7 @@ export component AlbumPage inherits Rectangle {
             title: "Related artists";
             items: AlbumView.related-artists;
             is-loading: AlbumView.related-artists-loading;
-            activated(index) => { root.open-card(AlbumView.related-artists[index].kind, AlbumView.related-artists[index].id); }
+            activated(index) => { Navigation.open-card(AlbumView.related-artists[index].kind, AlbumView.related-artists[index].id); }
         }
 
         if AlbumView.related-albums-loading || AlbumView.related-albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
@@ -227,7 +223,7 @@ export component AlbumPage inherits Rectangle {
             title: "Related albums";
             items: AlbumView.related-albums;
             is-loading: AlbumView.related-albums-loading;
-            activated(index) => { root.open-card(AlbumView.related-albums[index].kind, AlbumView.related-albums[index].id); }
+            activated(index) => { Navigation.open-card(AlbumView.related-albums[index].kind, AlbumView.related-albums[index].id); }
         }
     }
 }

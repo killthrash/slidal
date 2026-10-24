@@ -1,6 +1,7 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
-import { ArtistRef, MediaKind } from "../../models.slint";
+import { ArtistRef } from "../../models/index.slint";
+import { MediaKind } from "../../enums/index.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { QueuePanelView } from "queue-panel-view.slint";
 
@@ -12,6 +13,8 @@ export component QueuePanel inherits Rectangle {
     callback open-album(int);
     callback open-playlist(string);
     callback open-card(MediaKind, string);
+
+    private property <bool> panel-open: panel.is-open;
 
     trigger := IconButton {
         compact: true;
@@ -28,8 +31,7 @@ export component QueuePanel inherits Rectangle {
         height: 440px;
         close-policy: PopupClosePolicy.close-on-click-outside;
 
-        view := QueuePanelView {
-            popup-open <=> panel.is-open;
+        if root.panel-open : QueuePanelView {
             activated => { panel.close(); }
             open-artist(artist) => { root.open-artist(artist); }
             open-album(id) => { root.open-album(id); }

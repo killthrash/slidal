@@ -1,7 +1,8 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { ArtistRef, MediaKind, PlaybackContext } from "../models.slint";
-import { Player, ArtistView } from "../state.slint";
+import { ArtistRef } from "../models/index.slint";
+import { MediaKind, PlaybackContext } from "../enums/index.slint";
+import { Library, Navigation, Player, ArtistView } from "../state.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
@@ -17,13 +18,7 @@ export component ArtistPage inherits Rectangle {
 
     callback play-artist;
     callback shuffle-artist;
-    callback follow-changed(bool);
     callback share(string);
-    callback open-artist(ArtistRef);
-    callback open-album(int);
-    callback open-card(MediaKind, string);
-    callback track-favorite-changed(int, bool);
-    callback view-all();
 
     private property <bool> bio-expanded: false;
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
@@ -95,7 +90,7 @@ export component ArtistPage inherits Rectangle {
                 icon-only: root.compact-mode;
                 is-active: ArtistView.is-following;
                 clicked => {
-                    root.follow-changed(ArtistView.is-following);
+                    Library.toggle-artist-follow();
                 }
             }
 
@@ -121,7 +116,7 @@ export component ArtistPage inherits Rectangle {
         if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SectionHeader {
             title: "Top tracks";
             action-label: "View all";
-            action => { root.view-all(); }
+            action => { Navigation.open-artist-top-tracks(); }
         }
 
         if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SongListView {
@@ -139,15 +134,15 @@ export component ArtistPage inherits Rectangle {
             }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(ArtistView.top-tracks[index].track.id, ArtistView.top-tracks[index].is-favorite);
+                Library.toggle-track-favorite(ArtistView.top-tracks[index].track.id);
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(ArtistView.top-tracks[index].track.album-id);
+                Navigation.open-album(ArtistView.top-tracks[index].track.album-id);
             }
         }
 
@@ -155,21 +150,21 @@ export component ArtistPage inherits Rectangle {
         if ArtistView.albums.length > 0 : CardShelf {
             title: "Albums";
             items: ArtistView.albums;
-            activated(index) => { root.open-card(ArtistView.albums[index].kind, ArtistView.albums[index].id); }
+            activated(index) => { Navigation.open-card(ArtistView.albums[index].kind, ArtistView.albums[index].id); }
         }
 
         if ArtistView.eps-singles.length > 0 : Rectangle { height: Theme.spacing-lg; }
         if ArtistView.eps-singles.length > 0 : CardShelf {
             title: "EPs & Singles";
             items: ArtistView.eps-singles;
-            activated(index) => { root.open-card(ArtistView.eps-singles[index].kind, ArtistView.eps-singles[index].id); }
+            activated(index) => { Navigation.open-card(ArtistView.eps-singles[index].kind, ArtistView.eps-singles[index].id); }
         }
 
         if ArtistView.similar-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
         if ArtistView.similar-artists.length > 0 : CardShelf {
             title: "Fans also like";
             items: ArtistView.similar-artists;
-            activated(index) => { root.open-card(ArtistView.similar-artists[index].kind, ArtistView.similar-artists[index].id); }
+            activated(index) => { Navigation.open-card(ArtistView.similar-artists[index].kind, ArtistView.similar-artists[index].id); }
         }
     }
 }

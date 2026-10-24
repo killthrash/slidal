@@ -1,14 +1,15 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Format } from "../../format.slint";
-import { ArtistRef, MediaKind } from "../../models.slint";
+import { ArtistRef } from "../../models/index.slint";
+import { MediaKind, RepeatMode } from "../../enums/index.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { PlayerSlider } from "player-slider.slint";
 import { QueuePanel } from "queue-panel.slint";
 import { SongInfo } from "../media/song-info.slint";
 import { TrackContextMenu } from "../song-list/track-context-menu.slint";
 import { VolumePopupView } from "volume-popup.slint";
-import { Player, Lyrics, RepeatMode } from "../../state.slint";
+import { Library, Player, Lyrics } from "../../state.slint";
 
 export component PlayerDock inherits Rectangle {
     in property <length> available-width: 0px;
@@ -163,7 +164,7 @@ export component PlayerDock inherits Rectangle {
                         icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
                         label: Player.is-favorite ? "Remove from favorites" : "Add to favorites";
                         is-active: Player.is-favorite;
-                        clicked => { Player.toggle-favorite(); }
+                        clicked => { Library.toggle-track-favorite(Player.current-track.id); }
                     }
                 }
             }

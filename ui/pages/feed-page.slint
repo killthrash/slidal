@@ -1,7 +1,8 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { ArtistRef, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext } from "../models.slint";
-import { Player } from "../state.slint";
+import { ArtistRef, HomeModuleRef, HomeRowRef } from "../models/index.slint";
+import { MediaKind, PlaybackContext } from "../enums/index.slint";
+import { Navigation, Player } from "../state.slint";
 import { ModuleFeed } from "../components/feed/module-feed.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { ScrollBar } from "../components/primitives/scroll-bar.slint";
@@ -12,10 +13,6 @@ export component FeedPage inherits Rectangle {
     in property <bool> is-loading: false;
     in property <string> load-error: "";
     in property <PlaybackContext> context-kind: PlaybackContext.feed;
-
-    callback open-artist(ArtistRef);
-    callback open-album(int);
-    callback open-card(MediaKind, string);
 
     private property <bool> loaded: !root.is-loading && root.load-error == "";
 
@@ -55,8 +52,8 @@ export component FeedPage inherits Rectangle {
                     current-track-id: Player.current-track.id;
 
                     card-activated(module-index, card-index) => {
-                        root.open-card(root.modules[module-index].cards[card-index].kind,
-                                       root.modules[module-index].cards[card-index].id);
+                        Navigation.open-card(root.modules[module-index].cards[card-index].kind,
+                                             root.modules[module-index].cards[card-index].id);
                     }
 
                     row-activated(module-index, row-index) => {
@@ -64,12 +61,12 @@ export component FeedPage inherits Rectangle {
                         if entry.kind == MediaKind.track {
                             root.play-module-tracks(module-index, entry.track-index);
                         } else {
-                            root.open-card(entry.kind, entry.id);
+                            Navigation.open-card(entry.kind, entry.id);
                         }
                     }
 
-                    open-artist(artist) => { root.open-artist(artist); }
-                    open-album(id) => { root.open-album(id); }
+                    open-artist(artist) => { Navigation.open-artist(artist.id); }
+                    open-album(id) => { Navigation.open-album(id); }
                 }
 
                 Rectangle { height: root.bottom-inset; }

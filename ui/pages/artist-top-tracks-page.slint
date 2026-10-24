@@ -1,17 +1,13 @@
 import { Theme } from "../theme.slint";
-import { ArtistRef, PlaybackContext } from "../models.slint";
-import { Player, ArtistTopTracksView, Navigation } from "../state.slint";
+import { ArtistRef } from "../models/index.slint";
+import { PlaybackContext } from "../enums/index.slint";
+import { Library, Player, ArtistTopTracksView, Navigation } from "../state.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
 
 export component ArtistTopTracksPage inherits Rectangle {
     in property <length> bottom-inset: 100px;
-
-    callback back-to-artist();
-    callback open-artist(ArtistRef);
-    callback open-album(int);
-    callback track-favorite-changed(int, bool);
 
     private property <bool> loaded: !ArtistTopTracksView.loading && ArtistTopTracksView.error == "";
 
@@ -39,7 +35,7 @@ export component ArtistTopTracksPage inherits Rectangle {
                 font-size: Theme.title-size;
                 font-weight: Theme.font-weight-bold;
                 text-color: Theme.text-secondary;
-                clicked => { root.back-to-artist(); }
+                clicked => { Navigation.back(); }
             }
         }
 
@@ -70,15 +66,15 @@ export component ArtistTopTracksPage inherits Rectangle {
             }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(ArtistTopTracksView.songs[index].track.id, ArtistTopTracksView.songs[index].is-favorite);
+                Library.toggle-track-favorite(ArtistTopTracksView.songs[index].track.id);
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(ArtistTopTracksView.songs[index].track.album-id);
+                Navigation.open-album(ArtistTopTracksView.songs[index].track.album-id);
             }
         }
     }

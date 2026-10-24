@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { MediaCardRef } from "../models.slint";
-import { Library } from "../state.slint";
+import { MediaCardRef } from "../models/index.slint";
+import { Library, Navigation } from "../state.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { MediaGrid } from "../components/media/media-grid.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
@@ -23,7 +23,6 @@ export component LibraryCollectionPage inherits Rectangle {
     in property <bool> card-menu-enabled: false;
     in property <bool> in-folder: false;
 
-    callback activated(int);
     callback filter-changed(string);
     callback create-playlist;
     callback create-folder;
@@ -100,7 +99,7 @@ export component LibraryCollectionPage inherits Rectangle {
             bottom-inset: root.bottom-inset;
             menu-enabled: root.card-menu-enabled;
 
-            activated(index) => { root.activated(index); }
+            activated(index) => { Navigation.open-card(root.cards[index].kind, root.cards[index].id); }
             menu-requested(index, x, y) => { root.open-menu(index, x, y); }
         }
     }

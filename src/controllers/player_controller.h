@@ -37,7 +37,6 @@ public:
     void apply_quality_change();
 
 private:
-    void notify_favorite_failure(const tidal::Error &error);
     void play_context(std::shared_ptr<slint::Model<Song>> songs, int index, bool shuffled_request,
                       const PlayContext &context);
     void play_queue_index(int position);
@@ -51,7 +50,13 @@ private:
     void queue_remove(int position);
     void queue_clear();
     void toggle_shuffle();
-    void sync_queue_model();
+    void rebuild_queue_model();
+    void insert_queue_rows(std::size_t index, std::size_t count);
+    void remove_queue_rows(std::size_t index, std::size_t count);
+    void update_queue_runtime();
+    void hydrate_queue_covers();
+    void request_cover(std::shared_ptr<slint::VectorModel<Song>> model, const Track &track,
+                       std::size_t index);
     void sync_history_model();
     void invalidate_prefetch();
     void push_history(const Track &track);
@@ -91,6 +96,7 @@ private:
         std::make_shared<slint::VectorModel<Song>>();
     std::shared_ptr<slint::VectorModel<Song>> history_model_ =
         std::make_shared<slint::VectorModel<Song>>();
+    std::size_t queue_cover_cursor_{0};
     bool shuffled_{false};
     RepeatMode repeat_mode_{RepeatMode::Off};
     int volume_{70};

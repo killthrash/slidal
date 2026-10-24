@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
-import { ArtistRef, MediaKind, PlaybackContext } from "../models.slint";
-import { Player, SearchResultsView } from "../state.slint";
+import { ArtistRef } from "../models/index.slint";
+import { MediaKind, PlaybackContext } from "../enums/index.slint";
+import { Library, Navigation, Player, SearchResultsView } from "../state.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
@@ -13,10 +14,6 @@ export component SearchResultsPage inherits Rectangle {
     in property <length> bottom-inset: 100px;
 
     callback search-again(string);
-    callback open-artist(ArtistRef);
-    callback open-album(int);
-    callback open-card(MediaKind, string);
-    callback track-favorite-changed(int, bool);
 
     private property <bool> loaded: !SearchResultsView.loading && SearchResultsView.error == "";
     private property <bool> has-results: SearchResultsView.top-result.id != "" || SearchResultsView.tracks.length > 0
@@ -55,7 +52,7 @@ export component SearchResultsPage inherits Rectangle {
 
         if root.loaded && SearchResultsView.top-result.id != "" : TopResult {
             result: SearchResultsView.top-result;
-            activated => { root.open-card(SearchResultsView.top-result.kind, SearchResultsView.top-result.id); }
+            activated => { Navigation.open-card(SearchResultsView.top-result.kind, SearchResultsView.top-result.id); }
         }
 
         if root.loaded && SearchResultsView.tracks.length > 0 : Rectangle { height: Theme.spacing-lg; }
@@ -78,15 +75,15 @@ export component SearchResultsPage inherits Rectangle {
             }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(SearchResultsView.tracks[index].track.id, SearchResultsView.tracks[index].is-favorite);
+                Library.toggle-track-favorite(SearchResultsView.tracks[index].track.id);
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(SearchResultsView.tracks[index].track.album-id);
+                Navigation.open-album(SearchResultsView.tracks[index].track.album-id);
             }
         }
 
@@ -94,21 +91,21 @@ export component SearchResultsPage inherits Rectangle {
         if root.loaded && SearchResultsView.albums.length > 0 : CardShelf {
             title: "Albums";
             items: SearchResultsView.albums;
-            activated(index) => { root.open-card(SearchResultsView.albums[index].kind, SearchResultsView.albums[index].id); }
+            activated(index) => { Navigation.open-card(SearchResultsView.albums[index].kind, SearchResultsView.albums[index].id); }
         }
 
         if root.loaded && SearchResultsView.artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
         if root.loaded && SearchResultsView.artists.length > 0 : CardShelf {
             title: "Artists";
             items: SearchResultsView.artists;
-            activated(index) => { root.open-card(SearchResultsView.artists[index].kind, SearchResultsView.artists[index].id); }
+            activated(index) => { Navigation.open-card(SearchResultsView.artists[index].kind, SearchResultsView.artists[index].id); }
         }
 
         if root.loaded && SearchResultsView.playlists.length > 0 : Rectangle { height: Theme.spacing-lg; }
         if root.loaded && SearchResultsView.playlists.length > 0 : CardShelf {
             title: "Playlists";
             items: SearchResultsView.playlists;
-            activated(index) => { root.open-card(SearchResultsView.playlists[index].kind, SearchResultsView.playlists[index].id); }
+            activated(index) => { Navigation.open-card(SearchResultsView.playlists[index].kind, SearchResultsView.playlists[index].id); }
         }
     }
 }
