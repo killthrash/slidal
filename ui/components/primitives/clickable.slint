@@ -33,6 +33,7 @@ export component Clickable inherits Rectangle {
         touch := TouchArea {
             width: 100%;
             height: 100%;
+            enabled: root.interactive;
             mouse-cursor: pointer;
             clicked => {
                 fs.focus();

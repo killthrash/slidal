@@ -3,6 +3,7 @@
 #include "app-window.h"
 
 #include "controllers/cover_loader.h"
+#include "controllers/song_rows.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
@@ -31,6 +32,7 @@ public:
     void set_filter(ViewKind kind, std::string text);
     void set_track_favorite(int track_id, bool favorite);
     void refresh_favorites();
+    void sort_tracks(SongSort column, bool ascending);
 
 private:
     struct CardView {
@@ -74,7 +76,9 @@ private:
     std::array<CardView, 4> views_;
     std::string folder_id_;
     std::uint64_t tracks_generation_{0};
+    std::shared_ptr<SongSortState> tracks_sort_;
     std::shared_ptr<slint::VectorModel<Song>> tracks_model_;
+    std::shared_ptr<slint::SortModel<Song>> tracks_sorted_;
 };
 
 } // namespace slidal

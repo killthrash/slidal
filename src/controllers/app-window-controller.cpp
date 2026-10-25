@@ -264,6 +264,10 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                           std::string{window_->global<PlaylistView>().get_playlist_id()},
                           favorite_done());
     });
+    window_->global<PlaylistView>().on_sort_tracks(
+        [this](SongSort column, bool ascending) { library_.sort_tracks(column, ascending); });
+    window_->global<LibraryTracksView>().on_sort_tracks(
+        [this](SongSort column, bool ascending) { library_pages_.sort_tracks(column, ascending); });
     window_->on_toggle_playlist_visibility([this] { playlists_.toggle_visibility(); });
 
     favorites_.set_on_change(

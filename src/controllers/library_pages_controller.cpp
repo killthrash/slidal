@@ -54,7 +54,8 @@ LibraryPagesController::LibraryPagesController(tidal::TidalClient &client,
                                                tidal::FavoritesService &favorites,
                                                CoverLoader &covers,
                                                slint::ComponentHandle<AppWindow> window)
-    : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window))
+    : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window)),
+      tracks_sort_(std::make_shared<SongSortState>())
 {
 }
 
@@ -74,10 +75,14 @@ void LibraryPagesController::open_tracks()
 
     ++tracks_generation_;
     tracks_model_ = std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{});
+    tracks_sorted_ = std::make_shared<slint::SortModel<Song>>(tracks_model_,
+                                                             song_comparator(tracks_sort_));
 
     auto &view = window_->global<LibraryTracksView>();
     view.invoke_clear();
-    view.set_songs(tracks_model_);
+    view.set_songs(tracks_sorted_);
+    view.set_sort_column(tracks_sort_->column);
+    view.set_sort_ascending(tracks_sort_->ascending);
     view.set_loading(true);
 
     fetch_tracks_page(tracks_generation_, {});
@@ -99,10 +104,12 @@ void LibraryPagesController::fetch_tracks_page(std::uint64_t generation, std::st
                 return;
 
             const std::size_t first_row = tracks_model_->row_count();
-            for (const auto &track : page.tracks)
-                tracks_model_->push_back(to_song(track,
-                                                 favorites_.is_favorite(tidal::fav_kind::track,
-                                                                        std::to_string(track.id))));
+            for (const auto &track : page.tracks) {
+                Song song = to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
+                                                                  std::to_string(track.id)));
+                song.order = static_cast<int>(tracks_model_->row_count());
+                tracks_model_->push_back(std::move(song));
+            }
             attach_song_covers(first_row);
 
             auto &view = window_->global<LibraryTracksView>();
@@ -452,6 +459,19 @@ void LibraryPagesController::refresh_favorites()
 {
     if (tracks_model_)
         seed_track_favorites(*tracks_model_, favorites_);
+}
+
+void LibraryPagesController::sort_tracks(SongSort column, bool ascending)
+{
+    tracks_sort_->column = column;
+    tracks_sort_->ascending = ascending;
+
+    auto &view = window_->global<LibraryTracksView>();
+    view.set_sort_column(column);
+    view.set_sort_ascending(ascending);
+
+    if (tracks_sorted_)
+        tracks_sorted_->reset();
 }
 
 } // namespace slidal

@@ -2,6 +2,7 @@ import { ListView } from "std-widgets.slint";
 import { Theme } from "../../theme.slint";
 import { Format } from "../../format.slint";
 import { ArtistRef, Song } from "../../models/index.slint";
+import { SongSort } from "../../enums/index.slint";
 import { SongColumns } from "song-columns.slint";
 import { ScrollBar } from "../primitives/scroll-bar.slint";
 import { SongListRow } from "song-list-row.slint";
@@ -21,11 +22,15 @@ export component SongListView inherits Rectangle {
     in property <string> empty-text: "This playlist has no tracks yet.";
     in property <bool> embedded: false;
     in property <bool> compact: false;
+    in property <bool> sortable: false;
+    in property <SongSort> sort-column: SongSort.none;
+    in property <bool> sort-ascending: true;
 
     callback play(int);
     callback toggle-favorite(int);
     callback open-artist(ArtistRef);
     callback open-album(int);
+    callback sort-changed(SongSort, bool);
 
     private property <bool> album-visible: root.show-album && !root.compact && self.width >= 608px;
     private property <bool> artists-visible: root.show-artists && self.width >= 608px;
@@ -54,21 +59,25 @@ export component SongListView inherits Rectangle {
         height: 100%;
         spacing: 0;
 
-        if !root.embedded : VerticalLayout {
-            spacing: 0;
+        if !root.embedded : HorizontalLayout {
+            spacing: Theme.spacing-sm;
 
-            SongTableHeader {
-                show-covers: root.show-covers;
-                show-album: root.album-visible;
-                show-artists: root.artists-visible;
-                show-date-added: root.date-added-visible;
-            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 0;
 
-            HorizontalLayout {
-                spacing: Theme.spacing-sm;
+                SongTableHeader {
+                    show-covers: root.show-covers;
+                    show-album: root.album-visible;
+                    show-artists: root.artists-visible;
+                    show-date-added: root.date-added-visible;
+                    sortable: root.sortable;
+                    sort-column: root.sort-column;
+                    sort-ascending: root.sort-ascending;
+                    sort-requested(column, ascending) => { root.sort-changed(column, ascending); }
+                }
 
                 body := Rectangle {
-                    horizontal-stretch: 1;
                     vertical-stretch: 1;
                     clip: true;
 
@@ -121,6 +130,10 @@ export component SongListView inherits Rectangle {
                         vertical-alignment: center;
                     }
                 }
+            }
+
+            VerticalLayout {
+                padding-top: SongColumns.header-height;
 
                 ScrollBar {
                     vertical-stretch: 1;
@@ -139,6 +152,10 @@ export component SongListView inherits Rectangle {
                 show-album: root.album-visible;
                 show-artists: root.artists-visible;
                 show-date-added: root.date-added-visible;
+                sortable: root.sortable;
+                sort-column: root.sort-column;
+                sort-ascending: root.sort-ascending;
+                sort-requested(column, ascending) => { root.sort-changed(column, ascending); }
             }
 
             if root.songs.length == 0 : Text {

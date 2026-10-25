@@ -41,7 +41,8 @@ std::shared_ptr<slint::VectorModel<Song>> songs_model(std::vector<Song> songs)
 
 LibraryController::LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                                      CoverLoader &covers, slint::ComponentHandle<AppWindow> window)
-    : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window))
+    : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window)),
+      playlist_sort_(std::make_shared<SongSortState>())
 {
 }
 
@@ -252,18 +253,29 @@ void LibraryController::load_items(std::string playlist_id, std::uint64_t genera
     auto &view = window_->global<PlaylistView>();
 
     if (const auto cached = items_cache_.find(playlist_id); cached != items_cache_.end()) {
-        auto model = songs_model(cached->second);
-        seed_track_favorites(*model, favorites_);
-        view.set_songs(model);
+        playlist_songs_ = songs_model(cached->second);
+        seed_track_favorites(*playlist_songs_, favorites_);
+        publish_playlist_songs();
         view.set_loading(false);
-        attach_covers(model, 0, generation);
+        attach_covers(playlist_songs_, 0, generation);
         return;
     }
 
-    auto model = songs_model({});
-    view.set_songs(model);
+    playlist_songs_ = songs_model({});
+    publish_playlist_songs();
     view.set_loading(true);
-    fetch_page(playlist_id, generation, {}, model, std::make_shared<std::vector<Song>>());
+    fetch_page(playlist_id, generation, {}, playlist_songs_, std::make_shared<std::vector<Song>>());
+}
+
+void LibraryController::publish_playlist_songs()
+{
+    playlist_sorted_ = std::make_shared<slint::SortModel<Song>>(
+        playlist_songs_, song_comparator(playlist_sort_));
+
+    auto &view = window_->global<PlaylistView>();
+    view.set_songs(playlist_sorted_);
+    view.set_sort_column(playlist_sort_->column);
+    view.set_sort_ascending(playlist_sort_->ascending);
 }
 
 void LibraryController::fetch_page(std::string playlist_id, std::uint64_t generation,
@@ -288,6 +300,7 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
             for (const auto &track : page.tracks) {
                 Song song = to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
                                                                   std::to_string(track.id)));
+                song.order = static_cast<int>(model->row_count());
                 model->push_back(song);
                 accumulated->push_back(std::move(song));
             }
@@ -354,6 +367,9 @@ void LibraryController::clear()
     playlists_.clear();
     user_id_.clear();
     current_owner_id_.clear();
+    *playlist_sort_ = SongSortState{};
+    playlist_songs_.reset();
+    playlist_sorted_.reset();
 
     auto &library = window_->global<Library>();
     library.set_playlists(
@@ -365,6 +381,8 @@ void LibraryController::clear()
 
     auto &view = window_->global<PlaylistView>();
     view.invoke_clear();
+    view.set_sort_column(SongSort::None);
+    view.set_sort_ascending(true);
 }
 
 void LibraryController::update_playlist(const tidal::Playlist &playlist)
@@ -375,8 +393,8 @@ void LibraryController::update_playlist(const tidal::Playlist &playlist)
 
 void LibraryController::set_track_favorite(int track_id, bool favorite)
 {
-    if (auto model = song_vector_model(window_->global<PlaylistView>().get_songs()))
-        apply_track_favorite(*model, track_id, favorite);
+    if (playlist_songs_)
+        apply_track_favorite(*playlist_songs_, track_id, favorite);
 }
 
 void LibraryController::set_playlist_favorite(const std::string &playlist_id, bool favorite)
@@ -388,13 +406,26 @@ void LibraryController::set_playlist_favorite(const std::string &playlist_id, bo
 
 void LibraryController::refresh_favorites()
 {
-    if (auto model = song_vector_model(window_->global<PlaylistView>().get_songs()))
-        seed_track_favorites(*model, favorites_);
+    if (playlist_songs_)
+        seed_track_favorites(*playlist_songs_, favorites_);
 
     const std::string playlist_id{window_->global<PlaylistView>().get_playlist_id()};
     if (!playlist_id.empty())
         window_->global<PlaylistView>().set_is_favorite(
             favorites_.is_favorite(tidal::fav_kind::playlist, playlist_id));
+}
+
+void LibraryController::sort_tracks(SongSort column, bool ascending)
+{
+    playlist_sort_->column = column;
+    playlist_sort_->ascending = ascending;
+
+    auto &view = window_->global<PlaylistView>();
+    view.set_sort_column(column);
+    view.set_sort_ascending(ascending);
+
+    if (playlist_sorted_)
+        playlist_sorted_->reset();
 }
 
 } // namespace slidal

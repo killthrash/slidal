@@ -6,10 +6,13 @@
 #include "core/tidal/models.h"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <format>
+#include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace slidal {
@@ -73,9 +76,86 @@ inline Song to_song(const tidal::Track &track, bool favorited = false)
     song.track.disc_number  = track.disc_number;
     song.track.disc_start   = track.disc_start;
     song.is_favorite        = favorited;
+    song.added_at           = static_cast<int>(track.added_at);
     if (track.added_at > 0)
         song.date_added = slint::SharedString{format_added_date(track.added_at)};
     return song;
+}
+
+struct SongSortState {
+    SongSort column{SongSort::None};
+    bool ascending{true};
+};
+
+inline unsigned char fold_ascii_byte(char character)
+{
+    const unsigned char byte = static_cast<unsigned char>(character);
+    return byte >= 'A' && byte <= 'Z' ? static_cast<unsigned char>(byte + 0x20) : byte;
+}
+
+inline int compare_folded_ascii(std::string_view lhs, std::string_view rhs)
+{
+    const std::size_t shared = lhs.size() < rhs.size() ? lhs.size() : rhs.size();
+    for (std::size_t index = 0; index < shared; ++index) {
+        const unsigned char left = fold_ascii_byte(lhs[index]);
+        const unsigned char right = fold_ascii_byte(rhs[index]);
+        if (left != right)
+            return left < right ? -1 : 1;
+    }
+    if (lhs.size() != rhs.size())
+        return lhs.size() < rhs.size() ? -1 : 1;
+    return 0;
+}
+
+inline slint::SharedString first_artist_name(const Song &song)
+{
+    if (song.track.artists)
+        if (const auto artist = song.track.artists->row_data(0))
+            return artist->name;
+    return {};
+}
+
+inline int compare_added_at(int lhs, int rhs)
+{
+    return lhs == rhs ? 0 : lhs < rhs ? -1 : 1;
+}
+
+inline int compare_duration(int lhs, int rhs)
+{
+    return lhs == rhs ? 0 : lhs < rhs ? -1 : 1;
+}
+
+inline std::function<bool(const Song &, const Song &)>
+song_comparator(std::shared_ptr<SongSortState> state)
+{
+    return [sort = std::move(state)](const Song &lhs, const Song &rhs)
+    {
+        int result = 0;
+        switch (sort->column) {
+        case SongSort::Title:
+            result = compare_folded_ascii(lhs.track.title, rhs.track.title);
+            if (result == 0)
+                result = compare_folded_ascii(lhs.track.version, rhs.track.version);
+            break;
+        case SongSort::Artist:
+            result = compare_folded_ascii(first_artist_name(lhs), first_artist_name(rhs));
+            break;
+        case SongSort::Album:
+            result = compare_folded_ascii(lhs.track.album, rhs.track.album);
+            break;
+        case SongSort::DateAdded:
+            result = compare_added_at(lhs.added_at, rhs.added_at);
+            break;
+        case SongSort::Duration:
+            result = compare_duration(lhs.track.duration, rhs.track.duration);
+            break;
+        case SongSort::None:
+            break;
+        }
+        if (result == 0)
+            return lhs.order < rhs.order;
+        return sort->ascending ? result < 0 : result > 0;
+    };
 }
 
 inline std::shared_ptr<slint::VectorModel<Song>>

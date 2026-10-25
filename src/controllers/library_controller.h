@@ -3,6 +3,7 @@
 #include "app-window.h"
 
 #include "controllers/cover_loader.h"
+#include "controllers/song_rows.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
@@ -29,12 +30,14 @@ public:
     void set_track_favorite(int track_id, bool favorite);
     void set_playlist_favorite(const std::string &playlist_id, bool favorite);
     void refresh_favorites();
+    void sort_tracks(SongSort column, bool ascending);
 
 private:
     void apply(tidal::LibrarySnapshot snapshot);
     void apply_playlist(const tidal::Playlist &playlist, std::uint64_t generation);
     void fetch_user_id();
     void load_items(std::string playlist_id, std::uint64_t generation);
+    void publish_playlist_songs();
     void fetch_library_page(std::uint64_t generation, std::string cursor,
                             std::shared_ptr<tidal::LibrarySnapshot> accumulated);
     void fetch_page(std::string playlist_id, std::uint64_t generation, std::string cursor,
@@ -53,6 +56,9 @@ private:
     std::string current_owner_id_;
     std::uint64_t request_generation_{0};
     std::uint64_t library_generation_{0};
+    std::shared_ptr<SongSortState> playlist_sort_;
+    std::shared_ptr<slint::VectorModel<Song>> playlist_songs_;
+    std::shared_ptr<slint::SortModel<Song>> playlist_sorted_;
 };
 
 } // namespace slidal

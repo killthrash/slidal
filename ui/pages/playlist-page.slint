@@ -260,6 +260,13 @@ export component PlaylistPage inherits Rectangle {
             is-playing: Player.is-playing;
             bottom-inset: Layout.page-bottom-inset;
             show-date-added: true;
+            sortable: true;
+            sort-column: PlaylistView.sort-column;
+            sort-ascending: PlaylistView.sort-ascending;
+
+            sort-changed(column, ascending) => {
+                PlaylistView.sort-tracks(column, ascending);
+            }
 
             play(index) => {
                 Player.play-context(PlaylistView.songs, index, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title });
