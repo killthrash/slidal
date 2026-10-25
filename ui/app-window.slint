@@ -23,11 +23,11 @@ import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 
-import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, ThemeItem } from "models/index.slint";
-import { LibrarySection, MediaKind, NavPage, PlaybackContext, PlaylistEditorMode, SidebarSection } from "enums/index.slint";
+import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
+import { CollectionSort, LibrarySection, MediaKind, NavPage, PlaybackContext, PlaylistEditorMode, SidebarSection } from "enums/index.slint";
 import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistEditorMode, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem }
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistEditorMode, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -42,6 +42,22 @@ export component AppWindow inherits Window {
     preferred-height: 800px;
     min-width: 760px;
     min-height: 300px;
+
+    private property <[SortOption]> album-sort-options: [
+        { field: CollectionSort.date-added, label: "Date added" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+        { field: CollectionSort.artist, label: "Artist" },
+        { field: CollectionSort.release-date, label: "Release date" },
+    ];
+    private property <[SortOption]> profile-sort-options: [
+        { field: CollectionSort.date-added, label: "Date added" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+    ];
+    private property <[SortOption]> playlist-sort-options: [
+        { field: CollectionSort.date-added, label: "Date created" },
+        { field: CollectionSort.updated, label: "Date updated" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+    ];
 
     resize-border-width: root.maximized ? 0px : 6px;
 
@@ -258,8 +274,13 @@ export component AppWindow inherits Window {
                         filter-text <=> LibraryAlbumsView.filter;
                         is-loading: LibraryAlbumsView.loading;
                         load-error: LibraryAlbumsView.error;
+                        sort-options: root.album-sort-options;
+                        sort-field: LibraryAlbumsView.sort-field;
+                        sort-ascending: LibraryAlbumsView.sort-ascending;
+                        sort-disabled: LibraryAlbumsView.loading;
 
                         filter-changed(text) => { LibraryAlbumsView.filter-changed(text); }
+                        sort-requested(field) => { LibraryAlbumsView.sort-requested(field); }
                     }
 
                     library-profiles-page := LibraryCollectionPage {
@@ -271,8 +292,13 @@ export component AppWindow inherits Window {
                         filter-text <=> LibraryProfilesView.filter;
                         is-loading: LibraryProfilesView.loading;
                         load-error: LibraryProfilesView.error;
+                        sort-options: root.profile-sort-options;
+                        sort-field: LibraryProfilesView.sort-field;
+                        sort-ascending: LibraryProfilesView.sort-ascending;
+                        sort-disabled: LibraryProfilesView.loading;
 
                         filter-changed(text) => { LibraryProfilesView.filter-changed(text); }
+                        sort-requested(field) => { LibraryProfilesView.sort-requested(field); }
                     }
 
                     library-playlists-page := LibraryCollectionPage {
@@ -284,11 +310,16 @@ export component AppWindow inherits Window {
                         filter-text <=> LibraryPlaylistsView.filter;
                         is-loading: LibraryPlaylistsView.loading;
                         load-error: LibraryPlaylistsView.error;
+                        sort-options: root.playlist-sort-options;
+                        sort-field: LibraryPlaylistsView.sort-field;
+                        sort-ascending: LibraryPlaylistsView.sort-ascending;
+                        sort-disabled: LibraryPlaylistsView.loading;
                         show-create-playlist: true;
                         show-create-folder: true;
                         card-menu-enabled: true;
 
                         filter-changed(text) => { LibraryPlaylistsView.filter-changed(text); }
+                        sort-requested(field) => { LibraryPlaylistsView.sort-requested(field); }
                         create-playlist => { PlaylistEditor.start-create(); }
                         create-folder => { PlaylistEditor.start-create-folder(); }
                         move-to-folder(index, folder-id) => {
@@ -305,11 +336,16 @@ export component AppWindow inherits Window {
                         filter-text <=> LibraryFolderView.filter;
                         is-loading: LibraryFolderView.loading;
                         load-error: LibraryFolderView.error;
+                        sort-options: root.playlist-sort-options;
+                        sort-field: LibraryFolderView.sort-field;
+                        sort-ascending: LibraryFolderView.sort-ascending;
+                        sort-disabled: LibraryFolderView.loading;
                         show-create-playlist: true;
                         card-menu-enabled: true;
                         in-folder: true;
 
                         filter-changed(text) => { LibraryFolderView.filter-changed(text); }
+                        sort-requested(field) => { LibraryFolderView.sort-requested(field); }
                         create-playlist => { PlaylistEditor.start-create-in-folder(LibraryFolderView.folder-id); }
                         create-folder => { PlaylistEditor.start-create-folder(); }
                         remove-from-folder(index) => {

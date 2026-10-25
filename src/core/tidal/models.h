@@ -26,6 +26,8 @@ struct Playlist {
     int number_of_followers{0};
     int duration{0};
     bool bounded{false};
+    std::int64_t added_at{0};
+    std::int64_t last_modified_at{0};
 
     [[nodiscard]] static Playlist from_v2(simdjson::dom::element resource,
                                           const IncludedMap &included);
@@ -35,6 +37,8 @@ struct Folder {
     std::string id;
     std::string name;
     int number_of_items{0};
+    std::int64_t added_at{0};
+    std::int64_t last_modified_at{0};
 
     [[nodiscard]] static Folder from_v2(simdjson::dom::element resource,
                                         const IncludedMap &included);
@@ -114,6 +118,10 @@ struct MediaCard {
     std::string subtitle;
     std::vector<ArtworkFile> cover;
     std::string album_type;
+    std::string release_date;
+    std::vector<std::string> artist_names;
+    std::int64_t added_at{0};
+    std::int64_t updated_at{0};
     int artist_id{0};
     MediaCardKind kind{MediaCardKind::album};
 };

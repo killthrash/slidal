@@ -2,6 +2,7 @@
 
 #include "app-window.h"
 
+#include "core/text_collation.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
 
@@ -13,6 +14,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace slidal {
@@ -83,29 +85,16 @@ inline Song to_song(const tidal::Track &track, bool favorited = false)
 }
 
 struct SongSortState {
+    explicit SongSortState(std::shared_ptr<const TextCollator> collator)
+        : collator(std::move(collator))
+    {
+    }
+
     SongSort column{SongSort::None};
     bool ascending{true};
+    bool active{true};
+    std::shared_ptr<const TextCollator> collator;
 };
-
-inline unsigned char fold_ascii_byte(char character)
-{
-    const unsigned char byte = static_cast<unsigned char>(character);
-    return byte >= 'A' && byte <= 'Z' ? static_cast<unsigned char>(byte + 0x20) : byte;
-}
-
-inline int compare_folded_ascii(std::string_view lhs, std::string_view rhs)
-{
-    const std::size_t shared = lhs.size() < rhs.size() ? lhs.size() : rhs.size();
-    for (std::size_t index = 0; index < shared; ++index) {
-        const unsigned char left = fold_ascii_byte(lhs[index]);
-        const unsigned char right = fold_ascii_byte(rhs[index]);
-        if (left != right)
-            return left < right ? -1 : 1;
-    }
-    if (lhs.size() != rhs.size())
-        return lhs.size() < rhs.size() ? -1 : 1;
-    return 0;
-}
 
 inline slint::SharedString first_artist_name(const Song &song)
 {
@@ -130,18 +119,21 @@ song_comparator(std::shared_ptr<SongSortState> state)
 {
     return [sort = std::move(state)](const Song &lhs, const Song &rhs)
     {
+        if (!sort->active)
+            return lhs.order < rhs.order;
+
         int result = 0;
         switch (sort->column) {
         case SongSort::Title:
-            result = compare_folded_ascii(lhs.track.title, rhs.track.title);
+            result = sort->collator->compare(lhs.track.title, rhs.track.title);
             if (result == 0)
-                result = compare_folded_ascii(lhs.track.version, rhs.track.version);
+                result = sort->collator->compare(lhs.track.version, rhs.track.version);
             break;
         case SongSort::Artist:
-            result = compare_folded_ascii(first_artist_name(lhs), first_artist_name(rhs));
+            result = sort->collator->compare(first_artist_name(lhs), first_artist_name(rhs));
             break;
         case SongSort::Album:
-            result = compare_folded_ascii(lhs.track.album, rhs.track.album);
+            result = sort->collator->compare(lhs.track.album, rhs.track.album);
             break;
         case SongSort::DateAdded:
             result = compare_added_at(lhs.added_at, rhs.added_at);

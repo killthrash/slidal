@@ -161,8 +161,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       client_(tokens_, dispatch_to_ui),
       favorites_(client_),
       covers_(dispatch_to_ui),
-      library_(client_, favorites_, covers_, window_),
-      library_pages_(client_, favorites_, covers_, window_),
+      collator_(std::make_shared<TextCollator>("en-US")),
+      library_(client_, favorites_, covers_, collator_, window_),
+      library_pages_(client_, favorites_, covers_, collator_, window_),
       playlists_(client_, window_, library_, library_pages_),
       albums_(client_, favorites_, covers_, window_),
       artists_(client_, favorites_, covers_, window_),
@@ -323,6 +324,23 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->global<LibraryFolderView>().on_filter_changed(
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::ViewKind::folder, std::string{text});
+        });
+
+    window_->global<LibraryAlbumsView>().on_sort_requested(
+        [this](CollectionSort field) {
+            library_pages_.set_sort(LibraryPagesController::ViewKind::albums, field);
+        });
+    window_->global<LibraryProfilesView>().on_sort_requested(
+        [this](CollectionSort field) {
+            library_pages_.set_sort(LibraryPagesController::ViewKind::profiles, field);
+        });
+    window_->global<LibraryPlaylistsView>().on_sort_requested(
+        [this](CollectionSort field) {
+            library_pages_.set_sort(LibraryPagesController::ViewKind::playlists, field);
+        });
+    window_->global<LibraryFolderView>().on_sort_requested(
+        [this](CollectionSort field) {
+            library_pages_.set_sort(LibraryPagesController::ViewKind::folder, field);
         });
 
     window_->global<SettingsView>().on_quality_changed(

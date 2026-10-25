@@ -40,9 +40,11 @@ std::shared_ptr<slint::VectorModel<Song>> songs_model(std::vector<Song> songs)
 } // namespace
 
 LibraryController::LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                                     CoverLoader &covers, slint::ComponentHandle<AppWindow> window)
-    : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window)),
-      playlist_sort_(std::make_shared<SongSortState>())
+                                     CoverLoader &covers,
+                                     std::shared_ptr<const TextCollator> collator,
+                                     slint::ComponentHandle<AppWindow> window)
+    : client_(client), favorites_(favorites), covers_(covers), collator_(std::move(collator)),
+      window_(std::move(window)), playlist_sort_(std::make_shared<SongSortState>(collator_))
 {
 }
 
@@ -253,17 +255,21 @@ void LibraryController::load_items(std::string playlist_id, std::uint64_t genera
     auto &view = window_->global<PlaylistView>();
 
     if (const auto cached = items_cache_.find(playlist_id); cached != items_cache_.end()) {
+        playlist_sort_->active = true;
         playlist_songs_ = songs_model(cached->second);
         seed_track_favorites(*playlist_songs_, favorites_);
         publish_playlist_songs();
         view.set_loading(false);
+        view.set_complete(true);
         attach_covers(playlist_songs_, 0, generation);
         return;
     }
 
+    playlist_sort_->active = false;
     playlist_songs_ = songs_model({});
     publish_playlist_songs();
     view.set_loading(true);
+    view.set_complete(false);
     fetch_page(playlist_id, generation, {}, playlist_songs_, std::make_shared<std::vector<Song>>());
 }
 
@@ -314,6 +320,10 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
                 return;
             }
 
+            playlist_sort_->active = true;
+            if (playlist_sorted_)
+                playlist_sorted_->reset();
+            view.set_complete(true);
             items_cache_.insert_or_assign(playlist_id, std::move(*accumulated));
         },
         [this, generation, accumulated](tidal::Error error)
@@ -323,6 +333,10 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
 
             auto &view = window_->global<PlaylistView>();
             view.set_loading(false);
+            view.set_complete(true);
+            playlist_sort_->active = true;
+            if (playlist_sorted_)
+                playlist_sorted_->reset();
             if (!accumulated->empty())
                 return;
 
@@ -367,7 +381,7 @@ void LibraryController::clear()
     playlists_.clear();
     user_id_.clear();
     current_owner_id_.clear();
-    *playlist_sort_ = SongSortState{};
+    *playlist_sort_ = SongSortState{collator_};
     playlist_songs_.reset();
     playlist_sorted_.reset();
 

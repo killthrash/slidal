@@ -15,6 +15,7 @@ export global PlaylistView {
     in-out property <bool> is-public: false;
     in-out property <bool> is-favorite: false;
     in-out property <bool> loading: false;
+    in-out property <bool> complete: false;
     in-out property <string> error;
     in-out property <SongSort> sort-column: SongSort.none;
     in-out property <bool> sort-ascending: true;
@@ -35,6 +36,7 @@ export global PlaylistView {
         is-public = false;
         is-favorite = false;
         loading = false;
+        complete = false;
         error = "";
     }
 }

@@ -5,6 +5,9 @@ export component MenuItem inherits Clickable {
     in property <string> text;
     in property <string> icon-commands: "";
     in property <int> icon-viewbox: 16;
+    in property <string> trailing-icon-commands: "";
+    in property <int> trailing-icon-viewbox: 16;
+    in property <string> announce-label: "";
     in property <bool> danger: false;
 
     height: Theme.control-md;
@@ -15,7 +18,7 @@ export component MenuItem inherits Clickable {
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: root.text;
+    accessible-label: root.announce-label != "" ? root.announce-label : root.text;
     accessible-action-default => { root.clicked(); }
 
     HorizontalLayout {
@@ -44,6 +47,18 @@ export component MenuItem inherits Clickable {
             vertical-alignment: center;
             horizontal-stretch: 1;
             accessible-role: none;
+        }
+
+        if root.trailing-icon-commands != "" : Path {
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: root.trailing-icon-viewbox;
+            viewbox-height: root.trailing-icon-viewbox;
+            commands: root.trailing-icon-commands;
+            fill: root.danger
+                ? Theme.danger-bright
+                : (root.has-hover || root.has-focus ? Theme.text-primary : Theme.text-secondary);
         }
     }
 }

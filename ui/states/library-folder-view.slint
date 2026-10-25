@@ -1,4 +1,5 @@
 import { MediaCardRef } from "../models/index.slint";
+import { CollectionSort } from "../enums/index.slint";
 
 export global LibraryFolderView {
     in-out property <string> folder-id;
@@ -7,7 +8,10 @@ export global LibraryFolderView {
     in-out property <string> filter;
     in-out property <bool> loading: false;
     in-out property <string> error;
+    in-out property <CollectionSort> sort-field: CollectionSort.updated;
+    in-out property <bool> sort-ascending: false;
     callback filter-changed(string);
+    callback sort-requested(CollectionSort);
 
     public function clear() {
         folder-id = "";

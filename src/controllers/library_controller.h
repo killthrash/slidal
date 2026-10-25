@@ -4,6 +4,7 @@
 
 #include "controllers/cover_loader.h"
 #include "controllers/song_rows.h"
+#include "core/text_collation.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
@@ -21,7 +22,8 @@ namespace slidal {
 class LibraryController {
 public:
     LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                      CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
+                      CoverLoader &covers, std::shared_ptr<const TextCollator> collator,
+                      slint::ComponentHandle<AppWindow> window);
 
     void refresh();
     void clear();
@@ -49,6 +51,7 @@ private:
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
+    std::shared_ptr<const TextCollator> collator_;
     slint::ComponentHandle<AppWindow> window_;
     std::vector<tidal::Playlist> playlists_;
     std::unordered_map<std::string, std::vector<Song>> items_cache_;

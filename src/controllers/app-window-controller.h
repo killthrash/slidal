@@ -16,6 +16,7 @@
 #include "controllers/settings_controller.h"
 #include "controllers/uploads_controller.h"
 #include "core/settings/settings_store.h"
+#include "core/text_collation.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/token_store.h"
@@ -72,6 +73,7 @@ private:
     tidal::TidalClient client_;
     tidal::FavoritesService favorites_;
     CoverLoader covers_;
+    std::shared_ptr<const TextCollator> collator_;
     LibraryController library_;
     LibraryPagesController library_pages_;
     PlaylistController playlists_;

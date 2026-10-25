@@ -1,6 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { MediaCardRef } from "../models/index.slint";
+import { MediaCardRef, SortOption } from "../models/index.slint";
+import { CollectionSort } from "../enums/index.slint";
 import { Layout, Library, Navigation } from "../states/index.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { MediaGrid } from "../components/media/media-grid.slint";
@@ -23,14 +24,20 @@ export component LibraryCollectionPage inherits Rectangle {
     in property <bool> show-create-folder: false;
     in property <bool> card-menu-enabled: false;
     in property <bool> in-folder: false;
+    in property <[SortOption]> sort-options;
+    in property <CollectionSort> sort-field: CollectionSort.date-added;
+    in property <bool> sort-ascending: false;
+    in property <bool> sort-disabled: false;
 
     callback filter-changed(string);
+    callback sort-requested(CollectionSort);
     callback create-playlist;
     callback create-folder;
     callback move-to-folder(int, string);
     callback remove-from-folder(int);
 
     private property <bool> loaded: !root.is-loading && root.load-error == "";
+    private property <bool> compact-header: root.width < Theme.compact-width-threshold;
     private property <int> menu-index: -1;
     private property <length> menu-x: 0px;
     private property <length> menu-y: 0px;
@@ -49,7 +56,7 @@ export component LibraryCollectionPage inherits Rectangle {
         spacing: 0;
 
         HorizontalLayout {
-            spacing: Theme.spacing-md;
+            spacing: Theme.spacing-xs;
 
             Text {
                 text: root.page-title;
@@ -62,8 +69,9 @@ export component LibraryCollectionPage inherits Rectangle {
             }
 
             SearchBar {
-                width: 224px;
-                horizontal-stretch: 0;
+                preferred-width: 224px;
+                min-width: 144px;
+                max-width: 224px;
                 placeholder-text: root.filter-placeholder;
                 text <=> root.filter-text;
 
@@ -71,15 +79,28 @@ export component LibraryCollectionPage inherits Rectangle {
                 accepted(text) => { root.filter-changed(text); }
             }
 
+            sort-button := ActionButton {
+                visible: root.sort-options.length > 0;
+                label: "Sort";
+                icon-commands: Icons.sort;
+                icon-viewbox: 24;
+                icon-only: root.compact-header;
+                is-active: sort-popup.is-open;
+                is-disabled: root.sort-disabled;
+                clicked => { sort-popup.show(); }
+            }
+
             if root.show-create-playlist : ActionButton {
                 label: "New playlist";
                 icon-commands: Icons.plus;
+                icon-only: root.compact-header;
                 clicked => { root.create-playlist(); }
             }
 
             if root.show-create-folder : ActionButton {
                 label: "New folder";
                 icon-commands: Icons.folder;
+                icon-only: root.compact-header;
                 clicked => { root.create-folder(); }
             }
         }
@@ -102,6 +123,41 @@ export component LibraryCollectionPage inherits Rectangle {
 
             activated(index) => { Navigation.open-card(root.cards[index].kind, root.cards[index].id); }
             menu-requested(index, x, y) => { root.open-menu(index, x, y); }
+        }
+    }
+
+    sort-popup := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: sort-button.absolute-position.x - root.absolute-position.x
+            + sort-button.width - self.width;
+        y: sort-button.absolute-position.y - root.absolute-position.y
+            + sort-button.height + Theme.spacing-xs;
+        width: Theme.menu-width;
+        height: sort-menu-layout.preferred-height;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            sort-menu-layout := VerticalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+
+                for option in root.sort-options : MenuItem {
+                    text: option.label;
+                    trailing-icon-commands: root.sort-field == option.field
+                        ? (root.sort-ascending ? Icons.caret-up : Icons.caret-down)
+                        : "";
+                    announce-label: option.label + (root.sort-field == option.field
+                        ? (root.sort-ascending ? ", sorted ascending" : ", sorted descending")
+                        : "");
+
+                    clicked => {
+                        root.sort-requested(option.field);
+                        sort-popup.close();
+                    }
+                }
+            }
         }
     }
 

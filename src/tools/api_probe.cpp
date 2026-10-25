@@ -6,6 +6,7 @@
 #include "core/tidal/url_policy.h"
 #include "core/tidal/lyrics.h"
 #include "core/image/image_store.h"
+#include "core/text_collation.h"
 
 #include <ada.h>
 #include <cpr/cpr.h>
@@ -96,14 +97,76 @@ int probe_playlists()
 
     if (const auto snapshot = parse_library(root)) {
         for (const auto &playlist : snapshot->playlists)
-            std::printf("playlist %-40s cover='%s' owner='%s' artist_id=%d\n",
-                        playlist.title.c_str(), cover_url(playlist.cover, 160).c_str(),
-                        playlist.owner_name.c_str(), playlist.owner_artist_id);
+            std::printf("playlist %-40s added=%lld modified=%lld cover='%s' owner='%s' artist_id=%d\n",
+                        playlist.title.c_str(), static_cast<long long>(playlist.added_at),
+                        static_cast<long long>(playlist.last_modified_at),
+                        cover_url(playlist.cover, 160).c_str(), playlist.owner_name.c_str(),
+                        playlist.owner_artist_id);
         for (const auto &folder : snapshot->folders)
-            std::printf("folder   %-40s items=%d\n", folder.name.c_str(),
-                        folder.number_of_items);
+            std::printf("folder   %-40s added=%lld modified=%lld items=%d\n", folder.name.c_str(),
+                        static_cast<long long>(folder.added_at),
+                        static_cast<long long>(folder.last_modified_at), folder.number_of_items);
     }
     return 0;
+}
+
+int probe_collection_sort_check()
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    int failures = 0;
+
+    const std::string album_body = fetch(
+        tokens, routes::user_albums(), {{"include", "items, items.coverArt, items.artists"}});
+    simdjson::dom::parser album_parser;
+    simdjson::dom::element album_root;
+    if (album_parser.parse(album_body).get(album_root) != simdjson::SUCCESS) {
+        std::printf("album parse failed\n");
+        return 1;
+    }
+    if (const auto page = parse_collection_albums(album_root)) {
+        std::printf("albums=%zu\n", page->cards.size());
+        for (std::size_t index = 0; index < page->cards.size(); ++index) {
+            const auto &card = page->cards[index];
+            if (card.added_at <= 0) {
+                std::printf("FAIL: album %s has no addedAt\n", card.title.c_str());
+                ++failures;
+            }
+            if (index < 5)
+                std::printf("album %-40s added=%lld release='%s' artists=%zu\n", card.title.c_str(),
+                            static_cast<long long>(card.added_at), card.release_date.c_str(),
+                            card.artist_names.size());
+        }
+    }
+
+    const std::string artist_body =
+        fetch(tokens, routes::user_artists(), {{"include", "items, items.profileArt"}});
+    simdjson::dom::parser artist_parser;
+    simdjson::dom::element artist_root;
+    if (artist_parser.parse(artist_body).get(artist_root) != simdjson::SUCCESS) {
+        std::printf("artist parse failed\n");
+        return 1;
+    }
+    if (const auto page = parse_collection_artists(artist_root)) {
+        std::printf("artists=%zu\n", page->cards.size());
+        for (std::size_t index = 0; index < page->cards.size(); ++index) {
+            const auto &card = page->cards[index];
+            if (card.added_at <= 0) {
+                std::printf("FAIL: artist %s has no addedAt\n", card.title.c_str());
+                ++failures;
+            }
+            if (index < 5)
+                std::printf("artist %-40s added=%lld\n", card.title.c_str(),
+                            static_cast<long long>(card.added_at));
+        }
+    }
+
+    std::printf("collection-sort-check: %s\n", failures == 0 ? "all passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
 }
 
 int probe_artist_raw(const std::string &artist_id)
@@ -949,6 +1012,34 @@ int probe_date_selftest()
     return failures == 0 ? 0 : 1;
 }
 
+int probe_text_selftest()
+{
+    const slidal::TextCollator collator{"en-US"};
+    int failures = 0;
+    const auto check = [&](std::string_view lhs, std::string_view rhs, int expected_sign) {
+        const int actual = collator.compare(lhs, rhs);
+        const int sign   = actual == 0 ? 0 : (actual < 0 ? -1 : 1);
+        if (sign != expected_sign) {
+            std::printf("FAIL: compare(%.*s, %.*s) expected %d got %d\n",
+                        static_cast<int>(lhs.size()), lhs.data(),
+                        static_cast<int>(rhs.size()), rhs.data(), expected_sign, sign);
+            ++failures;
+        }
+    };
+
+    check("apple", "banana", -1);
+    check("banana", "apple", 1);
+    check("Banana", "banana", 0);
+    check("ashley", "Ariana", 1);
+    check("Edith", "Édith", -1);
+    check("Zayn", "Øresund", 1);
+    check("", "a", -1);
+    check("a", "a", 0);
+
+    std::printf("text-selftest: %s\n", failures == 0 ? "all passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
+}
+
 int probe_pagination_check()
 {
     TokenStore tokens;
@@ -1004,6 +1095,9 @@ int main(int argc, char **argv)
     if (argc > 1 && std::string{argv[1]} == "date-selftest")
         return probe_date_selftest();
 
+    if (argc > 1 && std::string{argv[1]} == "text-selftest")
+        return probe_text_selftest();
+
     if (argc > 1 && std::string{argv[1]} == "pagination-check")
         return probe_pagination_check();
 
@@ -1021,6 +1115,9 @@ int main(int argc, char **argv)
 
     if (argc > 1 && std::string{argv[1]} == "playlists")
         return probe_playlists();
+
+    if (argc > 1 && std::string{argv[1]} == "collection-sort-check")
+        return probe_collection_sort_check();
 
     if (argc > 1 && std::string{argv[1]} == "me-user-raw")
         return probe_me_user_raw();
