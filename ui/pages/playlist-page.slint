@@ -259,6 +259,7 @@ export component PlaylistPage inherits Rectangle {
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
             bottom-inset: Layout.page-bottom-inset;
+            show-date-added: true;
 
             play(index) => {
                 Player.play-context(PlaylistView.songs, index, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title });

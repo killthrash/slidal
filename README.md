@@ -48,6 +48,7 @@ GPL-3.0-or-later, see [LICENSE](LICENSE). GPL is required by the Slint toolkit t
 
 - [Slint](https://slint.dev) - declarative UI toolkit (GPL-3.0)
 - [miniaudio](https://miniaud.io) and [dr_libs](https://github.com/mackron/dr_libs) - audio playback and FLAC decoding (public domain / MIT-0), vendored in `third_party/`
+- [date](https://github.com/HowardHinnant/date) - ISO timestamp parsing (MIT), vendored as `third_party/date.h`
 - [cpr](https://github.com/libcpr/cpr) and [curl](https://curl.se) - HTTP client (MIT / curl)
 - [simdjson](https://simdjson.org) - JSON parsing (Apache-2.0)
 - [ada](https://github.com/ada-url/ada) - URL parsing (Apache-2.0 / MIT)

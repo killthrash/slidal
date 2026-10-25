@@ -86,6 +86,7 @@ export component LibraryTracksPage inherits Rectangle {
             bottom-inset: Layout.page-bottom-inset;
             show-covers: true;
             show-album: true;
+            show-date-added: true;
             empty-text: "No tracks saved yet.";
 
             play(index) => { Player.play-context(LibraryTracksView.songs, index, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }

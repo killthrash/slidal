@@ -5,7 +5,10 @@ export component ScrollBar inherits Rectangle {
     in property <length> content-height;
     in property <length> viewport-height;
     in property <bool> always-visible: false;
+    in property <bool> edge-aligned: false;
 
+    private property <length> track-x:
+        root.edge-aligned ? root.width - 4px : (root.width - 4px) / 2;
     private property <length> max-scroll:
         Math.max(0px, root.content-height - root.viewport-height);
     private property <bool> has-overflow: root.max-scroll > 0px;
@@ -32,7 +35,7 @@ export component ScrollBar inherits Rectangle {
     accessible-orientation: vertical;
 
     Rectangle {
-        x: (parent.width - self.width) / 2;
+        x: root.track-x;
         width: 4px;
         height: parent.height;
         border-radius: Theme.radius-s;
@@ -40,7 +43,7 @@ export component ScrollBar inherits Rectangle {
     }
 
     Rectangle {
-        x: (parent.width - self.width) / 2;
+        x: root.track-x;
         y: root.thumb-y;
         width: 4px;
         height: root.thumb-height;

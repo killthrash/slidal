@@ -2,7 +2,10 @@
 #include "url_policy.h"
 
 #include <ada.h>
+#include <date.h>
 
+#include <chrono>
+#include <sstream>
 #include <utility>
 
 namespace slidal::tidal {
@@ -152,6 +155,20 @@ int iso_duration_seconds(std::string_view iso)
         }
     }
     return hours * 3600 + minutes * 60 + seconds;
+}
+
+std::int64_t iso_timestamp_seconds(std::string_view iso)
+{
+    // %z rejects "Z", while %Z accepts it but silently ignores numeric offsets. Order matters.
+    for (const char *format : {"%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S%Z"}) {
+        std::chrono::sys_time<std::chrono::microseconds> instant{};
+        std::istringstream stream{std::string{iso}};
+        date::from_stream(stream, format, instant);
+        if (!stream.fail())
+            return std::chrono::duration_cast<std::chrono::seconds>(instant.time_since_epoch())
+                .count();
+    }
+    return 0;
 }
 
 } // namespace slidal::tidal

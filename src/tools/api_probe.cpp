@@ -923,6 +923,32 @@ int probe_url_selftest()
     return failures == 0 ? 0 : 1;
 }
 
+int probe_date_selftest()
+{
+    int failures = 0;
+    const auto check = [&](std::string_view iso, std::int64_t expected) {
+        const std::int64_t actual = iso_timestamp_seconds(iso);
+        if (actual != expected) {
+            std::printf("FAIL: %.*s expected %lld got %lld\n", static_cast<int>(iso.size()),
+                        iso.data(), static_cast<long long>(expected),
+                        static_cast<long long>(actual));
+            ++failures;
+        }
+    };
+
+    check("2026-10-02T16:24:21.973Z", 1790958261);
+    check("2026-03-24T16:37:19.135006Z", 1774370239);
+    check("2026-06-29T20:43:57Z", 1782765837);
+    check("2020-01-01T00:00:00+02:00", 1577829600);
+    check("2020-01-01T00:00:00-0500", 1577854800);
+    check("2020-02-30T00:00:00Z", 0);
+    check("2020-13-45T00:00:00Z", 0);
+    check("", 0);
+
+    std::printf("date-selftest: %s\n", failures == 0 ? "all passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
+}
+
 int probe_pagination_check()
 {
     TokenStore tokens;
@@ -974,6 +1000,9 @@ int main(int argc, char **argv)
 
     if (argc > 1 && std::string{argv[1]} == "url-selftest")
         return probe_url_selftest();
+
+    if (argc > 1 && std::string{argv[1]} == "date-selftest")
+        return probe_date_selftest();
 
     if (argc > 1 && std::string{argv[1]} == "pagination-check")
         return probe_pagination_check();

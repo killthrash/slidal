@@ -40,4 +40,6 @@ struct ArtworkFile {
 
 [[nodiscard]] int iso_duration_seconds(std::string_view iso);
 
+[[nodiscard]] std::int64_t iso_timestamp_seconds(std::string_view iso);
+
 } // namespace slidal::tidal

@@ -20,6 +20,7 @@ export component SongRow inherits Clickable {
     in property <bool> show-covers: true;
     in property <bool> show-album: true;
     in property <bool> show-artists: true;
+    in property <bool> show-date-added: false;
 
     callback play;
     callback toggle-favorite;
@@ -177,6 +178,15 @@ export component SongRow inherits Clickable {
             min-width: 0px;
             text: root.song.track.album;
             clicked => { root.open-album(); }
+        }
+
+        if root.show-date-added : Text {
+            width: SongColumns.date-added;
+            text: root.song.date-added;
+            font-size: Theme.caption-size;
+            color: Theme.text-tertiary;
+            vertical-alignment: center;
+            overflow: elide;
         }
 
         Text {

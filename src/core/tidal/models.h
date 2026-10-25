@@ -4,6 +4,7 @@
 
 #include <simdjson.h>
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -60,6 +61,7 @@ struct Track {
     int track_number{0};
     int disc_number{1};
     bool disc_start{false};
+    std::int64_t added_at{0};
 
     [[nodiscard]] static Track from_v2(simdjson::dom::element resource,
                                        const IncludedMap &included);

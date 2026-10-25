@@ -375,7 +375,10 @@ std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element roo
             const std::string type = json::str(entry, "type");
             const std::string id   = json::str(entry, "id");
             const auto resource    = resolve(included, type, id);
-            page.tracks.push_back(Track::from_v2(resource ? *resource : entry, included));
+            Track track          = Track::from_v2(resource ? *resource : entry, included);
+            if (const auto meta = json::field(entry, "meta"))
+                track.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
+            page.tracks.push_back(std::move(track));
         }
     }
 

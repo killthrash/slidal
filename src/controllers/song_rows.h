@@ -5,6 +5,9 @@
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
 
+#include <chrono>
+#include <cstdint>
+#include <format>
 #include <memory>
 #include <string>
 #include <vector>
@@ -30,6 +33,23 @@ inline MediaKind to_media_kind(tidal::MediaCardKind kind)
     return MediaKind::None;
 }
 
+inline std::chrono::local_time<std::chrono::seconds>
+local_time_or_utc(std::chrono::sys_seconds instant)
+{
+    try {
+        return std::chrono::zoned_time{std::chrono::current_zone(), instant}.get_local_time();
+    } catch (...) {
+        return std::chrono::local_time<std::chrono::seconds>{instant.time_since_epoch()};
+    }
+}
+
+inline std::string format_added_date(std::int64_t unix_seconds)
+{
+    const auto local = local_time_or_utc(std::chrono::sys_seconds{std::chrono::seconds{unix_seconds}});
+    const std::chrono::year_month_day date{std::chrono::floor<std::chrono::days>(local)};
+    return std::format("{:%b} {}, {:%Y}", date, static_cast<unsigned>(date.day()), date);
+}
+
 inline Song to_song(const tidal::Track &track, bool favorited = false)
 {
     std::vector<ArtistRef> artists;
@@ -53,6 +73,8 @@ inline Song to_song(const tidal::Track &track, bool favorited = false)
     song.track.disc_number  = track.disc_number;
     song.track.disc_start   = track.disc_start;
     song.is_favorite        = favorited;
+    if (track.added_at > 0)
+        song.date_added = slint::SharedString{format_added_date(track.added_at)};
     return song;
 }
 

@@ -16,6 +16,7 @@ export component SongListView inherits Rectangle {
     in property <bool> show-covers: true;
     in property <bool> show-album: true;
     in property <bool> show-artists: true;
+    in property <bool> show-date-added: false;
     in property <bool> show-disc-headers: false;
     in property <string> empty-text: "This playlist has no tracks yet.";
     in property <bool> embedded: false;
@@ -28,6 +29,7 @@ export component SongListView inherits Rectangle {
 
     private property <bool> album-visible: root.show-album && !root.compact && self.width >= 608px;
     private property <bool> artists-visible: root.show-artists && self.width >= 608px;
+    private property <bool> date-added-visible: root.show-date-added && self.width >= 720px;
 
     pure function matches(song: Song) -> bool {
         let q = root.query.to-lowercase();
@@ -59,6 +61,7 @@ export component SongListView inherits Rectangle {
                 show-covers: root.show-covers;
                 show-album: root.album-visible;
                 show-artists: root.artists-visible;
+                show-date-added: root.date-added-visible;
             }
 
             HorizontalLayout {
@@ -85,6 +88,7 @@ export component SongListView inherits Rectangle {
                             shows-cover: root.show-covers;
                             shows-album: root.album-visible;
                             shows-artists: root.artists-visible;
+                            shows-date-added: root.date-added-visible;
                             shows-disc-header: root.show-disc-headers;
                             bottom-inset: i == root.songs.length - 1 ? root.bottom-inset : 0px;
 
@@ -134,6 +138,7 @@ export component SongListView inherits Rectangle {
                 show-covers: root.show-covers;
                 show-album: root.album-visible;
                 show-artists: root.artists-visible;
+                show-date-added: root.date-added-visible;
             }
 
             if root.songs.length == 0 : Text {
@@ -155,6 +160,7 @@ export component SongListView inherits Rectangle {
                 shows-cover: root.show-covers;
                 shows-album: root.album-visible;
                 shows-artists: root.artists-visible;
+                shows-date-added: root.date-added-visible;
                 shows-disc-header: root.show-disc-headers;
 
                 play => { root.play(i); }
