@@ -22,6 +22,7 @@ export component LibraryCollectionPage inherits Rectangle {
     in property <string> filter-placeholder: "Search…";
     in property <bool> show-create-playlist: false;
     in property <bool> show-create-folder: false;
+    in property <bool> show-join: false;
     in property <bool> card-menu-enabled: false;
     in property <bool> in-folder: false;
     in property <[SortOption]> sort-options;
@@ -33,6 +34,7 @@ export component LibraryCollectionPage inherits Rectangle {
     callback sort-requested(CollectionSort);
     callback create-playlist;
     callback create-folder;
+    callback join-requested;
     callback move-to-folder(int, string);
     callback remove-from-folder(int);
 
@@ -102,6 +104,14 @@ export component LibraryCollectionPage inherits Rectangle {
                 icon-commands: Icons.folder;
                 icon-only: root.compact-header;
                 clicked => { root.create-folder(); }
+            }
+
+            if root.show-join : ActionButton {
+                label: "Join";
+                icon-commands: Icons.user-circle;
+                icon-viewbox: 512;
+                icon-only: root.compact-header;
+                clicked => { root.join-requested(); }
             }
         }
 

@@ -1,0 +1,109 @@
+import { Theme } from "../../theme.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { JoinPlaylistDialog } from "../../states/index.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+
+export component JoinPlaylistDialogView inherits DialogShell {
+    open: JoinPlaylistDialog.visible;
+    panel-width: 440px;
+    panel-height-extra: 2 * Theme.spacing-lg;
+    panel-label: "Join a playlist";
+    dismissed => { JoinPlaylistDialog.visible = false; }
+    opened => { code-input.focus(); }
+    closed => { code-input.clear-focus(); }
+
+    VerticalLayout {
+        padding: Theme.spacing-lg;
+        spacing: Theme.spacing-md;
+
+        VerticalLayout {
+            spacing: Theme.spacing-xs;
+
+            Text {
+                text: "Join a playlist";
+                font-size: Theme.section-size;
+                font-weight: Theme.font-weight-semibold;
+                color: Theme.text-primary;
+                horizontal-alignment: left;
+                accessible-role: none;
+            }
+
+            Text {
+                text: "Paste the invite link you received.";
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+        }
+
+        Rectangle {
+            height: Theme.control-md;
+            border-radius: Theme.radius-m;
+            border-width: 1px;
+            border-color: code-input.has-focus ? Theme.accent : Theme.border-subtle;
+            clip: true;
+
+            code-input := TextInput {
+                x: Theme.spacing-sm;
+                width: parent.width - 2 * Theme.spacing-sm;
+                height: 100%;
+                vertical-alignment: center;
+                single-line: true;
+                font-size: Theme.body-size;
+                color: Theme.text-primary;
+                selection-background-color: Theme.selected-bg;
+                selection-foreground-color: Theme.text-primary;
+                text <=> JoinPlaylistDialog.code;
+                enabled: !JoinPlaylistDialog.busy;
+                accessible-label: "Invite code";
+
+                accepted => {
+                    if (!JoinPlaylistDialog.busy) {
+                        JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+                    }
+                }
+            }
+
+            if JoinPlaylistDialog.code == "" : Text {
+                x: Theme.spacing-sm;
+                height: 100%;
+                vertical-alignment: center;
+                text: "Invite link";
+                font-size: Theme.body-size;
+                color: Theme.text-tertiary;
+                accessible-role: none;
+            }
+        }
+
+        if JoinPlaylistDialog.error != "" : Text {
+            text: JoinPlaylistDialog.error;
+            font-size: Theme.small-size;
+            color: Theme.danger;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.spacing-xs;
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+            ActionButton {
+                label: "Cancel";
+                is-disabled: JoinPlaylistDialog.busy;
+                clicked => { JoinPlaylistDialog.visible = false; }
+            }
+
+            ActionButton {
+                label: JoinPlaylistDialog.busy ? "Joining…" : "Join";
+                primary: true;
+                is-disabled: JoinPlaylistDialog.busy || JoinPlaylistDialog.code == "";
+                clicked => {
+                    JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+                }
+            }
+        }
+    }
+}

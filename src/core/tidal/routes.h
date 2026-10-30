@@ -93,6 +93,27 @@ inline Route user_artists()
                 true};
     }
 
+    inline Route playlist_collaborators(std::string_view id)
+    {
+        return {openapi_base, "playlists/" + std::string{id} + "/relationships/collaborators",
+                jsonapi_accept, true};
+    }
+
+    inline Route shares()
+    {
+        return {openapi_base, "shares", jsonapi_accept, true};
+    }
+
+    inline Route share(std::string_view id)
+    {
+        return {openapi_base, "shares/" + std::string{id}, jsonapi_accept, true};
+    }
+
+    inline Route saved_shares()
+    {
+        return {openapi_base, "savedShares", jsonapi_accept, true};
+    }
+
     inline Route album(std::string_view id)
     {
         return {openapi_base, "albums/" + std::string{id}, jsonapi_accept, true};

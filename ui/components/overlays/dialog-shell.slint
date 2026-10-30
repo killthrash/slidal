@@ -1,0 +1,91 @@
+import { Theme } from "../../theme.slint";
+
+export component DialogShell inherits Rectangle {
+    in property <bool> open;
+    in property <length> panel-width: 384px;
+    in property <length> panel-height: panel-body.preferred-height + root.panel-height-extra;
+    in property <length> panel-height-extra: 0px;
+    in property <length> panel-max-height: root.height - 2 * Theme.spacing-lg;
+    in property <string> panel-label;
+    in property <bool> return-dismisses: false;
+    callback dismissed();
+    callback opened();
+    callback closed();
+
+    width: 100%;
+    height: 100%;
+    background: Theme.scrim;
+    visible: root.open || root.opacity > 0;
+
+    states [
+        hidden when !root.open : {
+            opacity: 0;
+            panel.transform-scale: 1.05;
+        }
+        shown when root.open : {
+            opacity: 1;
+            panel.transform-scale: 1;
+            in {
+                animate opacity { duration: Theme.duration-dialog-fade; easing: linear; }
+                animate panel.transform-scale { duration: Theme.duration-dialog-enter; easing: cubic-bezier(0, 0, 0, 1); }
+            }
+            out {
+                animate opacity { duration: Theme.duration-dialog-fade; easing: linear; }
+                animate panel.transform-scale { duration: Theme.duration-dialog-exit; easing: cubic-bezier(0, 0, 0, 1); }
+            }
+        }
+    ]
+
+    TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => {
+            if (root.open) {
+                root.dismissed();
+            }
+        }
+    }
+
+    shell-keys := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(event) => {
+            if (!root.open) {
+                reject
+            } else if (event.text == Key.Escape
+                || (root.return-dismisses && event.text == Key.Return)) {
+                root.dismissed();
+                accept
+            } else {
+                reject
+            }
+        }
+
+        panel := Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: root.panel-width;
+            height: min(root.panel-height, root.panel-max-height);
+            border-radius: Theme.radius-xl;
+            background: Theme.panel-bg;
+            border-width: 1px;
+            border-color: Theme.border;
+            accessible-role: groupbox;
+            accessible-label: root.panel-label;
+
+            panel-body := VerticalLayout {
+                @children
+            }
+        }
+    }
+
+    changed open => {
+        if (root.open) {
+            shell-keys.focus();
+            root.opened();
+        } else {
+            root.closed();
+        }
+    }
+}

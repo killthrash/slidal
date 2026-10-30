@@ -164,7 +164,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       collator_(std::make_shared<TextCollator>("en-US")),
       library_(client_, favorites_, covers_, collator_, window_),
       library_pages_(client_, favorites_, covers_, collator_, window_),
-      playlists_(client_, window_, library_, library_pages_),
+      playlists_(client_, window_, library_, library_pages_, covers_),
       albums_(client_, favorites_, covers_, window_),
       artists_(client_, favorites_, covers_, window_),
       search_(client_, favorites_, covers_, window_),
@@ -243,6 +243,10 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->on_remove_playlist_from_folder(
         [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
             playlists_.remove_from_folder(std::string{playlist_id}, std::string{folder_id});
+        });
+    window_->on_remove_track_from_playlist(
+        [this](int track_id, const slint::SharedString &item_id) {
+            playlists_.remove_track(track_id, std::string{item_id});
         });
     nav.on_back([this] { dismiss_search(); go_back(); });
     nav.on_forward([this] { dismiss_search(); go_forward(); });
@@ -572,7 +576,9 @@ void AppWindowController::sign_out()
 {
     tokens_.clear();
     favorites_.clear();
+    player_.sign_out_reset();
     library_.clear();
+    playlists_.clear();
     home_.clear();
     explore_.clear();
     uploads_.clear();

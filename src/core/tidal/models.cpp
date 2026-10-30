@@ -148,6 +148,46 @@ std::vector<MediaCard> relationship_cards(simdjson::dom::element root, std::stri
     return cards;
 }
 
+PlaylistCollaborator collaborator_from(simdjson::dom::element reference,
+                                       const IncludedMap &included)
+{
+    PlaylistCollaborator collaborator;
+    collaborator.id = json::str(reference, "id");
+    if (collaborator.id.empty())
+        return collaborator;
+
+    const std::string type = json::str(reference, "type", "users");
+    if (const auto resource = resolve(included, type, collaborator.id)) {
+        if (const auto attributes = json::field(*resource, "attributes"))
+            collaborator.username = json::str(*attributes, "username");
+    }
+    return collaborator;
+}
+
+std::vector<PlaylistCollaborator> playlist_collaborators(simdjson::dom::element resource,
+                                                        const IncludedMap &included,
+                                                        bool &visible)
+{
+    std::vector<PlaylistCollaborator> collaborators;
+
+    const auto relationships = json::field(resource, "relationships");
+    if (!relationships)
+        return collaborators;
+    const auto relation = json::field(*relationships, "collaborators");
+    if (!relation)
+        return collaborators;
+    visible = true;
+
+    if (const auto data = json::array(*relation, "data")) {
+        for (auto reference : *data) {
+            PlaylistCollaborator collaborator = collaborator_from(reference, included);
+            if (!collaborator.id.empty())
+                collaborators.push_back(std::move(collaborator));
+        }
+    }
+    return collaborators;
+}
+
 } // namespace
 
 std::string next_page_cursor(simdjson::dom::element root)
@@ -209,6 +249,8 @@ Playlist Playlist::from_v2(simdjson::dom::element resource, const IncludedMap &i
         playlist.share_url = "https://listen.tidal.com/playlist/" + playlist.id;
 
     playlist.cover = artwork_files(resource, "coverArt", included);
+    playlist.collaborators =
+        playlist_collaborators(resource, included, playlist.collaborators_visible);
     playlist.owner_id = relationship_reference_id(resource, "owners");
 
     if (const auto owner = relationship_first(resource, "ownerProfiles", included)) {
@@ -388,14 +430,128 @@ std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element roo
             const std::string id   = json::str(entry, "id");
             const auto resource    = resolve(included, type, id);
             Track track          = Track::from_v2(resource ? *resource : entry, included);
-            if (const auto meta = json::field(entry, "meta"))
+            if (const auto meta = json::field(entry, "meta")) {
                 track.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
+                track.item_id  = json::str(*meta, "itemId");
+            }
             page.tracks.push_back(std::move(track));
         }
     }
 
     page.next_cursor = next_page_cursor(root);
     return page;
+}
+
+std::optional<PlaylistItemsAddResult> parse_playlist_items_add(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    PlaylistItemsAddResult result;
+
+    if (const auto meta = json::field(root, "meta")) {
+        if (const auto skipped = json::array(*meta, "skipped")) {
+            for (auto entry : *skipped) {
+                const std::string reason = json::str(entry, "reason");
+                if (reason == "ALREADY_PRESENT")
+                    result.already_present = true;
+                else if (reason == "NOT_FOUND")
+                    result.not_found = true;
+            }
+        }
+    }
+
+    return result;
+}
+
+std::optional<std::vector<PlaylistCollaborator>>
+parse_collaborators(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::array(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    std::vector<PlaylistCollaborator> collaborators;
+
+    for (auto entry : *data) {
+        PlaylistCollaborator collaborator = collaborator_from(entry, included);
+        if (!collaborator.id.empty())
+            collaborators.push_back(std::move(collaborator));
+    }
+
+    return collaborators;
+}
+
+std::optional<PlaylistShare> parse_playlist_share(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    simdjson::dom::element resource = *data;
+    if (data->is_array()) {
+        simdjson::dom::array items;
+        if (data->get_array().get(items) != simdjson::SUCCESS)
+            return std::nullopt;
+        const auto first = json::first(items);
+        if (!first)
+            return std::nullopt;
+        resource = *first;
+    }
+
+    PlaylistShare share;
+    share.id = json::str(resource, "id");
+    if (share.id.empty())
+        return std::nullopt;
+
+    if (const auto attributes = json::field(resource, "attributes")) {
+        share.code         = json::str(*attributes, "code");
+        share.role         = json::str(*attributes, "role");
+        share.created_at   = iso_timestamp_seconds(json::str(*attributes, "createdAt"));
+        share.expires_at   = iso_timestamp_seconds(json::str(*attributes, "expiresAt"));
+        if (json::field(*attributes, "maxUses"))
+            share.max_uses = static_cast<int>(json::integer(*attributes, "maxUses"));
+        if (json::field(*attributes, "useCount"))
+            share.use_count = static_cast<int>(json::integer(*attributes, "useCount"));
+    }
+
+    if (const auto relationships = json::field(resource, "relationships")) {
+        if (const auto shared = json::field(*relationships, "sharedResources")) {
+            if (const auto references = json::array(*shared, "data")) {
+                if (const auto first = json::first(*references))
+                    share.playlist_id = json::str(*first, "id");
+            }
+        }
+    }
+
+    return share;
+}
+
+std::optional<SavedShare> parse_saved_share(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    SavedShare saved;
+    saved.id = json::str(*data, "id");
+    if (saved.id.empty())
+        return std::nullopt;
+
+    if (const auto attributes = json::field(*data, "attributes"))
+        saved.created_at = iso_timestamp_seconds(json::str(*attributes, "createdAt"));
+
+    return saved;
 }
 
 std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)

@@ -1,4 +1,4 @@
-import { Song } from "../models/index.slint";
+import { CollaboratorRef, Song } from "../models/index.slint";
 import { SongSort } from "../enums/index.slint";
 
 export global PlaylistView {
@@ -11,7 +11,12 @@ export global PlaylistView {
     in-out property <int> duration-seconds;
     in-out property <image> cover;
     in-out property <[Song]> songs;
+    in-out property <[CollaboratorRef]> collaborators;
+    in-out property <[CollaboratorRef]> collaborator-avatars;
     in-out property <bool> is-owned: false;
+    in-out property <bool> is-collaborator: false;
+    in-out property <int> collaborator-count: 0;
+    out property <bool> can-edit: is-owned || is-collaborator;
     in-out property <bool> is-public: false;
     in-out property <bool> is-favorite: false;
     in-out property <bool> loading: false;
@@ -32,7 +37,11 @@ export global PlaylistView {
         duration-seconds = 0;
         cover = @image-url("");
         songs = [];
+        collaborators = [];
+        collaborator-avatars = [];
         is-owned = false;
+        is-collaborator = false;
+        collaborator-count = 0;
         is-public = false;
         is-favorite = false;
         loading = false;

@@ -1,9 +1,12 @@
+import { ConfirmAction } from "../enums/index.slint";
+
 export global ConfirmDialog {
     in-out property <bool> visible: false;
     in-out property <string> title;
     in-out property <string> message;
     in-out property <string> confirm-label: "Confirm";
     in-out property <bool> destructive: false;
+    in-out property <ConfirmAction> action: ConfirmAction.none;
     callback confirmed();
     callback canceled();
 }

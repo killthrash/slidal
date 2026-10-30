@@ -1,6 +1,6 @@
 import { ArtistRef, Song } from "../../models/index.slint";
 import { Theme } from "../../theme.slint";
-import { Player } from "../../states/index.slint";
+import { Player, PlaylistPicker } from "../../states/index.slint";
 import { Icons } from "../../icons.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
@@ -48,6 +48,15 @@ export component TrackContextMenu inherits PopupWindow {
                 icon-commands: Icons.queue;
                 clicked => {
                     Player.add-to-queue(root.song);
+                    root.close();
+                }
+            }
+
+            MenuItem {
+                text: "Add to playlist";
+                icon-commands: Icons.plus;
+                clicked => {
+                    PlaylistPicker.open(root.song.track.id, root.song.track.title);
                     root.close();
                 }
             }

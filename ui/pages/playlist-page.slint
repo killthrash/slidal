@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
-import { Layout, Library, Navigation, Player, PlaylistView } from "../states/index.slint";
+import { CollaboratorsDialog, InviteDialog, Layout, Library, Navigation, Player, PlaylistView } from "../states/index.slint";
 import { ArtistRef } from "../models/index.slint";
 import { PlaybackContext } from "../enums/index.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
@@ -13,6 +13,7 @@ import { SearchBar } from "../components/search/search-bar.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { DetailHeader } from "../components/media/detail-header.slint";
+import { CollaboratorAvatar } from "../components/media/collaborator-avatar.slint";
 
 export component PlaylistPage inherits Rectangle {
     width: 100%;
@@ -26,6 +27,7 @@ export component PlaylistPage inherits Rectangle {
     callback share(string);
     callback add-to-queue;
     callback delete-playlist;
+    callback remove-track(int, string);
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-count-text:
@@ -80,6 +82,26 @@ export component PlaylistPage inherits Rectangle {
                     color: Theme.text-secondary;
                     vertical-alignment: center;
                     accessible-role: none;
+                }
+            }
+
+            if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned : HorizontalLayout {
+                alignment: start;
+                spacing: Theme.spacing-sm;
+                height: Theme.control-sm;
+
+                for person in PlaylistView.collaborator-avatars : CollaboratorAvatar {
+                    initials: person.initials;
+                    avatar-size: Theme.control-sm;
+                }
+
+                LinkText {
+                    text: PlaylistView.collaborator-count == 0 ? "No collaborators yet"
+                        : PlaylistView.collaborator-count == 1
+                            ? "1 collaborator"
+                            : PlaylistView.collaborator-count + " collaborators";
+                    text-color: Theme.text-secondary;
+                    clicked => { CollaboratorsDialog.visible = true; }
                 }
             }
 
@@ -156,6 +178,14 @@ export component PlaylistPage inherits Rectangle {
             }
 
             if PlaylistView.is-owned : ActionButton {
+                label: "Invite";
+                icon-commands: Icons.user-circle;
+                icon-viewbox: 512;
+                icon-only: root.compact-mode;
+                clicked => { InviteDialog.open(); }
+            }
+
+            if PlaylistView.is-owned : ActionButton {
                 label: PlaylistView.is-public ? "Public" : "Unlisted";
                 icon-commands: PlaylistView.is-public ? Icons.lock-open : Icons.lock-closed;
                 icon-only: root.compact-mode;
@@ -228,6 +258,14 @@ export component PlaylistPage inherits Rectangle {
                             }
                         }
 
+                        if PlaylistView.is-owned || PlaylistView.collaborator-count > 0 : MenuItem {
+                            text: "Collaborators";
+                            clicked => {
+                                CollaboratorsDialog.visible = true;
+                                more-popup.close();
+                            }
+                        }
+
                         if PlaylistView.is-owned : MenuItem {
                             text: "Delete playlist";
                             danger: true;
@@ -263,6 +301,8 @@ export component PlaylistPage inherits Rectangle {
             sortable: PlaylistView.complete;
             sort-column: PlaylistView.sort-column;
             sort-ascending: PlaylistView.sort-ascending;
+            removable: PlaylistView.can-edit;
+            remove-label: "Remove from playlist";
 
             sort-changed(column, ascending) => {
                 PlaylistView.sort-tracks(column, ascending);
@@ -282,6 +322,10 @@ export component PlaylistPage inherits Rectangle {
 
             open-album(index) => {
                 Navigation.open-album(PlaylistView.songs[index].track.album-id);
+            }
+
+            remove(index, item-id) => {
+                root.remove-track(PlaylistView.songs[index].track.id, item-id);
             }
         }
     }

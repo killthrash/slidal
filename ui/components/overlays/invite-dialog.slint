@@ -1,0 +1,127 @@
+import { Theme } from "../../theme.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { InviteDialog, PlaylistView } from "../../states/index.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+import { CopyLinkButton } from "../primitives/copy-link-button.slint";
+
+export component InviteDialogView inherits DialogShell {
+    open: InviteDialog.visible;
+    panel-width: 440px;
+    panel-height-extra: 2 * Theme.spacing-lg;
+    panel-label: "Invite collaborators";
+    dismissed => { InviteDialog.visible = false; }
+
+    callback share(string);
+
+    VerticalLayout {
+        padding: Theme.spacing-lg;
+        spacing: Theme.spacing-md;
+
+        VerticalLayout {
+            spacing: Theme.spacing-xs;
+
+            Text {
+                text: "Invite collaborators";
+                font-size: Theme.section-size;
+                font-weight: Theme.font-weight-semibold;
+                color: Theme.text-primary;
+                horizontal-alignment: left;
+                accessible-role: none;
+            }
+
+            Text {
+                text: PlaylistView.title;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+
+        Text {
+            text: "Share this one-time invite link with the person you want to add as a collaborator.";
+            font-size: Theme.body-size;
+            color: Theme.text-secondary;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+
+        if InviteDialog.created : Rectangle {
+            height: Theme.control-md;
+            border-radius: Theme.radius-m;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            HorizontalLayout {
+                padding-left: Theme.spacing-sm;
+                padding-right: Theme.spacing-xs;
+                spacing: Theme.spacing-xs;
+
+                Text {
+                    text: InviteDialog.link;
+                    font-family: Theme.font-mono;
+                    font-size: Theme.small-size;
+                    color: Theme.text-primary;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                CopyLinkButton {
+                    copy-label: "Copy invite link";
+                    share-url: InviteDialog.link;
+                    share(url) => { root.share(url); }
+                }
+            }
+        }
+
+        if InviteDialog.created : Text {
+            text: "Expires " + InviteDialog.expires-text;
+            font-size: Theme.small-size;
+            color: Theme.text-tertiary;
+            accessible-role: none;
+        }
+
+        if InviteDialog.error != "" : Text {
+            text: InviteDialog.error;
+            font-size: Theme.small-size;
+            color: Theme.danger;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.spacing-xs;
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+            if InviteDialog.created : ActionButton {
+                label: "Revoke link";
+                danger: true;
+                is-disabled: InviteDialog.busy;
+                clicked => { InviteDialog.revoke-requested(); }
+            }
+
+            if InviteDialog.created : ActionButton {
+                label: "Done";
+                primary: true;
+                clicked => { InviteDialog.visible = false; }
+            }
+
+            if !InviteDialog.created : ActionButton {
+                label: "Cancel";
+                is-disabled: InviteDialog.busy;
+                clicked => { InviteDialog.visible = false; }
+            }
+
+            if !InviteDialog.created : ActionButton {
+                label: InviteDialog.busy ? "Creating…" : "Create invite link";
+                primary: true;
+                is-disabled: InviteDialog.busy;
+                clicked => { InviteDialog.create-requested(); }
+            }
+        }
+    }
+}

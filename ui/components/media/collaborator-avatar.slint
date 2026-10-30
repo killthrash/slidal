@@ -1,0 +1,23 @@
+import { Theme } from "../../theme.slint";
+
+export component CollaboratorAvatar inherits Rectangle {
+    in property <string> initials: "";
+    in property <length> avatar-size: Theme.cover-sm;
+
+    width: root.avatar-size;
+    height: root.avatar-size;
+    border-radius: root.avatar-size / 2;
+    background: Theme.selected-bg;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    Text {
+        text: root.initials;
+        font-size: Theme.caption-size;
+        font-weight: Theme.font-weight-semibold;
+        color: Theme.text-primary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}

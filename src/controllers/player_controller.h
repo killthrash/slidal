@@ -35,6 +35,7 @@ public:
     void set_position_sink(std::function<void(std::int64_t)> sink);
     void set_track_sink(std::function<void(int)> sink);
     void apply_quality_change();
+    void sign_out_reset();
 
 private:
     void play_context(std::shared_ptr<slint::Model<Song>> songs, int index, bool shuffled_request,

@@ -1,99 +1,60 @@
 import { Theme } from "../../theme.slint";
 import { ActionButton } from "../primitives/action-button.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { ConfirmDialog } from "../../states/index.slint";
 
-export component ConfirmDialogView inherits Rectangle {
-    width: 100%;
-    height: 100%;
-    background: Theme.scrim;
-    visible: ConfirmDialog.visible;
-
-    TouchArea {
-        width: 100%;
-        height: 100%;
-        clicked => { root.dismiss(); }
-    }
-
-    Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: 384px;
-        height: confirm-content.preferred-height;
-        border-radius: Theme.radius-xl;
-        background: Theme.panel-bg;
-        border-width: 1px;
-        border-color: Theme.border;
-        accessible-role: groupbox;
-        accessible-label: ConfirmDialog.title;
-
-        dialog-keys := FocusScope {
-            width: 100%;
-            height: 100%;
-            key-pressed(event) => {
-                if (event.text == Key.Escape || event.text == Key.Return) {
-                    root.dismiss();
-                    accept
-                } else {
-                    reject
-                }
-            }
-        }
-
-        confirm-content := VerticalLayout {
-            padding: Theme.spacing-lg;
-            spacing: Theme.spacing-md;
-
-            VerticalLayout {
-                spacing: Theme.spacing-xs;
-
-                Text {
-                    text: ConfirmDialog.title;
-                    font-size: Theme.body-size;
-                    font-weight: Theme.font-weight-semibold;
-                    color: Theme.text-primary;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                    accessible-role: none;
-                }
-
-                Text {
-                    text: ConfirmDialog.message;
-                    font-size: Theme.small-size;
-                    color: Theme.text-secondary;
-                    horizontal-alignment: center;
-                    wrap: word-wrap;
-                }
-            }
-
-            HorizontalLayout {
-                spacing: Theme.spacing-sm;
-                alignment: end;
-
-                ActionButton {
-                    label: "Cancel";
-                    clicked => { root.dismiss(); }
-                }
-
-                ActionButton {
-                    label: ConfirmDialog.confirm-label;
-                    danger: ConfirmDialog.destructive;
-                    clicked => {
-                        ConfirmDialog.confirmed();
-                        ConfirmDialog.visible = false;
-                    }
-                }
-            }
-        }
-    }
-
-    changed visible => {
-        if (ConfirmDialog.visible) {
-            dialog-keys.focus();
-        }
-    }
-
-    public function dismiss() {
+export component ConfirmDialogView inherits DialogShell {
+    open: ConfirmDialog.visible;
+    return-dismisses: true;
+    panel-label: ConfirmDialog.title;
+    dismissed => {
         ConfirmDialog.visible = false;
         ConfirmDialog.canceled();
+    }
+
+    VerticalLayout {
+        padding: Theme.spacing-lg;
+        spacing: Theme.spacing-md;
+
+        VerticalLayout {
+            spacing: Theme.spacing-xs;
+
+            Text {
+                text: ConfirmDialog.title;
+                font-size: Theme.body-size;
+                font-weight: Theme.font-weight-semibold;
+                color: Theme.text-primary;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+
+            Text {
+                text: ConfirmDialog.message;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            alignment: end;
+
+            ActionButton {
+                label: "Cancel";
+                clicked => { root.dismissed(); }
+            }
+
+            ActionButton {
+                label: ConfirmDialog.confirm-label;
+                danger: ConfirmDialog.destructive;
+                clicked => {
+                    ConfirmDialog.confirmed();
+                    ConfirmDialog.visible = false;
+                }
+            }
+        }
     }
 }

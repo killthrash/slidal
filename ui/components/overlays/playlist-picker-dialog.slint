@@ -1,0 +1,139 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../../theme.slint";
+import { Format } from "../../format.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { PlaylistRef } from "../../models/index.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { PlaylistPicker } from "../../states/index.slint";
+import { SearchBar } from "../search/search-bar.slint";
+import { Clickable } from "../primitives/clickable.slint";
+import { MediaInfo } from "../media/media-info.slint";
+
+export component PlaylistPickerDialog inherits DialogShell {
+    open: PlaylistPicker.visible;
+    panel-width: 440px;
+    panel-height: 480px;
+    panel-label: "Add to playlist";
+    dismissed => { PlaylistPicker.visible = false; }
+    opened => { search.focus(); }
+    closed => { search.blur(); }
+
+    pure function matches(playlist: PlaylistRef) -> bool {
+        let query = PlaylistPicker.filter.to-lowercase();
+        return query == "" || Format.contains(playlist.title.to-lowercase(), query);
+    }
+
+    VerticalLayout {
+        padding: Theme.spacing-lg;
+        spacing: Theme.spacing-md;
+
+        VerticalLayout {
+            spacing: Theme.spacing-xs;
+
+            Text {
+                text: "Add to playlist";
+                font-size: Theme.section-size;
+                font-weight: Theme.font-weight-semibold;
+                color: Theme.text-primary;
+                horizontal-alignment: left;
+                accessible-role: none;
+            }
+
+            Text {
+                text: PlaylistPicker.track-title;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+
+        search := SearchBar {
+            placeholder-text: "Search playlists…";
+            text <=> PlaylistPicker.filter;
+            dismissed => { PlaylistPicker.visible = false; }
+        }
+
+        if PlaylistPicker.loading : Text {
+            text: "Loading playlists…";
+            font-size: Theme.body-size;
+            color: Theme.text-tertiary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            vertical-stretch: 1;
+            accessible-role: none;
+        }
+
+        if !PlaylistPicker.loading && PlaylistPicker.error != "" : Text {
+            text: PlaylistPicker.error;
+            font-size: Theme.body-size;
+            color: Theme.danger;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            vertical-stretch: 1;
+            wrap: word-wrap;
+        }
+
+        if !PlaylistPicker.loading && PlaylistPicker.error == ""
+            && PlaylistPicker.playlists.length == 0 : Text {
+            text: "No editable playlists.";
+            font-size: Theme.body-size;
+            color: Theme.text-tertiary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            vertical-stretch: 1;
+            accessible-role: none;
+        }
+
+        if !PlaylistPicker.loading && PlaylistPicker.error == ""
+            && PlaylistPicker.playlists.length > 0 : Rectangle {
+            vertical-stretch: 1;
+
+            list := ListView {
+                width: 100%;
+                height: 100%;
+                vertical-scrollbar-policy: as-needed;
+                horizontal-scrollbar-policy: always-off;
+
+                for playlist in PlaylistPicker.playlists : Clickable {
+                    width: 100%;
+                    height: root.matches(playlist) ? Theme.control-xl : 0px;
+                    interactive: root.matches(playlist);
+                    clip: true;
+                    border-radius: Theme.radius-m;
+                    background: self.has-hover ? Theme.hover-bg : transparent;
+                    accessible-role: button;
+                    accessible-label: playlist.title;
+
+                    clicked => { PlaylistPicker.choose(playlist.id); }
+
+                    HorizontalLayout {
+                        padding-left: Theme.spacing-sm;
+                        padding-right: Theme.spacing-sm;
+
+                        MediaInfo {
+                            cover: playlist.cover;
+                            kind: MediaKind.playlist;
+                            cover-size: Theme.cover-sm;
+                            title: playlist.title;
+                            subtitle: playlist.track-count == 1
+                                ? "1 track"
+                                : playlist.track-count + " tracks";
+                        }
+                    }
+                }
+            }
+
+            if list.content-height <= 0 : Text {
+                width: 100%;
+                height: 100%;
+                text: "No playlists match your search.";
+                font-size: Theme.body-size;
+                color: Theme.text-tertiary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}

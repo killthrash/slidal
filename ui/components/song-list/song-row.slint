@@ -21,11 +21,14 @@ export component SongRow inherits Clickable {
     in property <bool> show-album: true;
     in property <bool> show-artists: true;
     in property <bool> show-date-added: false;
+    in property <bool> removable: false;
+    in property <string> remove-label: "Remove";
 
     callback play;
     callback toggle-favorite;
     callback open-artist(ArtistRef);
     callback open-album;
+    callback remove;
 
     private property <string> title-text:
         root.song.track.version == ""
@@ -240,8 +243,11 @@ export component SongRow inherits Clickable {
         anchor-x: root.menu-x;
         anchor-y: root.menu-y;
         song: root.song;
+        removable: root.removable;
+        remove-label: root.remove-label;
 
         open-artist(artist) => { root.open-artist(artist); }
         open-album(id) => { root.open-album(); }
+        remove => { root.remove(); }
     }
 }

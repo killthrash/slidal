@@ -77,6 +77,7 @@ inline Song to_song(const tidal::Track &track, bool favorited = false)
     song.track.track_number = track.track_number;
     song.track.disc_number  = track.disc_number;
     song.track.disc_start   = track.disc_start;
+    song.item_id            = slint::SharedString{track.item_id};
     song.is_favorite        = favorited;
     song.added_at           = static_cast<int>(track.added_at);
     if (track.added_at > 0)

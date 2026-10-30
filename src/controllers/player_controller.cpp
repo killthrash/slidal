@@ -837,6 +837,24 @@ void PlayerController::apply_quality_change()
     invalidate_prefetch();
 }
 
+void PlayerController::sign_out_reset()
+{
+    ++generation_;
+    engine_.stop();
+    history_.clear();
+    sync_history_model();
+    queue_clear();
+
+    auto &player = window_->global<Player>();
+    player.set_current_track(Track{});
+    player.set_title_line(slint::SharedString{});
+    player.set_cover(slint::Image());
+    player.set_is_playing(false);
+    player.set_is_favorite(false);
+    player.set_progress(0);
+    player.set_error(slint::SharedString{});
+}
+
 void PlayerController::refresh_favorite()
 {
     const Track current = window_->global<Player>().get_current_track();

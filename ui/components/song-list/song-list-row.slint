@@ -15,12 +15,15 @@ export component SongListRow inherits VerticalLayout {
     in property <bool> shows-artists: true;
     in property <bool> shows-date-added: false;
     in property <bool> shows-disc-header: false;
+    in property <bool> removable: false;
+    in property <string> remove-label: "Remove";
     in property <length> bottom-inset: 0px;
 
     callback play;
     callback toggle-favorite;
     callback open-artist(ArtistRef);
     callback open-album;
+    callback remove(string);
 
     spacing: 0;
     height: root.shown
@@ -55,10 +58,13 @@ export component SongListRow inherits VerticalLayout {
         show-album: root.shows-album;
         show-artists: root.shows-artists;
         show-date-added: root.shows-date-added;
+        removable: root.removable;
+        remove-label: root.remove-label;
 
         play => { root.play(); }
         toggle-favorite => { root.toggle-favorite(); }
         open-artist(artist) => { root.open-artist(artist); }
         open-album => { root.open-album(); }
+        remove => { root.remove(root.song.item-id); }
     }
 }

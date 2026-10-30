@@ -23,6 +23,8 @@ export component SongListView inherits Rectangle {
     in property <bool> embedded: false;
     in property <bool> compact: false;
     in property <bool> sortable: false;
+    in property <bool> removable: false;
+    in property <string> remove-label: "Remove";
     in property <SongSort> sort-column: SongSort.none;
     in property <bool> sort-ascending: true;
 
@@ -30,6 +32,7 @@ export component SongListView inherits Rectangle {
     callback toggle-favorite(int);
     callback open-artist(ArtistRef);
     callback open-album(int);
+    callback remove(int, string);
     callback sort-changed(SongSort, bool);
 
     private property <bool> album-visible: root.show-album && !root.compact && self.width >= 608px;
@@ -99,12 +102,15 @@ export component SongListView inherits Rectangle {
                             shows-artists: root.artists-visible;
                             shows-date-added: root.date-added-visible;
                             shows-disc-header: root.show-disc-headers;
+                            removable: root.removable;
+                            remove-label: root.remove-label;
                             bottom-inset: i == root.songs.length - 1 ? root.bottom-inset : 0px;
 
                             play => { root.play(i); }
                             toggle-favorite => { root.toggle-favorite(i); }
                             open-artist(artist) => { root.open-artist(artist); }
                             open-album => { root.open-album(i); }
+                            remove(item_id) => { root.remove(i, item_id); }
                         }
                     }
 
@@ -179,11 +185,14 @@ export component SongListView inherits Rectangle {
                 shows-artists: root.artists-visible;
                 shows-date-added: root.date-added-visible;
                 shows-disc-header: root.show-disc-headers;
+                removable: root.removable;
+                remove-label: root.remove-label;
 
                 play => { root.play(i); }
                 toggle-favorite => { root.toggle-favorite(i); }
                 open-artist(artist) => { root.open-artist(artist); }
                 open-album => { root.open-album(i); }
+                remove(item_id) => { root.remove(i, item_id); }
             }
         }
     }

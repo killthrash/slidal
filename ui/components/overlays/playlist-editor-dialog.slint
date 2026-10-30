@@ -1,189 +1,175 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { ActionButton } from "../primitives/action-button.slint";
 import { PlaylistEditorMode } from "../../enums/index.slint";
 import { PlaylistEditor } from "../../states/index.slint";
 
-export component PlaylistEditorDialog inherits Rectangle {
-    width: 100%;
-    height: 100%;
-    background: Theme.scrim;
-    visible: PlaylistEditor.visible;
+export component PlaylistEditorDialog inherits DialogShell {
+    open: PlaylistEditor.visible;
+    panel-width: 440px;
+    panel-height-extra: 2 * Theme.spacing-lg;
+    panel-label: "Playlist editor";
+    dismissed => { PlaylistEditor.visible = false; }
 
-    TouchArea {
-        width: 100%;
-        height: 100%;
-    }
+    VerticalLayout {
+        padding: Theme.spacing-lg;
+        spacing: Theme.spacing-md;
 
-    Rectangle {
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2;
-        width: 440px;
-        height: dialog-content.preferred-height + 2 * Theme.spacing-lg;
-        border-radius: Theme.radius-xl;
-        background: Theme.panel-bg;
-        border-width: 1px;
-        border-color: Theme.border;
+        Text {
+            text: PlaylistEditor.mode == PlaylistEditorMode.create-folder
+                ? "New folder"
+                : (PlaylistEditor.mode == PlaylistEditorMode.edit ? "Edit playlist" : "New playlist");
+            font-size: Theme.section-size;
+            font-weight: Theme.font-weight-semibold;
+            color: Theme.text-primary;
+            horizontal-alignment: left;
+            accessible-role: none;
+        }
 
-        dialog-content := VerticalLayout {
-            padding: Theme.spacing-lg;
-            spacing: Theme.spacing-md;
+        VerticalLayout {
+            spacing: Theme.spacing-xs;
 
             Text {
-                text: PlaylistEditor.mode == PlaylistEditorMode.create-folder
-                    ? "New folder"
-                    : (PlaylistEditor.mode == PlaylistEditorMode.edit ? "Edit playlist" : "New playlist");
-                font-size: Theme.section-size;
-                font-weight: Theme.font-weight-semibold;
-                color: Theme.text-primary;
-                horizontal-alignment: left;
-                accessible-role: none;
-            }
-
-            VerticalLayout {
-                spacing: Theme.spacing-xs;
-
-                Text {
-                    text: "Name";
-                    font-size: Theme.caption-size;
-                    color: Theme.text-tertiary;
-                    accessible-role: none;
-                }
-
-                Rectangle {
-                    height: Theme.control-md;
-                    border-radius: Theme.radius-m;
-                    border-width: 1px;
-                    border-color: Theme.border-subtle;
-                    clip: true;
-
-                    name-input := TextInput {
-                        x: Theme.spacing-sm;
-                        width: parent.width - 2 * Theme.spacing-sm;
-                        height: 100%;
-                        vertical-alignment: center;
-                        single-line: true;
-                        font-size: Theme.body-size;
-                        color: Theme.text-primary;
-                        selection-background-color: Theme.selected-bg;
-                        selection-foreground-color: Theme.text-primary;
-                        text <=> PlaylistEditor.name;
-                        enabled: !PlaylistEditor.busy;
-                    }
-
-                    if PlaylistEditor.name == "" : Text {
-                        x: Theme.spacing-sm;
-                        height: 100%;
-                        vertical-alignment: center;
-                        text: PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Folder name" : "Playlist name";
-                        font-size: Theme.body-size;
-                        color: Theme.text-tertiary;
-                        accessible-role: none;
-                    }
-                }
-            }
-
-            if PlaylistEditor.mode != PlaylistEditorMode.create-folder : VerticalLayout {
-                spacing: Theme.spacing-xs;
-
-                Text {
-                    text: "Description";
-                    font-size: Theme.caption-size;
-                    color: Theme.text-tertiary;
-                    accessible-role: none;
-                }
-
-                Rectangle {
-                    height: Theme.control-md;
-                    border-radius: Theme.radius-m;
-                    border-width: 1px;
-                    border-color: Theme.border-subtle;
-                    clip: true;
-
-                    TextInput {
-                        x: Theme.spacing-sm;
-                        width: parent.width - 2 * Theme.spacing-sm;
-                        height: 100%;
-                        vertical-alignment: center;
-                        single-line: true;
-                        font-size: Theme.body-size;
-                        color: Theme.text-primary;
-                        selection-background-color: Theme.selected-bg;
-                        selection-foreground-color: Theme.text-primary;
-                        text <=> PlaylistEditor.description;
-                        enabled: !PlaylistEditor.busy;
-                    }
-
-                    if PlaylistEditor.description == "" : Text {
-                        x: Theme.spacing-sm;
-                        height: 100%;
-                        vertical-alignment: center;
-                        text: "Optional description";
-                        font-size: Theme.body-size;
-                        color: Theme.text-tertiary;
-                        accessible-role: none;
-                    }
-                }
-            }
-
-            if PlaylistEditor.mode != PlaylistEditorMode.create-folder : HorizontalLayout {
-                spacing: Theme.spacing-sm;
-
-                Text {
-                    text: "Visibility";
-                    font-size: Theme.caption-size;
-                    color: Theme.text-tertiary;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-
-                ActionButton {
-                    label: "Public";
-                    icon-commands: Icons.lock-open;
-                    is-active: PlaylistEditor.is-public;
-                    is-disabled: PlaylistEditor.busy;
-                    clicked => { PlaylistEditor.is-public = true; }
-                }
-
-                ActionButton {
-                    label: "Unlisted";
-                    icon-commands: Icons.lock-closed;
-                    is-active: !PlaylistEditor.is-public;
-                    is-disabled: PlaylistEditor.busy;
-                    clicked => { PlaylistEditor.is-public = false; }
-                }
-
-                Rectangle { horizontal-stretch: 1; }
-            }
-
-            if PlaylistEditor.error != "" : Text {
-                text: PlaylistEditor.error;
+                text: "Name";
                 font-size: Theme.caption-size;
-                color: Theme.danger;
-                wrap: word-wrap;
+                color: Theme.text-tertiary;
                 accessible-role: none;
             }
 
-            HorizontalLayout {
-                spacing: Theme.spacing-sm;
-                alignment: end;
+            Rectangle {
+                height: Theme.control-md;
+                border-radius: Theme.radius-m;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                clip: true;
 
-                ActionButton {
-                    label: "Cancel";
-                    is-disabled: PlaylistEditor.busy;
-                    clicked => { PlaylistEditor.visible = false; }
+                name-input := TextInput {
+                    x: Theme.spacing-sm;
+                    width: parent.width - 2 * Theme.spacing-sm;
+                    height: 100%;
+                    vertical-alignment: center;
+                    single-line: true;
+                    font-size: Theme.body-size;
+                    color: Theme.text-primary;
+                    selection-background-color: Theme.selected-bg;
+                    selection-foreground-color: Theme.text-primary;
+                    text <=> PlaylistEditor.name;
+                    enabled: !PlaylistEditor.busy;
                 }
 
-                ActionButton {
-                    label: PlaylistEditor.busy
-                        ? "Saving…"
-                        : (PlaylistEditor.mode == PlaylistEditorMode.edit
-                            ? "Save"
-                            : (PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Create folder" : "Create"));
-                    primary: true;
-                    is-disabled: PlaylistEditor.busy || PlaylistEditor.name == "";
-                    clicked => { PlaylistEditor.confirmed(); }
+                if PlaylistEditor.name == "" : Text {
+                    x: Theme.spacing-sm;
+                    height: 100%;
+                    vertical-alignment: center;
+                    text: PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Folder name" : "Playlist name";
+                    font-size: Theme.body-size;
+                    color: Theme.text-tertiary;
+                    accessible-role: none;
                 }
+            }
+        }
+
+        if PlaylistEditor.mode != PlaylistEditorMode.create-folder : VerticalLayout {
+            spacing: Theme.spacing-xs;
+
+            Text {
+                text: "Description";
+                font-size: Theme.caption-size;
+                color: Theme.text-tertiary;
+                accessible-role: none;
+            }
+
+            Rectangle {
+                height: Theme.control-md;
+                border-radius: Theme.radius-m;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                clip: true;
+
+                TextInput {
+                    x: Theme.spacing-sm;
+                    width: parent.width - 2 * Theme.spacing-sm;
+                    height: 100%;
+                    vertical-alignment: center;
+                    single-line: true;
+                    font-size: Theme.body-size;
+                    color: Theme.text-primary;
+                    selection-background-color: Theme.selected-bg;
+                    selection-foreground-color: Theme.text-primary;
+                    text <=> PlaylistEditor.description;
+                    enabled: !PlaylistEditor.busy;
+                }
+
+                if PlaylistEditor.description == "" : Text {
+                    x: Theme.spacing-sm;
+                    height: 100%;
+                    vertical-alignment: center;
+                    text: "Optional description";
+                    font-size: Theme.body-size;
+                    color: Theme.text-tertiary;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        if PlaylistEditor.mode != PlaylistEditorMode.create-folder : HorizontalLayout {
+            spacing: Theme.spacing-sm;
+
+            Text {
+                text: "Visibility";
+                font-size: Theme.caption-size;
+                color: Theme.text-tertiary;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+
+            ActionButton {
+                label: "Public";
+                icon-commands: Icons.lock-open;
+                is-active: PlaylistEditor.is-public;
+                is-disabled: PlaylistEditor.busy;
+                clicked => { PlaylistEditor.is-public = true; }
+            }
+
+            ActionButton {
+                label: "Unlisted";
+                icon-commands: Icons.lock-closed;
+                is-active: !PlaylistEditor.is-public;
+                is-disabled: PlaylistEditor.busy;
+                clicked => { PlaylistEditor.is-public = false; }
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        if PlaylistEditor.error != "" : Text {
+            text: PlaylistEditor.error;
+            font-size: Theme.caption-size;
+            color: Theme.danger;
+            wrap: word-wrap;
+            accessible-role: none;
+        }
+
+        HorizontalLayout {
+            spacing: Theme.spacing-sm;
+            alignment: end;
+
+            ActionButton {
+                label: "Cancel";
+                is-disabled: PlaylistEditor.busy;
+                clicked => { PlaylistEditor.visible = false; }
+            }
+
+            ActionButton {
+                label: PlaylistEditor.busy
+                    ? "Saving…"
+                    : (PlaylistEditor.mode == PlaylistEditorMode.edit
+                        ? "Save"
+                        : (PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Create folder" : "Create"));
+                primary: true;
+                is-disabled: PlaylistEditor.busy || PlaylistEditor.name == "";
+                clicked => { PlaylistEditor.confirmed(); }
             }
         }
     }

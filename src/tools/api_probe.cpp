@@ -1,4 +1,5 @@
 #include "core/tidal/auth.h"
+#include "core/tidal/collaboration.h"
 #include "core/tidal/models.h"
 #include "core/tidal/playback.h"
 #include "core/tidal/routes.h"
@@ -13,12 +14,18 @@
 #include <simdjson.h>
 
 #include <cstdio>
+#include <algorithm>
 #include <chrono>
+#include <cstdlib>
+#include <format>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <thread>
+#include <vector>
 
 using namespace slidal::tidal;
 
@@ -71,6 +78,76 @@ MutationResult mutate(const TokenStore &tokens, verb method, const Route &route,
     case verb::del: response = cpr::Delete(url, headers, payload); break;
     }
     return {response.status_code, response.text};
+}
+
+struct ShareReply {
+    long status{0};
+    std::string body;
+    std::optional<PlaylistShare> share;
+};
+
+std::optional<PlaylistShare> parse_share_body(const std::string &body)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return std::nullopt;
+    return parse_playlist_share(root);
+}
+
+std::optional<std::vector<PlaylistCollaborator>> parse_collaborators_body(const std::string &body)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return std::nullopt;
+    return parse_collaborators(root);
+}
+
+std::optional<std::vector<std::string>> parse_item_ids_body(const std::string &body)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS || !root.is_object())
+        return std::nullopt;
+
+    std::vector<std::string> ids;
+    if (const auto data = json::array(root, "data")) {
+        for (auto entry : *data) {
+            if (const auto meta = json::field(entry, "meta")) {
+                std::string item_id = json::str(*meta, "itemId");
+                if (!item_id.empty())
+                    ids.push_back(std::move(item_id));
+            }
+        }
+    }
+    return ids;
+}
+
+ShareReply create_collaborator_share(const TokenStore &tokens, std::string_view playlist_id,
+                                     int days)
+{
+    const std::string body =
+        collaborator_share_body(playlist_id, share_expiry_iso(days));
+
+    const MutationResult result = mutate(tokens, verb::post, routes::shares(), body);
+    return {result.status, result.body, parse_share_body(result.body)};
+}
+
+ShareReply resolve_share(const TokenStore &tokens, std::string_view code)
+{
+    const std::string body =
+        fetch(tokens, routes::shares(),
+              {{"filter[code]", std::string{code}}, {"include", "sharedResources"}});
+    return {body.empty() ? 0 : 200, body, parse_share_body(body)};
+}
+
+bool revoke_share(const TokenStore &tokens, std::string_view id)
+{
+    const MutationResult result = mutate(tokens, verb::del, routes::share(id), "");
+    std::printf("DELETE shares/%s -> HTTP %ld\n%s\n", std::string{id}.c_str(), result.status,
+                result.body.c_str());
+    return result.status / 100 == 2;
 }
 
 } // namespace
@@ -226,6 +303,467 @@ int probe_raw_path(const std::string &path)
     const std::string body = fetch(tokens, route, {});
     std::printf("%s\n", body.c_str());
     return 0;
+}
+
+int probe_collaborators(const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body = fetch(tokens, routes::playlist_collaborators(playlist_id),
+                                   {{"include", "collaborators"}});
+    if (body.empty())
+        return 1;
+
+    const auto collaborators = parse_collaborators_body(body);
+    if (!collaborators) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::printf("collaborators=%zu\n", collaborators->size());
+    for (const auto &collaborator : *collaborators)
+        std::printf("  %s %s\n", collaborator.id.c_str(), collaborator.username.c_str());
+    return 0;
+}
+
+int probe_share_create(const std::string &playlist_id, int days)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const ShareReply reply = create_collaborator_share(tokens, playlist_id, days);
+    std::printf("POST shares -> HTTP %ld\n%s\n", reply.status, reply.body.c_str());
+    if (!reply.share) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::printf("share id=%s code=%s role=%s expires=%lld\n", reply.share->id.c_str(),
+                reply.share->code.c_str(), reply.share->role.c_str(),
+                static_cast<long long>(reply.share->expires_at));
+    return 0;
+}
+
+int probe_share_resolve(const std::string &code)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const ShareReply reply = resolve_share(tokens, code);
+    if (reply.body.empty())
+        return 1;
+    std::printf("%s\n", reply.body.c_str());
+    if (!reply.share) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::printf("share id=%s playlist=%s role=%s\n", reply.share->id.c_str(),
+                reply.share->playlist_id.c_str(), reply.share->role.c_str());
+    return 0;
+}
+
+int probe_share_delete(const std::string &share_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    return revoke_share(tokens, share_id) ? 0 : 1;
+}
+
+int probe_saved_share_create(const std::string &share_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    std::printf("WARNING: this saves the share for the current user\n");
+    const MutationResult result =
+        mutate(tokens, verb::post, routes::saved_shares(), saved_share_body(share_id));
+    std::printf("POST savedShares -> HTTP %ld\n%s\n", result.status, result.body.c_str());
+    if (result.status / 100 != 2)
+        return 1;
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(result.body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    const auto saved = parse_saved_share(root);
+    if (!saved) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::printf("saved share id=%s created=%lld\n", saved->id.c_str(),
+                static_cast<long long>(saved->created_at));
+    return 0;
+}
+
+int probe_collaboration_check(const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string before_body = fetch(tokens, routes::playlist_collaborators(playlist_id),
+                                          {{"include", "collaborators"}});
+    const auto before = parse_collaborators_body(before_body);
+    if (!before) {
+        std::printf("collaboration-check: cannot read baseline collaborators\n");
+        return 1;
+    }
+
+    const ShareReply created = create_collaborator_share(tokens, playlist_id, 1);
+    std::printf("POST shares -> HTTP %ld\n%s\n", created.status, created.body.c_str());
+    if (!created.share) {
+        std::printf("collaboration-check: FAILED (create/parse)\n");
+        return 1;
+    }
+
+    bool resolved_ok = false;
+    const ShareReply resolved = resolve_share(tokens, created.share->code);
+    if (resolved.share) {
+        std::printf("resolved share id=%s playlist=%s role=%s\n", resolved.share->id.c_str(),
+                    resolved.share->playlist_id.c_str(), resolved.share->role.c_str());
+        resolved_ok = resolved.share->id == created.share->id
+                      && (resolved.share->playlist_id.empty()
+                          || resolved.share->playlist_id == playlist_id);
+    }
+
+    const bool revoked = revoke_share(tokens, created.share->id);
+
+    const std::string after_body = fetch(tokens, routes::playlist_collaborators(playlist_id),
+                                         {{"include", "collaborators"}});
+    const auto after = parse_collaborators_body(after_body);
+    bool unchanged = after && before->size() == after->size();
+    if (unchanged) {
+        for (const auto &person : *before) {
+            const bool found =
+                std::any_of(after->begin(), after->end(),
+                            [&](const PlaylistCollaborator &candidate)
+                            { return candidate.id == person.id; });
+            if (!found) {
+                unchanged = false;
+                break;
+            }
+        }
+    }
+
+    const bool passed = resolved_ok && revoked && unchanged;
+    std::printf("collaboration-check: %s\n", passed ? "passed" : "FAILED");
+    return passed ? 0 : 1;
+}
+
+int probe_playlist_items_check(const std::string &playlist_id, std::string track_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    if (track_id.empty()) {
+        const std::string tracks_body = fetch(tokens, routes::user_tracks(), {});
+        if (tracks_body.empty())
+            return 1;
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        if (parser.parse(tracks_body).get(root) != simdjson::SUCCESS) {
+            std::printf("track list parse failed\n");
+            return 1;
+        }
+        if (const auto data = json::array(root, "data")) {
+            if (const auto first = json::first(*data))
+                track_id = json::str(*first, "id");
+        }
+        if (track_id.empty()) {
+            std::printf("no track available; pass a track id\n");
+            return 1;
+        }
+    }
+
+    const std::string baseline_body = fetch(tokens, routes::playlist_items(playlist_id), {});
+    const auto baseline = parse_item_ids_body(baseline_body);
+    if (!baseline) {
+        std::printf("baseline parse failed\n");
+        return 1;
+    }
+    std::printf("baseline items=%zu track=%s\n", baseline->size(), track_id.c_str());
+
+    const auto add_body = json::emit([&](json::Writer &writer) {
+        writer.arr("data", [&](json::Writer &data) {
+            data.obj_item([&](json::Writer &entry) {
+                entry.kv("type", "tracks");
+                entry.kv("id", track_id);
+            });
+        });
+    });
+    const MutationResult add =
+        mutate(tokens, verb::post, routes::playlist_items(playlist_id), add_body);
+    std::printf("POST items -> HTTP %ld\n%s\n", add.status, add.body.c_str());
+    if (add.status / 100 != 2)
+        return 1;
+
+    simdjson::dom::parser add_parser;
+    simdjson::dom::element add_root;
+    if (add_parser.parse(add.body).get(add_root) != simdjson::SUCCESS) {
+        std::printf("add parse failed\n");
+        return 1;
+    }
+
+    if (const auto meta = json::field(add_root, "meta")) {
+        if (const auto skipped = json::array(*meta, "skipped")) {
+            for (auto entry : *skipped) {
+                if (json::str(entry, "reason") == "ALREADY_PRESENT") {
+                    std::printf("track already present; pass a track that is not in the playlist\n");
+                    return 1;
+                }
+            }
+        }
+    }
+
+    std::string item_id;
+    if (const auto data = json::array(add_root, "data")) {
+        if (const auto first = json::first(*data)) {
+            if (const auto meta = json::field(*first, "meta"))
+                item_id = json::str(*meta, "itemId");
+        }
+    }
+    if (item_id.empty()) {
+        std::printf("add response has no itemId\n");
+        return 1;
+    }
+
+    const std::string skip_body = json::emit([&](json::Writer &writer) {
+        writer.obj("meta", [&](json::Writer &meta) { meta.kv("onDuplicates", "SKIP"); });
+        writer.arr("data", [&](json::Writer &data) {
+            data.obj_item([&](json::Writer &entry) {
+                entry.kv("type", "tracks");
+                entry.kv("id", track_id);
+            });
+        });
+    });
+    const MutationResult skipped_add =
+        mutate(tokens, verb::post, routes::playlist_items(playlist_id), skip_body);
+    std::printf("POST items (SKIP duplicate) -> HTTP %ld\n%s\n", skipped_add.status,
+                skipped_add.body.c_str());
+
+    const auto remove_body = json::emit([&](json::Writer &writer) {
+        writer.arr("data", [&](json::Writer &data) {
+            data.obj_item([&](json::Writer &entry) {
+                entry.kv("type", "tracks");
+                entry.kv("id", track_id);
+                entry.obj("meta", [&](json::Writer &meta) { meta.kv("itemId", item_id); });
+            });
+        });
+    });
+    const MutationResult remove =
+        mutate(tokens, verb::del, routes::playlist_items(playlist_id), remove_body);
+    std::printf("DELETE items -> HTTP %ld\n%s\n", remove.status, remove.body.c_str());
+    if (remove.status / 100 != 2) {
+        std::printf("cleanup needed: itemId=%s\n", item_id.c_str());
+        return 1;
+    }
+
+    const std::string after_body = fetch(tokens, routes::playlist_items(playlist_id), {});
+    const auto after = parse_item_ids_body(after_body);
+    bool restored = after && after->size() == baseline->size();
+    if (restored) {
+        for (const auto &id : *after) {
+            if (id == item_id) {
+                restored = false;
+                break;
+            }
+        }
+    }
+    if (restored) {
+        for (const auto &id : *baseline) {
+            const bool found = std::any_of(after->begin(), after->end(),
+                                           [&](const std::string &candidate)
+                                           { return candidate == id; });
+            if (!found) {
+                restored = false;
+                break;
+            }
+        }
+    }
+
+    std::printf("playlist-items-check: %s\n", restored ? "passed" : "FAILED");
+    return restored ? 0 : 1;
+}
+
+int probe_collaboration_selftest()
+{
+    bool ok = true;
+    const auto check = [&](bool condition, const char *label)
+    {
+        if (!condition) {
+            std::printf("FAIL %s\n", label);
+            ok = false;
+        }
+    };
+
+    {
+        constexpr std::string_view fixture = R"json({"data":{"id":"share-1","type":"shares","attributes":{"code":"code-1","role":"COLLABORATOR","accessModes":["VOUCHER"],"externalLinks":[],"createdAt":"2026-10-27T19:11:12Z","expiresAt":"2026-10-27T20:11:11Z","maxUses":1,"useCount":0}}})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<PlaylistShare> share;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            share = parse_playlist_share(root);
+        check(share && share->id == "share-1", "share create id");
+        check(share && share->code == "code-1", "share create code");
+        check(share && share->role == "COLLABORATOR", "share create role");
+        check(share && share->expires_at > share->created_at, "share create expiry");
+        check(share && share->max_uses && *share->max_uses == 1, "share create max uses");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":[{"id":"share-1","type":"shares","attributes":{"code":"code-1","role":"COLLABORATOR","createdAt":"2026-10-27T19:11:12Z","expiresAt":"2026-10-27T20:11:11Z"},"relationships":{"sharedResources":{"data":[{"id":"playlist-1","type":"playlists"}]}}}]})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<PlaylistShare> share;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            share = parse_playlist_share(root);
+        check(share && share->playlist_id == "playlist-1", "share resolve playlist");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":[{"id":"user-1","type":"users"},{"id":"user-2","type":"users"}],"included":[{"id":"user-1","type":"users","attributes":{"username":"alice"}}]})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<std::vector<PlaylistCollaborator>> collaborators;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            collaborators = parse_collaborators(root);
+        check(collaborators && collaborators->size() == 2, "collaborators size");
+        check(collaborators && (*collaborators)[0].username == "alice", "collaborator username");
+        check(collaborators && (*collaborators)[1].username.empty(), "collaborator fallback");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":{"id":"saved-1","type":"savedShares","attributes":{"createdAt":"2026-10-27T19:11:12Z"}}})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<SavedShare> saved;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            saved = parse_saved_share(root);
+        check(saved && saved->id == "saved-1", "saved share id");
+        check(saved && saved->created_at > 0, "saved share created");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"links":{}})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<std::vector<PlaylistCollaborator>> collaborators;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            collaborators = parse_collaborators(root);
+        check(!collaborators, "missing collaborator relationship is null");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":[{"id":"123","type":"tracks","meta":{"itemId":"item-1","addedAt":"2026-10-27T19:11:12Z"}}],"included":[{"id":"123","type":"tracks","attributes":{"title":"Song","duration":"PT3M"}}]})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<PlaylistItemsPage> page;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            page = parse_playlist_items(root);
+        check(page && page->tracks.size() == 1, "items page size");
+        check(page && page->tracks[0].item_id == "item-1", "items membership id");
+        check(page && page->tracks[0].id == 123, "items track id");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":[{"id":"123","type":"tracks","meta":{"itemId":"item-2"}}],"meta":{"skipped":[]}})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<PlaylistItemsAddResult> result;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            result = parse_playlist_items_add(root);
+        check(result && !result->already_present && !result->not_found, "add clean");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":[],"meta":{"skipped":[{"id":"123","type":"tracks","reason":"ALREADY_PRESENT"}]}})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<PlaylistItemsAddResult> result;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            result = parse_playlist_items_add(root);
+        check(result && result->already_present, "add already present");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":[],"meta":{"skipped":[{"id":"123","type":"tracks","reason":"NOT_FOUND"}]}})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<PlaylistItemsAddResult> result;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            result = parse_playlist_items_add(root);
+        check(result && result->not_found, "add not found");
+    }
+
+    {
+        constexpr std::string_view fixture = R"json({"data":{"id":"playlist-1","type":"playlists","attributes":{"name":"Shared"},"relationships":{"collaborators":{"data":[{"id":"user-1","type":"users"}]},"owners":{"data":[{"id":"owner-1","type":"users"}]}}},"included":[{"id":"user-1","type":"users","attributes":{"username":"alice"}}]})json";
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        std::optional<Playlist> playlist;
+        const bool parsed = parser.parse(fixture).get(root) == simdjson::SUCCESS;
+        if (parsed)
+            playlist = parse_playlist_detail(root);
+        check(playlist && playlist->collaborators_visible, "playlist collaborators visible");
+        check(playlist && playlist->collaborators.size() == 1, "playlist collaborator count");
+        check(playlist && playlist->collaborators[0].username == "alice",
+              "playlist collaborator username");
+        check(playlist && playlist->owner_id == "owner-1", "playlist owner id");
+    }
+
+    {
+        constexpr std::string_view code = "9cf41d70-867d-4199-ac75-f000212166aa";
+        constexpr std::string_view playlist_id = "26f879db-7b6c-46c4-9f82-9f3f4cc6f94d";
+        constexpr std::string_view native_code = "7f77c701-5431-4a6b-8a6e-ce243ba6c083";
+        constexpr std::string_view native_link =
+            "https://tidal.com/playlist/26f879db-7b6c-46c4-9f82-9f3f4cc6f94d/invite?code=7f77c701-5431-4a6b-8a6e-ce243ba6c083";
+        check(extract_invite_code(code) == code, "invite code raw");
+        check(extract_invite_code("https://tidal.com/playlist/x?share=9cf41d70-867d-4199-ac75-f000212166aa")
+                  == code,
+              "invite code url");
+        check(extract_invite_code(native_link) == native_code, "invite code native link");
+        check(playlist_invite_link(playlist_id, native_code) == native_link, "invite link build");
+        check(extract_invite_code("  abc  ") == "abc", "invite code trim");
+        check(extract_invite_code("") == "", "invite code empty");
+    }
+
+    std::printf("collaboration-selftest: %s\n", ok ? "passed" : "FAILED");
+    return ok ? 0 : 1;
 }
 
 std::string user_collection_id(const TokenStore &tokens)
@@ -1130,6 +1668,30 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "raw-path")
         return probe_raw_path(argv[2]);
+
+    if (argc > 1 && std::string{argv[1]} == "collaboration-selftest")
+        return probe_collaboration_selftest();
+
+    if (argc > 2 && std::string{argv[1]} == "collaborators")
+        return probe_collaborators(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "share-create")
+        return probe_share_create(argv[2], argc > 3 ? std::atoi(argv[3]) : 7);
+
+    if (argc > 2 && std::string{argv[1]} == "share-resolve")
+        return probe_share_resolve(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "share-delete")
+        return probe_share_delete(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "saved-share-create")
+        return probe_saved_share_create(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "collaboration-check")
+        return probe_collaboration_check(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "playlist-items-check")
+        return probe_playlist_items_check(argv[2], argc > 3 ? argv[3] : "");
 
     if (argc > 2 && std::string{argv[1]} == "folder-create")
         return probe_folder_create(argv[2]);
