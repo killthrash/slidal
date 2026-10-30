@@ -33,14 +33,14 @@ export component ActionButton inherits Clickable {
             ? Theme.danger
             : root.primary
                 ? transparent
-                : (root.has-hover ? Theme.border : Theme.border-subtle);
+                : Theme.border;
     background: root.danger
         ? (root.is-pressed || root.has-hover ? Theme.danger.with-alpha(Theme.opacity-tint-hover) : Theme.danger.with-alpha(Theme.opacity-tint-rest))
         : root.primary
             ? (root.is-pressed || root.has-hover ? Theme.accent-dim : Theme.accent)
             : (root.is-active
                 ? Theme.selected-bg
-                : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : Theme.panel-bg)));
+                : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : Theme.card-bg)));
     opacity: root.is-disabled ? Theme.opacity-disabled : 1;
     animate background { duration: Theme.duration-fast; }
 

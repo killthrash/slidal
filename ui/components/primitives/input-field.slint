@@ -1,0 +1,50 @@
+import { Theme } from "../../theme.slint";
+
+export component InputField inherits Rectangle {
+    in property <string> placeholder;
+    in-out property <string> text;
+    in property <bool> enabled: true;
+    in property <string> label;
+    callback accepted();
+
+    height: Theme.control-md;
+    border-radius: Theme.radius-m;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.border;
+    background: Theme.card-bg;
+    clip: true;
+
+    public function focus-input() {
+        input.focus();
+    }
+
+    public function clear-focus-input() {
+        input.clear-focus();
+    }
+
+    input := TextInput {
+        x: Theme.spacing-sm;
+        width: parent.width - 2 * Theme.spacing-sm;
+        height: 100%;
+        vertical-alignment: center;
+        single-line: true;
+        font-size: Theme.body-size;
+        color: Theme.text-primary;
+        selection-background-color: Theme.selected-bg;
+        selection-foreground-color: Theme.text-primary;
+        enabled: root.enabled;
+        text <=> root.text;
+        accepted => { root.accepted(); }
+        accessible-label: root.label;
+    }
+
+    if root.text == "" : Text {
+        x: Theme.spacing-sm;
+        height: 100%;
+        vertical-alignment: center;
+        text: root.placeholder;
+        font-size: Theme.body-size;
+        color: Theme.text-tertiary;
+        accessible-role: none;
+    }
+}

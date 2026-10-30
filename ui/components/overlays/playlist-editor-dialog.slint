@@ -1,160 +1,103 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { DialogShell } from "./dialog-shell.slint";
+import { DialogFooter } from "./dialog-footer.slint";
 import { ActionButton } from "../primitives/action-button.slint";
+import { InputField } from "../primitives/input-field.slint";
 import { PlaylistEditorMode } from "../../enums/index.slint";
 import { PlaylistEditor } from "../../states/index.slint";
 
 export component PlaylistEditorDialog inherits DialogShell {
     open: PlaylistEditor.visible;
-    panel-width: 440px;
-    panel-height-extra: 2 * Theme.spacing-lg;
-    panel-label: "Playlist editor";
+    panel-label: PlaylistEditor.mode == PlaylistEditorMode.create-folder
+        ? "New folder"
+        : (PlaylistEditor.mode == PlaylistEditorMode.edit ? "Edit playlist" : "New playlist");
+    panel-closable: false;
     dismissed => { PlaylistEditor.visible = false; }
 
     VerticalLayout {
-        padding: Theme.spacing-lg;
-        spacing: Theme.spacing-md;
-
-        Text {
-            text: PlaylistEditor.mode == PlaylistEditorMode.create-folder
-                ? "New folder"
-                : (PlaylistEditor.mode == PlaylistEditorMode.edit ? "Edit playlist" : "New playlist");
-            font-size: Theme.section-size;
-            font-weight: Theme.font-weight-semibold;
-            color: Theme.text-primary;
-            horizontal-alignment: left;
-            accessible-role: none;
-        }
-
         VerticalLayout {
-            spacing: Theme.spacing-xs;
+            padding-left: Theme.spacing-lg;
+            padding-right: Theme.spacing-lg;
+            padding-bottom: Theme.spacing-md;
+            spacing: Theme.spacing-md;
 
-            Text {
-                text: "Name";
-                font-size: Theme.caption-size;
-                color: Theme.text-tertiary;
-                accessible-role: none;
-            }
+            VerticalLayout {
+                spacing: Theme.spacing-xs;
 
-            Rectangle {
-                height: Theme.control-md;
-                border-radius: Theme.radius-m;
-                border-width: 1px;
-                border-color: Theme.border-subtle;
-                clip: true;
+                Text {
+                    text: "Name";
+                    font-size: Theme.caption-size;
+                    color: Theme.text-tertiary;
+                    accessible-role: none;
+                }
 
-                name-input := TextInput {
-                    x: Theme.spacing-sm;
-                    width: parent.width - 2 * Theme.spacing-sm;
-                    height: 100%;
-                    vertical-alignment: center;
-                    single-line: true;
-                    font-size: Theme.body-size;
-                    color: Theme.text-primary;
-                    selection-background-color: Theme.selected-bg;
-                    selection-foreground-color: Theme.text-primary;
+                InputField {
+                    placeholder: PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Folder name" : "Playlist name";
                     text <=> PlaylistEditor.name;
                     enabled: !PlaylistEditor.busy;
+                    label: "Name";
                 }
+            }
 
-                if PlaylistEditor.name == "" : Text {
-                    x: Theme.spacing-sm;
-                    height: 100%;
-                    vertical-alignment: center;
-                    text: PlaylistEditor.mode == PlaylistEditorMode.create-folder ? "Folder name" : "Playlist name";
-                    font-size: Theme.body-size;
+            if PlaylistEditor.mode != PlaylistEditorMode.create-folder : VerticalLayout {
+                spacing: Theme.spacing-xs;
+
+                Text {
+                    text: "Description";
+                    font-size: Theme.caption-size;
                     color: Theme.text-tertiary;
                     accessible-role: none;
                 }
-            }
-        }
 
-        if PlaylistEditor.mode != PlaylistEditorMode.create-folder : VerticalLayout {
-            spacing: Theme.spacing-xs;
-
-            Text {
-                text: "Description";
-                font-size: Theme.caption-size;
-                color: Theme.text-tertiary;
-                accessible-role: none;
-            }
-
-            Rectangle {
-                height: Theme.control-md;
-                border-radius: Theme.radius-m;
-                border-width: 1px;
-                border-color: Theme.border-subtle;
-                clip: true;
-
-                TextInput {
-                    x: Theme.spacing-sm;
-                    width: parent.width - 2 * Theme.spacing-sm;
-                    height: 100%;
-                    vertical-alignment: center;
-                    single-line: true;
-                    font-size: Theme.body-size;
-                    color: Theme.text-primary;
-                    selection-background-color: Theme.selected-bg;
-                    selection-foreground-color: Theme.text-primary;
+                InputField {
+                    placeholder: "Optional description";
                     text <=> PlaylistEditor.description;
                     enabled: !PlaylistEditor.busy;
+                    label: "Description";
                 }
+            }
 
-                if PlaylistEditor.description == "" : Text {
-                    x: Theme.spacing-sm;
-                    height: 100%;
-                    vertical-alignment: center;
-                    text: "Optional description";
-                    font-size: Theme.body-size;
+            if PlaylistEditor.mode != PlaylistEditorMode.create-folder : HorizontalLayout {
+                spacing: Theme.spacing-sm;
+
+                Text {
+                    text: "Visibility";
+                    font-size: Theme.caption-size;
                     color: Theme.text-tertiary;
+                    vertical-alignment: center;
                     accessible-role: none;
                 }
+
+                ActionButton {
+                    label: "Public";
+                    icon-commands: Icons.lock-open;
+                    is-active: PlaylistEditor.is-public;
+                    is-disabled: PlaylistEditor.busy;
+                    clicked => { PlaylistEditor.is-public = true; }
+                }
+
+                ActionButton {
+                    label: "Unlisted";
+                    icon-commands: Icons.lock-closed;
+                    is-active: !PlaylistEditor.is-public;
+                    is-disabled: PlaylistEditor.busy;
+                    clicked => { PlaylistEditor.is-public = false; }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
             }
-        }
 
-        if PlaylistEditor.mode != PlaylistEditorMode.create-folder : HorizontalLayout {
-            spacing: Theme.spacing-sm;
-
-            Text {
-                text: "Visibility";
+            if PlaylistEditor.error != "" : Text {
+                text: PlaylistEditor.error;
                 font-size: Theme.caption-size;
-                color: Theme.text-tertiary;
-                vertical-alignment: center;
+                color: Theme.danger;
+                wrap: word-wrap;
                 accessible-role: none;
             }
-
-            ActionButton {
-                label: "Public";
-                icon-commands: Icons.lock-open;
-                is-active: PlaylistEditor.is-public;
-                is-disabled: PlaylistEditor.busy;
-                clicked => { PlaylistEditor.is-public = true; }
-            }
-
-            ActionButton {
-                label: "Unlisted";
-                icon-commands: Icons.lock-closed;
-                is-active: !PlaylistEditor.is-public;
-                is-disabled: PlaylistEditor.busy;
-                clicked => { PlaylistEditor.is-public = false; }
-            }
-
-            Rectangle { horizontal-stretch: 1; }
         }
 
-        if PlaylistEditor.error != "" : Text {
-            text: PlaylistEditor.error;
-            font-size: Theme.caption-size;
-            color: Theme.danger;
-            wrap: word-wrap;
-            accessible-role: none;
-        }
-
-        HorizontalLayout {
-            spacing: Theme.spacing-sm;
-            alignment: end;
-
+        DialogFooter {
             ActionButton {
                 label: "Cancel";
                 is-disabled: PlaylistEditor.busy;

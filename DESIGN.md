@@ -25,6 +25,15 @@ These three must not restate the same rules. If a rule lives here, the skill ref
 - Prefer semantic tokens (`Theme.text-primary`, `Theme.hover-bg`) over raw values.
 - Fix the underlying layout or token inconsistency rather than adding one-off overrides.
 
+## Surface Elevation
+
+The surface tokens form a ladder: `app-bg` → `page-bg` → `page-bg-raised` → `panel-bg` → `card-bg`. Each step exists to sit on the step below it.
+
+- **A control surface rests one step above its host.** Inputs, secondary buttons, and pill toggles inherit this from the shared primitives (`InputField`, `ActionButton`); do not rest a control on the same token as its surrounding panel.
+- **Control surfaces stroke with `border`, never `border-subtle`.** `border-subtle` only separates surfaces one step apart from below (e.g. the dialog footer plate divider); it is invisible against same-or-raised surfaces.
+- The interaction ladder stays monotonic: rest = `card-bg`, hover = `hover-bg`, pressed/active = `selected-bg`, keyboard focus = `accent` stroke.
+- Dialog panels use `panel-bg` (the most elevated surface while floating); content inside them therefore uses `card-bg` controls.
+
 ## Icon Paths
 
 - **All SVG path data lives in `ui/icons.slint`, exported via the `Icons` global.** Never inline path data (`"M2 4.5V6H..."`) in a component, a `private property`, or a `commands:`/`icon-commands:` binding. Components reference `Icons.<name>` only.
@@ -50,7 +59,7 @@ Defined in `ui/theme.slint`:
 
 These stay raw. A token would add indirection and buy nothing.
 
-- `border-width: 1px` — single constant value, zero variation across all sites.
+- `border-width: 1px` — single constant value, zero variation across all sites. The same constant covers 1px separator rules (e.g. the `DialogFooter` plate divider).
 - `cover-xs: 28px` — 4px-multiple exception to the 8px cover grid. The compact sidebar row (48×48 inner-box) needs ~10px air each side of the cover for the album art to read as floating rather than crammed; 24px (`cover-sm`-1 step) reads too small at that density, 32px (`cover-sm`) leaves only 4px air and reproduces the original problem. 28px is the only value that satisfies both the optical requirement and the 4px sub-grid. Do not replicate this exception pattern elsewhere without amending this section.
 - `sidebar-compact-row: 36px` — 4px-multiple exception to the 8px control grid. The compact sidebar reserves 12px for the always-visible scrollbar (8px) plus spacing (4px), so the collection rows' usable width is 36px. The row height matches that width to keep playlist/folder thumbnails square. 32px (`control-md`) would make the cover too small and mismatch the 36px width; 40px (`control-lg`) reintroduces the non-square ratio. Do not replicate this exception pattern elsewhere without amending this section.
 - Text clamp heights.

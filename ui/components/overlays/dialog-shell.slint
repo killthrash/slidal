@@ -1,12 +1,16 @@
 import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { IconButton } from "../primitives/icon-button.slint";
 
 export component DialogShell inherits Rectangle {
     in property <bool> open;
-    in property <length> panel-width: 384px;
-    in property <length> panel-height: panel-body.preferred-height + root.panel-height-extra;
-    in property <length> panel-height-extra: 0px;
+    in property <length> panel-width: 440px;
+    in property <length> panel-height: panel-body.preferred-height;
     in property <length> panel-max-height: root.height - 2 * Theme.spacing-lg;
     in property <string> panel-label;
+    in property <string> panel-subtitle;
+    in property <bool> panel-header: true;
+    in property <bool> panel-closable: true;
     in property <bool> return-dismisses: false;
     callback dismissed();
     callback opened();
@@ -68,13 +72,58 @@ export component DialogShell inherits Rectangle {
             width: root.panel-width;
             height: min(root.panel-height, root.panel-max-height);
             border-radius: Theme.radius-xl;
+            clip: true;
             background: Theme.panel-bg;
             border-width: 1px;
             border-color: Theme.border;
+            drop-shadow-color: Theme.shadow-color;
+            drop-shadow-blur: Theme.elevation-lg-blur;
+            drop-shadow-offset-y: Theme.elevation-lg-offset-y;
             accessible-role: groupbox;
             accessible-label: root.panel-label;
 
             panel-body := VerticalLayout {
+                if root.panel-header : VerticalLayout {
+                    padding-left: Theme.spacing-lg;
+                    padding-right: Theme.spacing-md;
+                    padding-top: Theme.spacing-lg;
+                    padding-bottom: Theme.spacing-md;
+                    spacing: Theme.spacing-xs;
+
+                    HorizontalLayout {
+                        spacing: Theme.spacing-md;
+
+                        Text {
+                            text: root.panel-label;
+                            font-size: Theme.section-size;
+                            font-weight: Theme.font-weight-semibold;
+                            color: Theme.text-primary;
+                            overflow: elide;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            accessible-role: none;
+                        }
+
+                        if root.panel-closable : IconButton {
+                            icon-commands: Icons.window-close;
+                            label: "Close";
+                            flat: true;
+                            clicked => {
+                                if (root.open) {
+                                    root.dismissed();
+                                }
+                            }
+                        }
+                    }
+
+                    if root.panel-subtitle != "" : Text {
+                        text: root.panel-subtitle;
+                        font-size: Theme.small-size;
+                        color: Theme.text-secondary;
+                        overflow: elide;
+                    }
+                }
+
                 @children
             }
         }

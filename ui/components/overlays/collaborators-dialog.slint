@@ -6,91 +6,75 @@ import { CollaboratorAvatar } from "../media/collaborator-avatar.slint";
 
 export component CollaboratorsDialogView inherits DialogShell {
     open: CollaboratorsDialog.visible;
-    panel-width: 440px;
-    panel-height-extra: 2 * Theme.spacing-lg;
     panel-label: "Collaborators";
+    panel-subtitle: PlaylistView.title;
     dismissed => { CollaboratorsDialog.visible = false; }
 
     VerticalLayout {
-        padding: Theme.spacing-lg;
+        padding-left: Theme.spacing-lg;
+        padding-right: Theme.spacing-lg;
+        padding-bottom: Theme.spacing-lg;
         spacing: Theme.spacing-md;
 
-        VerticalLayout {
-            spacing: Theme.spacing-xs;
-
-            Text {
-                text: "Collaborators";
-                font-size: Theme.section-size;
-                font-weight: Theme.font-weight-semibold;
-                color: Theme.text-primary;
-                horizontal-alignment: left;
-                accessible-role: none;
-            }
-
-            Text {
-                text: PlaylistView.title;
-                font-size: Theme.small-size;
-                color: Theme.text-secondary;
-                overflow: elide;
-                accessible-role: none;
-            }
-        }
-
         ListView {
-            height: Math.min(PlaylistView.collaborators.length * Theme.control-xl, 320px);
+            preferred-height: Math.min(PlaylistView.collaborators.length * Theme.control-xl, 320px);
+            min-height: Theme.control-xl;
+            vertical-stretch: 1;
             vertical-scrollbar-policy: as-needed;
             horizontal-scrollbar-policy: always-off;
 
             for person in PlaylistView.collaborators : Rectangle {
                 height: Theme.control-xl;
+                border-radius: Theme.radius-s;
+                background: row-touch.has-hover ? Theme.hover-bg : transparent;
+                animate background { duration: Theme.duration-fast; }
                 accessible-role: list-item;
                 accessible-label: person.name;
 
-                HorizontalLayout {
-                    padding-left: Theme.spacing-sm;
-                    padding-right: Theme.spacing-sm;
-                    spacing: Theme.spacing-sm;
+                row-touch := TouchArea {
+                    width: 100%;
+                    height: 100%;
 
-                    CollaboratorAvatar {
-                        initials: person.initials;
-                        avatar-size: Theme.cover-sm;
-                    }
+                    HorizontalLayout {
+                        padding-left: Theme.spacing-sm;
+                        padding-right: Theme.spacing-md;
+                        spacing: Theme.spacing-sm;
+                        cross-axis-alignment: center;
 
-                    Text {
-                        text: person.name;
-                        font-size: Theme.body-size;
-                        color: Theme.text-primary;
-                        overflow: elide;
-                        horizontal-stretch: 1;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
+                        CollaboratorAvatar {
+                            initials: person.initials;
+                            avatar-size: Theme.cover-sm;
+                        }
 
-                    if person.is-owner : Text {
-                        text: "Owner";
-                        font-size: Theme.small-size;
-                        color: Theme.text-tertiary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
+                        Text {
+                            text: person.name;
+                            font-size: Theme.body-size;
+                            color: Theme.text-primary;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
 
-                    if person.is-you : Text {
-                        text: "You";
-                        font-size: Theme.small-size;
-                        color: Theme.text-tertiary;
-                        vertical-alignment: center;
-                        accessible-role: none;
+                        if person.is-owner : Text {
+                            text: "Owner";
+                            font-size: Theme.small-size;
+                            color: Theme.text-tertiary;
+                        }
+
+                        if person.is-you : Text {
+                            text: "You";
+                            font-size: Theme.small-size;
+                            color: Theme.text-tertiary;
+                        }
                     }
                 }
             }
         }
 
         if PlaylistView.collaborators.length <= 1 : Text {
-            text: "No collaborators yet.";
+            text: "No other collaborators yet.";
             font-size: Theme.body-size;
             color: Theme.text-tertiary;
             horizontal-alignment: left;
-            accessible-role: none;
         }
     }
 }

@@ -1,11 +1,13 @@
 import { Theme } from "../../theme.slint";
 import { ActionButton } from "../primitives/action-button.slint";
 import { DialogShell } from "./dialog-shell.slint";
+import { DialogFooter } from "./dialog-footer.slint";
 import { ConfirmDialog } from "../../states/index.slint";
 
 export component ConfirmDialogView inherits DialogShell {
     open: ConfirmDialog.visible;
     return-dismisses: true;
+    panel-closable: false;
     panel-label: ConfirmDialog.title;
     dismissed => {
         ConfirmDialog.visible = false;
@@ -13,35 +15,20 @@ export component ConfirmDialogView inherits DialogShell {
     }
 
     VerticalLayout {
-        padding: Theme.spacing-lg;
-        spacing: Theme.spacing-md;
-
         VerticalLayout {
-            spacing: Theme.spacing-xs;
-
-            Text {
-                text: ConfirmDialog.title;
-                font-size: Theme.body-size;
-                font-weight: Theme.font-weight-semibold;
-                color: Theme.text-primary;
-                horizontal-alignment: center;
-                wrap: word-wrap;
-                accessible-role: none;
-            }
+            padding-left: Theme.spacing-lg;
+            padding-right: Theme.spacing-lg;
+            padding-bottom: Theme.spacing-md;
 
             Text {
                 text: ConfirmDialog.message;
                 font-size: Theme.small-size;
                 color: Theme.text-secondary;
-                horizontal-alignment: center;
                 wrap: word-wrap;
             }
         }
 
-        HorizontalLayout {
-            spacing: Theme.spacing-sm;
-            alignment: end;
-
+        DialogFooter {
             ActionButton {
                 label: "Cancel";
                 clicked => { root.dismissed(); }
