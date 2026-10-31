@@ -28,6 +28,8 @@ public:
 
 private:
     void apply_detail(tidal::AlbumDetail detail, std::uint64_t generation);
+    void fetch_tracks_page(const std::string &album_id, std::uint64_t generation, std::string cursor,
+                           std::shared_ptr<slint::VectorModel<Song>> model);
     void load_shelves(std::uint64_t generation, const tidal::Album &album,
                       const std::vector<tidal::TrackArtist> &artists);
     void load_more_albums(const std::string &artist_id, std::uint64_t generation, std::string cursor,

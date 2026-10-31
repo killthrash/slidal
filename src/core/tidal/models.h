@@ -117,6 +117,7 @@ struct AlbumDetail {
     std::vector<TrackArtist> artists;
     std::string label;
     std::vector<Track> tracks;
+    std::string next_cursor;
 };
 
 struct Artist {

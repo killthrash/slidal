@@ -17,6 +17,26 @@ int numeric_id(std::string_view text)
     return value;
 }
 
+std::string cursor_from_links(simdjson::dom::element links)
+{
+    const std::string next = json::str(links, "next");
+    if (next.empty())
+        return {};
+
+    auto base = ada::parse<ada::url_aggregator>(routes::openapi_base);
+    if (!base)
+        return {};
+
+    auto url = ada::parse<ada::url_aggregator>(next, &*base);
+    if (!url)
+        return {};
+
+    ada::url_search_params params{url->get_search()};
+    if (auto cursor = params.get("page[cursor]"))
+        return std::string{*cursor};
+    return {};
+}
+
 std::vector<TrackArtist> parse_artists(simdjson::dom::element resource,
                                        const IncludedMap &included)
 {
@@ -196,22 +216,7 @@ std::string next_page_cursor(simdjson::dom::element root)
     if (!links)
         return {};
 
-    const std::string next = json::str(*links, "next");
-    if (next.empty())
-        return {};
-
-    auto base = ada::parse<ada::url_aggregator>(routes::openapi_base);
-    if (!base)
-        return {};
-
-    auto url = ada::parse<ada::url_aggregator>(next, &*base);
-    if (!url)
-        return {};
-
-    ada::url_search_params params{url->get_search()};
-    if (auto cursor = params.get("page[cursor]"))
-        return std::string{*cursor};
-    return {};
+    return cursor_from_links(*links);
 }
 
 Playlist Playlist::from_v2(simdjson::dom::element resource, const IncludedMap &included)
@@ -431,8 +436,10 @@ std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element roo
             const auto resource    = resolve(included, type, id);
             Track track          = Track::from_v2(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta")) {
-                track.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
-                track.item_id  = json::str(*meta, "itemId");
+                track.added_at     = iso_timestamp_seconds(json::str(*meta, "addedAt"));
+                track.item_id      = json::str(*meta, "itemId");
+                track.track_number = static_cast<int>(json::integer(*meta, "trackNumber"));
+                track.disc_number  = static_cast<int>(json::integer(*meta, "volumeNumber", 1));
             }
             page.tracks.push_back(std::move(track));
         }
@@ -579,6 +586,8 @@ std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
     const auto items = json::field(*relationships, "items");
     if (!items)
         return detail;
+    if (const auto links = json::field(*items, "links"))
+        detail.next_cursor = cursor_from_links(*links);
     const auto entries = json::array(*items, "data");
     if (!entries)
         return detail;

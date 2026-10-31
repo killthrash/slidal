@@ -130,6 +130,12 @@ inline Route user_artists()
                 jsonapi_accept, true};
     }
 
+    inline Route album_items(std::string_view id)
+    {
+        return {openapi_base, "albums/" + std::string{id} + "/relationships/items",
+                jsonapi_accept, true};
+    }
+
     inline Route album_similar(std::string_view id)
     {
         return {openapi_base, "albums/" + std::string{id} + "/relationships/similarAlbums",

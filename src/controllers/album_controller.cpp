@@ -146,9 +146,16 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
     for (const auto &track : detail.tracks)
         songs.push_back(to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
                                                               std::to_string(track.id))));
-    view.set_songs(std::make_shared<slint::VectorModel<Song>>(std::move(songs)));
+    auto songs_model = std::make_shared<slint::VectorModel<Song>>(std::move(songs));
+    view.set_songs(songs_model);
     view.set_loading(false);
     view.set_error(slint::SharedString{});
+
+    if (!detail.next_cursor.empty()) {
+        const std::string album_id = detail.album.id;
+        std::string cursor         = std::move(detail.next_cursor);
+        fetch_tracks_page(album_id, generation, std::move(cursor), std::move(songs_model));
+    }
 
     view.set_versions_loading(true);
     view.set_more_albums_loading(true);
@@ -156,6 +163,42 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
     view.set_related_albums_loading(true);
 
     load_shelves(generation, detail.album, detail.artists);
+}
+
+void AlbumController::fetch_tracks_page(const std::string &album_id, std::uint64_t generation,
+                                        std::string cursor,
+                                        std::shared_ptr<slint::VectorModel<Song>> model)
+{
+    tidal::Params params = {
+        {"include", "items,items.artists,items.albums,items.albums.coverArt"},
+    };
+    if (!cursor.empty())
+        params.emplace_back("page[cursor]", std::move(cursor));
+
+    client_.get_json<tidal::PlaylistItemsPage>(
+        tidal::routes::album_items(album_id), std::move(params), tidal::parse_playlist_items,
+        [this, album_id, generation, model](tidal::PlaylistItemsPage page)
+        {
+            if (generation != generation_)
+                return;
+
+            int current_disc = 1;
+            if (model->row_count() > 0)
+                if (const auto last = model->row_data(model->row_count() - 1))
+                    current_disc = last->track.disc_number;
+
+            for (const auto &track : page.tracks) {
+                Song song = to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
+                                                                  std::to_string(track.id)));
+                song.track.disc_start = track.disc_number != current_disc;
+                current_disc          = track.disc_number;
+                model->push_back(std::move(song));
+            }
+
+            if (!page.tracks.empty() && !page.next_cursor.empty())
+                fetch_tracks_page(album_id, generation, std::move(page.next_cursor), model);
+        },
+        [](tidal::Error) {});
 }
 
 void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album &album,

@@ -1604,6 +1604,71 @@ int probe_pagination_check()
     return cursor.empty() ? 1 : 0;
 }
 
+int probe_album_check(const std::string &album_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string detail_body =
+        fetch(tokens, routes::album(album_id),
+              {{"include", "items,items.artists,items.albums,artists,coverArt,providers"}});
+    if (detail_body.empty())
+        return 1;
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element detail_root;
+    if (parser.parse(detail_body).get(detail_root) != simdjson::SUCCESS) {
+        std::printf("detail parse failed\n");
+        return 1;
+    }
+
+    const auto detail = parse_album_detail(detail_root);
+    if (!detail) {
+        std::printf("detail model parse failed\n");
+        return 1;
+    }
+
+    std::size_t total = detail->tracks.size();
+    std::printf("numberOfItems=%d tracks=%zu next_cursor=%s\n", detail->album.number_of_items,
+                total, detail->next_cursor.c_str());
+
+    std::string cursor = detail->next_cursor;
+    int pages          = 0;
+    while (!cursor.empty() && pages < 20) {
+        const std::string page_body =
+            fetch(tokens, routes::album_items(album_id),
+                  {{"include", "items,items.artists,items.albums,items.albums.coverArt"},
+                   {"page[cursor]", cursor}});
+        if (page_body.empty())
+            break;
+
+        simdjson::dom::element page_root;
+        if (parser.parse(page_body).get(page_root) != simdjson::SUCCESS) {
+            std::printf("page parse failed\n");
+            break;
+        }
+
+        const auto page = parse_playlist_items(page_root);
+        if (!page || page->tracks.empty())
+            break;
+
+        total += page->tracks.size();
+        ++pages;
+        const Track &first = page->tracks.front();
+        const Track &last  = page->tracks.back();
+        std::printf("page %d: %zu tracks (%s d%d t%d .. %s d%d t%d)\n", pages, page->tracks.size(),
+                    first.title.c_str(), first.disc_number, first.track_number, last.title.c_str(),
+                    last.disc_number, last.track_number);
+        cursor = page->next_cursor;
+    }
+
+    std::printf("total tracks=%zu pages=%d\n", total, pages);
+    return total == static_cast<std::size_t>(detail->album.number_of_items) ? 0 : 1;
+}
+
 int probe_pkce_selftest()
 {
     const std::string challenge =
@@ -1638,6 +1703,9 @@ int main(int argc, char **argv)
 
     if (argc > 1 && std::string{argv[1]} == "pagination-check")
         return probe_pagination_check();
+
+    if (argc > 2 && std::string{argv[1]} == "album-check")
+        return probe_album_check(argv[2]);
 
     if (argc > 2 && std::string{argv[1]} == "playback-raw")
         return probe_playback_raw(argv[2], argc > 3 ? argv[3] : "HI_RES_LOSSLESS");
