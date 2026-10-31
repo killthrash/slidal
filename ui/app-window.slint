@@ -28,10 +28,10 @@ import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
-import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, PlaybackContext, PlaylistEditorMode, SidebarSection } from "enums/index.slint";
+import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, PlaylistEditorMode, SidebarSection } from "enums/index.slint";
 import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistEditorMode, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistEditorMode, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -94,6 +94,25 @@ export component AppWindow inherits Window {
 
     init => { Layout.page-bottom-inset = root.page-bottom-inset; }
     changed page-bottom-inset => { Layout.page-bottom-inset = root.page-bottom-inset; }
+
+    // Disarm parks the incoming page active-but-hidden for this dwell so the
+    // renderer stores its pose built from the NEW Navigation.transition; the
+    // entered-state animation then starts from that stored pose. Restarts are
+    // driven by Navigation.tick, not the armed edge, so a second navigation
+    // mid-dwell still gets a full dwell instead of a stale-pose animation.
+    private property <int> nav-tick: Navigation.tick;
+    changed nav-tick => {
+        page-arm-timer.stop();
+        page-arm-timer.start();
+    }
+    page-arm-timer := Timer {
+        interval: 32ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            Navigation.armed = true;
+        }
+    }
 
     function update-lyrics-mode(continuous: bool) {
         LyricsMode.update(root.width, root.sidebar-eff, Lyrics.visible, continuous);
@@ -170,11 +189,11 @@ export component AppWindow inherits Window {
                     }
                     activate-playlist(id) => {
                         library-menu.dismiss();
-                        Navigation.open-playlist(id);
+                        Navigation.open-playlist-from-sidebar(id);
                     }
                     activate-folder(id) => {
                         library-menu.dismiss();
-                        Navigation.open-card(MediaKind.folder, id);
+                        Navigation.open-folder-from-sidebar(id);
                     }
                     create-playlist => { PlaylistEditor.start-create(); }
                     library-menu-toggled => { library-menu.toggle(); }
@@ -204,22 +223,19 @@ export component AppWindow inherits Window {
                     ]
 
                     home-page := HomePage {
-                        visible: Navigation.page == NavPage.home;
-
+                        page: NavPage.home;
                     }
 
                     explore-page := ExplorePage {
-                        visible: Navigation.page == NavPage.explore;
-
+                        page: NavPage.explore;
                     }
 
                     uploads-page := UploadsPage {
-                        visible: Navigation.page == NavPage.uploads;
-
+                        page: NavPage.uploads;
                     }
 
                     playlist-page := PlaylistPage {
-                        visible: Navigation.page == NavPage.playlist;
+                        page: NavPage.playlist;
 
                         play-playlist => { Player.play-context(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         shuffle-playlist => { Player.play-context-shuffled(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
@@ -243,7 +259,7 @@ export component AppWindow inherits Window {
                     }
 
                     album-page := AlbumPage {
-                        visible: Navigation.page == NavPage.album;
+                        page: NavPage.album;
 
                         play-album => { Player.play-context(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
                         shuffle-album => { Player.play-context-shuffled(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
@@ -251,7 +267,7 @@ export component AppWindow inherits Window {
                     }
 
                     artist-page := ArtistPage {
-                        visible: Navigation.page == NavPage.artist;
+                        page: NavPage.artist;
 
                         play-artist => { Player.play-context(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
                         shuffle-artist => { Player.play-context-shuffled(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
@@ -259,11 +275,11 @@ export component AppWindow inherits Window {
                     }
 
                     artist-top-tracks-page := ArtistTopTracksPage {
-                        visible: Navigation.page == NavPage.artist-top-tracks;
+                        page: NavPage.artist-top-tracks;
                     }
 
                     search-page := SearchResultsPage {
-                        visible: Navigation.page == NavPage.search;
+                        page: NavPage.search;
 
                         search-again(text) => {
                             search-host.set-query(text);
@@ -272,11 +288,11 @@ export component AppWindow inherits Window {
                     }
 
                     library-tracks-page := LibraryTracksPage {
-                        visible: Navigation.page == NavPage.library-tracks;
+                        page: NavPage.library-tracks;
                     }
 
                     library-albums-page := LibraryCollectionPage {
-                        visible: Navigation.page == NavPage.library-albums;
+                        page: NavPage.library-albums;
                         page-title: "Albums";
                         empty-text: "No albums saved yet.";
                         filter-placeholder: "Search in albums…";
@@ -294,7 +310,7 @@ export component AppWindow inherits Window {
                     }
 
                     library-profiles-page := LibraryCollectionPage {
-                        visible: Navigation.page == NavPage.library-profiles;
+                        page: NavPage.library-profiles;
                         page-title: "Profiles";
                         empty-text: "No profiles saved yet.";
                         filter-placeholder: "Search in profiles…";
@@ -312,7 +328,7 @@ export component AppWindow inherits Window {
                     }
 
                     library-playlists-page := LibraryCollectionPage {
-                        visible: Navigation.page == NavPage.library-playlists;
+                        page: NavPage.library-playlists;
                         page-title: "Playlists";
                         empty-text: "No playlists saved yet.";
                         filter-placeholder: "Search in playlists…";
@@ -340,7 +356,7 @@ export component AppWindow inherits Window {
                     }
 
                     folder-page := LibraryCollectionPage {
-                        visible: Navigation.page == NavPage.folder;
+                        page: NavPage.folder;
                         page-title: LibraryFolderView.title;
                         empty-text: "No playlists in this folder.";
                         filter-placeholder: "Search in folder…";
@@ -366,7 +382,7 @@ export component AppWindow inherits Window {
                     }
 
                     settings-page := SettingsPage {
-                        visible: Navigation.page == NavPage.settings;
+                        page: NavPage.settings;
                     }
 
                 }

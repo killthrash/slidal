@@ -1,16 +1,22 @@
-import { LibrarySection, MediaKind, NavPage } from "../enums/index.slint";
+import { LibrarySection, MediaKind, NavPage, NavTransition } from "../enums/index.slint";
 
 export global Navigation {
     in-out property <NavPage> page: NavPage.home;
     in-out property <bool> can-go-back: false;
     in-out property <bool> can-go-forward: false;
+    in-out property <NavTransition> transition: NavTransition.refresh;
+    in-out property <bool> armed: true;
+    in-out property <int> tick: 0;
     callback back();
     callback forward();
     callback open-album(int);
     callback open-artist(int);
     callback open-artist-top-tracks();
     callback open-playlist(string);
+    callback open-playlist-from-sidebar(string);
     callback open-card(MediaKind, string);
+    callback open-folder-from-sidebar(string);
     callback open-library(LibrarySection);
     callback open-search-results(string);
+    callback playlist-deleted(string);
 }

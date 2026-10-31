@@ -53,7 +53,7 @@ Defined in `ui/theme.slint`:
 - **Layout dimensions** — `card-width`, `sidebar-width`, `menu-width`, `popup-width`, `compact-width-threshold`.
 - **Elevation** — `elevation-sm/md/lg` blur and offset-y pairs. Paired with `shadow-color`.
 - **Opacity** — `opacity-disabled`, `opacity-dim`, `opacity-panel`, `opacity-tint`, `opacity-tint-hover`, `opacity-tint-rest`.
-- **Motion** — `duration-fast/normal/slow`, `duration-dialog-fade/exit/enter` (WinUI ContentDialog parity). The dialog deceleration curve is animation math, exempt as a raw literal in `dialog-shell.slint`.
+- **Motion** — `duration-fast/normal/slow`, `duration-dialog-fade/exit/enter` (WinUI ContentDialog parity). The dialog deceleration curve is animation math, exempt as a raw literal in `dialog-shell.slint`. Page entrance adds `page-enter-offset` (travel distance for refresh and slide variants, 8px grid — a motion metric, not layout spacing), `page-drill-scale` (drill start scale, 0.94, direction from WinUI `DrillInNavigationTransitionInfo`), and `reduce-motion` (gates `enabled:` on entrance `animate` blocks; plumbing for user settings is pending reduced-motion work). The page entrance curve is animation math, exempt as a raw literal in `page-surface.slint`.
 
 ## Raw-Literal Exceptions
 

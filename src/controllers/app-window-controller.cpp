@@ -220,6 +220,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     nav.on_open_playlist([this](const slint::SharedString &id) {
         open_entry({NavEntry::Playlist, std::string{id}}, true);
     });
+    nav.on_open_playlist_from_sidebar([this](const slint::SharedString &id) {
+        open_entry({NavEntry::Playlist, std::string{id}}, true, NavTransition::Refresh);
+    });
+    nav.on_open_folder_from_sidebar([this](const slint::SharedString &id) {
+        open_entry({NavEntry::Folder, std::string{id}}, true, NavTransition::Refresh);
+    });
+    nav.on_playlist_deleted([this](const slint::SharedString &id) { forget_playlist(id); });
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
     window_->on_search_cleared([this]() { search_.clear(); });
@@ -493,8 +500,11 @@ void AppWindowController::dismiss_search()
     window_->global<SearchView>().set_visible(false);
 }
 
-void AppWindowController::open_entry(const NavEntry &entry, bool push)
+void AppWindowController::open_entry(const NavEntry &entry, bool push,
+                                     std::optional<NavTransition> forced_transition)
 {
+    auto &navigation = window_->global<Navigation>();
+
     auto &lyrics = window_->global<Lyrics>();
     if (lyrics.get_visible() && !window_->global<LyricsMode>().get_docked()) {
         lyrics.set_visible(false);
@@ -504,11 +514,41 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push)
     dismiss_search();
 
     if (push) {
+        if (entry.kind != NavEntry::Search && history_cursor_ >= 0) {
+            const NavEntry &current_entry = history_[static_cast<size_t>(history_cursor_)];
+            if (current_entry.kind == entry.kind && current_entry.str_param == entry.str_param
+                && current_entry.section == entry.section)
+                return;
+        }
+
+        if (forced_transition)
+            navigation.set_transition(*forced_transition);
+        else {
+            switch (entry.kind) {
+            case NavEntry::Album:
+            case NavEntry::Artist:
+            case NavEntry::ArtistTopTracks:
+            case NavEntry::Playlist:
+            case NavEntry::Folder:
+                navigation.set_transition(NavTransition::Drill);
+                break;
+            default:
+                navigation.set_transition(NavTransition::Refresh);
+                break;
+            }
+        }
+
         if (history_cursor_ + 1 < static_cast<int>(history_.size()))
             history_.erase(history_.begin() + history_cursor_ + 1, history_.end());
         history_.push_back(entry);
         history_cursor_ = static_cast<int>(history_.size()) - 1;
     }
+
+    // Parks every page active-but-hidden; the arm timer dwell lets the renderer
+    // store the incoming page's pose from the transition set above. Without it
+    // the entered-state animation replays the previous navigation's pose.
+    navigation.set_armed(false);
+    navigation.set_tick(navigation.get_tick() + 1);
 
     switch (entry.kind) {
     case NavEntry::Home:
@@ -554,6 +594,7 @@ void AppWindowController::go_back()
     if (history_cursor_ <= 0)
         return;
     --history_cursor_;
+    window_->global<Navigation>().set_transition(NavTransition::SlideBack);
     open_entry(history_[history_cursor_], false);
 }
 
@@ -562,6 +603,7 @@ void AppWindowController::go_forward()
     if (history_cursor_ + 1 >= static_cast<int>(history_.size()))
         return;
     ++history_cursor_;
+    window_->global<Navigation>().set_transition(NavTransition::SlideForward);
     open_entry(history_[history_cursor_], false);
 }
 
@@ -570,6 +612,19 @@ void AppWindowController::update_nav_flags()
     auto &nav = window_->global<Navigation>();
     nav.set_can_go_back(history_cursor_ > 0);
     nav.set_can_go_forward(history_cursor_ + 1 < static_cast<int>(history_.size()));
+}
+
+void AppWindowController::forget_playlist(const slint::SharedString &id)
+{
+    const auto playlist_id = std::string_view(id);
+    std::erase_if(history_, [playlist_id](const NavEntry &entry) {
+        return entry.kind == NavEntry::Playlist
+            && std::string_view(entry.str_param) == playlist_id;
+    });
+    if (!history_.empty() && history_.back().kind == NavEntry::Home)
+        history_.pop_back();
+    history_cursor_ = static_cast<int>(history_.size()) - 1;
+    open_entry({NavEntry::Home}, true);
 }
 
 void AppWindowController::sign_out()
@@ -584,6 +639,9 @@ void AppWindowController::sign_out()
     uploads_.clear();
     history_.clear();
     history_cursor_ = -1;
+    window_->global<Navigation>().set_transition(NavTransition::Refresh);
+    window_->global<Navigation>().set_armed(false);
+    window_->global<Navigation>().set_tick(window_->global<Navigation>().get_tick() + 1);
     window_->global<Navigation>().set_page(NavPage::Home);
     window_->global<Navigation>().set_can_go_back(false);
     window_->global<Navigation>().set_can_go_forward(false);

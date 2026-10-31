@@ -653,10 +653,11 @@ void PlaylistController::confirm_delete()
 
     client_.mutate_json<bool>(
         tidal::http_method::del, tidal::routes::playlist(playlist_id), {}, "", parse_ok,
-        [this](bool)
+        [this, playlist_id](bool)
         {
             refresh_views();
-            window_->global<Navigation>().set_page(NavPage::Home);
+            window_->global<Navigation>().invoke_playlist_deleted(
+                slint::SharedString{playlist_id});
         },
         [this](tidal::Error error) { notify_failure(error, "Could not delete playlist"); });
 }

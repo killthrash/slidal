@@ -21,6 +21,7 @@
 #include "core/tidal/favorites.h"
 #include "core/tidal/token_store.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -60,10 +61,12 @@ private:
     void open_profile();
     void sign_out();
     void dismiss_search();
-    void open_entry(const NavEntry &entry, bool push);
+    void open_entry(const NavEntry &entry, bool push,
+                    std::optional<NavTransition> forced_transition = std::nullopt);
     void go_back();
     void go_forward();
     void update_nav_flags();
+    void forget_playlist(const slint::SharedString &id);
     [[nodiscard]] std::function<void(std::optional<tidal::Error>)> favorite_done();
     void notify_favorite_error(const tidal::Error &error);
 

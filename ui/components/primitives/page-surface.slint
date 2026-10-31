@@ -1,0 +1,38 @@
+import { NavPage, NavTransition } from "../../enums/index.slint";
+import { Navigation } from "../../states/navigation.slint";
+import { Theme } from "../../theme.slint";
+
+export component PageSurface inherits Rectangle {
+    in property <NavPage> page;
+
+    private property <bool> active: Navigation.page == root.page;
+
+    width: 100%;
+    height: 100%;
+    visible: root.active;
+
+    states [
+        hidden when !root.active || !Navigation.armed : {
+            opacity: 0;
+            y: Navigation.transition == NavTransition.refresh ? Theme.page-enter-offset : 0px;
+            x: Navigation.transition == NavTransition.slide-back ? -Theme.page-enter-offset
+                : Navigation.transition == NavTransition.slide-forward ? Theme.page-enter-offset
+                : 0px;
+            transform-scale: Navigation.transition == NavTransition.drill ? Theme.page-drill-scale : 1.0;
+        }
+        entered when root.active && Navigation.armed : {
+            opacity: 1;
+            x: 0px;
+            y: 0px;
+            transform-scale: 1.0;
+            in {
+                animate opacity { enabled: !Theme.reduce-motion; duration: Theme.duration-fast; easing: linear; }
+                animate x { enabled: !Theme.reduce-motion; duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
+                animate y { enabled: !Theme.reduce-motion; duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
+                animate transform-scale { enabled: !Theme.reduce-motion; duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
+            }
+        }
+    ]
+
+    @children
+}

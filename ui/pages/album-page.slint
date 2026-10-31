@@ -9,14 +9,12 @@ import { ArtistLinks } from "../components/media/artist-links.slint";
 import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
 import { CardShelf } from "../components/media/card-shelf.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { DetailHeader } from "../components/media/detail-header.slint";
 
-export component AlbumPage inherits Rectangle {
-    width: 100%;
-    height: 100%;
-
+export component AlbumPage inherits PageSurface {
     callback play-album;
     callback shuffle-album;
     callback share(string);

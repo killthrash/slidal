@@ -7,94 +7,97 @@ import { MistLight } from "../themes/mist-light.slint";
 import { Icons } from "../icons.slint";
 import { StreamingQuality } from "../enums/index.slint";
 import { Layout, SettingsView } from "../states/index.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
 import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
-export component SettingsPage inherits ScrollPage {
-    width: 100%;
-    height: 100%;
-    bottom-inset: Layout.page-bottom-inset;
-
-    VerticalLayout {
-        spacing: 0;
-
-        Text {
-            text: "Settings";
-            font-size: Theme.title-size;
-            font-weight: Theme.font-weight-bold;
-            color: Theme.text-primary;
-            overflow: elide;
-        }
-
-        Rectangle { height: Theme.spacing-xl; }
-
-        SectionHeader { title: "Playback"; }
-
-        Rectangle { height: Theme.spacing-md; }
+export component SettingsPage inherits PageSurface {
+    ScrollPage {
+        width: 100%;
+        height: 100%;
+        bottom-inset: Layout.page-bottom-inset;
 
         VerticalLayout {
-            spacing: Theme.spacing-sm;
+            spacing: 0;
 
-            SettingsOption {
-                title: "Hi-Res Lossless";
-                description: "FLAC up to 24-bit / 192 kHz";
-                icon: Icons.quality-hires;
-                selected: SettingsView.quality == StreamingQuality.hi-res-lossless;
-                chosen => { SettingsView.quality-changed(StreamingQuality.hi-res-lossless); }
+            Text {
+                text: "Settings";
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                color: Theme.text-primary;
+                overflow: elide;
             }
 
-            SettingsOption {
-                title: "Lossless";
-                description: "FLAC 16-bit / 44.1 kHz";
-                icon: Icons.quality-lossless;
-                selected: SettingsView.quality == StreamingQuality.lossless;
-                chosen => { SettingsView.quality-changed(StreamingQuality.lossless); }
+            Rectangle { height: Theme.spacing-xl; }
+
+            SectionHeader { title: "Playback"; }
+
+            Rectangle { height: Theme.spacing-md; }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsOption {
+                    title: "Hi-Res Lossless";
+                    description: "FLAC up to 24-bit / 192 kHz";
+                    icon: Icons.quality-hires;
+                    selected: SettingsView.quality == StreamingQuality.hi-res-lossless;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.hi-res-lossless); }
+                }
+
+                SettingsOption {
+                    title: "Lossless";
+                    description: "FLAC 16-bit / 44.1 kHz";
+                    icon: Icons.quality-lossless;
+                    selected: SettingsView.quality == StreamingQuality.lossless;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.lossless); }
+                }
+
+                SettingsOption {
+                    title: "High";
+                    description: "AAC 320 kbps";
+                    icon: Icons.quality-high;
+                    selected: SettingsView.quality == StreamingQuality.high;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.high); }
+                }
+
+                SettingsOption {
+                    title: "Low";
+                    description: "AAC 96 kbps";
+                    icon: Icons.quality-low;
+                    selected: SettingsView.quality == StreamingQuality.low;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.low); }
+                }
             }
 
-            SettingsOption {
-                title: "High";
-                description: "AAC 320 kbps";
-                icon: Icons.quality-high;
-                selected: SettingsView.quality == StreamingQuality.high;
-                chosen => { SettingsView.quality-changed(StreamingQuality.high); }
+            Rectangle { height: Theme.spacing-md; }
+
+            Text {
+                text: "Quality changes apply from the next track.";
+                font-size: Theme.small-size;
+                color: Theme.text-tertiary;
+                overflow: elide;
             }
 
-            SettingsOption {
-                title: "Low";
-                description: "AAC 96 kbps";
-                icon: Icons.quality-low;
-                selected: SettingsView.quality == StreamingQuality.low;
-                chosen => { SettingsView.quality-changed(StreamingQuality.low); }
+            Rectangle { height: Theme.spacing-xl; }
+
+            SectionHeader { title: "Theme"; }
+
+            Rectangle { height: Theme.spacing-md; }
+
+            ThemeGrid {
+                items: [
+                    { title: "Amber Dark", description: "Default", preview: AmberDark.palette, kind: amber-dark },
+                    { title: "Ocean Dark", description: "Cool blue", preview: OceanDark.palette, kind: ocean-dark },
+                    { title: "Calm Dark", description: "Soft slate", preview: CalmDark.palette, kind: calm-dark },
+                    { title: "Neutral Dark", description: "Pure grayscale", preview: NeutralDark.palette, kind: neutral-dark },
+                    { title: "Mist Light", description: "Soft daylight", preview: MistLight.palette, kind: mist-light },
+                ];
+                chosen(kind) => { Theme.kind = kind; }
             }
+
         }
-
-        Rectangle { height: Theme.spacing-md; }
-
-        Text {
-            text: "Quality changes apply from the next track.";
-            font-size: Theme.small-size;
-            color: Theme.text-tertiary;
-            overflow: elide;
-        }
-
-        Rectangle { height: Theme.spacing-xl; }
-
-        SectionHeader { title: "Theme"; }
-
-        Rectangle { height: Theme.spacing-md; }
-
-        ThemeGrid {
-            items: [
-                { title: "Amber Dark", description: "Default", preview: AmberDark.palette, kind: amber-dark },
-                { title: "Ocean Dark", description: "Cool blue", preview: OceanDark.palette, kind: ocean-dark },
-                { title: "Calm Dark", description: "Soft slate", preview: CalmDark.palette, kind: calm-dark },
-                { title: "Neutral Dark", description: "Pure grayscale", preview: NeutralDark.palette, kind: neutral-dark },
-                { title: "Mist Light", description: "Soft daylight", preview: MistLight.palette, kind: mist-light },
-            ];
-            chosen(kind) => { Theme.kind = kind; }
-        }
-
     }
 }
