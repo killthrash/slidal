@@ -1,0 +1,71 @@
+import { Theme } from "../../theme.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { DialogFooter } from "./dialog-footer.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+import { InputField } from "../primitives/input-field.slint";
+import { FolderEditor } from "../../states/index.slint";
+
+export component FolderEditorDialog inherits DialogShell {
+    open: FolderEditor.visible;
+    panel-label: "New folder";
+    panel-closable: false;
+    dismissed => { FolderEditor.visible = false; }
+    opened => { name-field.focus-input(); }
+    closed => { name-field.clear-focus-input(); }
+
+    VerticalLayout {
+        VerticalLayout {
+            padding-left: Theme.spacing-lg;
+            padding-right: Theme.spacing-lg;
+            spacing: Theme.spacing-md;
+
+            VerticalLayout {
+                spacing: Theme.spacing-xs;
+
+                Text {
+                    text: "Name";
+                    font-size: Theme.caption-size;
+                    color: Theme.text-tertiary;
+                    accessible-role: none;
+                }
+
+                name-field := InputField {
+                    placeholder: "Folder name";
+                    text <=> FolderEditor.name;
+                    enabled: !FolderEditor.busy;
+                    label: "Name";
+                    accepted => {
+                        if (!FolderEditor.busy && FolderEditor.name != "") {
+                            FolderEditor.confirmed();
+                        }
+                    }
+                }
+            }
+
+            if FolderEditor.error != "" : Text {
+                text: FolderEditor.error;
+                font-size: Theme.caption-size;
+                color: Theme.danger;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+
+            Rectangle { height: Theme.spacing-lg; }
+        }
+
+        DialogFooter {
+            ActionButton {
+                label: "Cancel";
+                is-disabled: FolderEditor.busy;
+                clicked => { FolderEditor.visible = false; }
+            }
+
+            ActionButton {
+                label: FolderEditor.busy ? "Creating…" : "Create folder";
+                primary: true;
+                is-disabled: FolderEditor.busy || FolderEditor.name == "";
+                clicked => { FolderEditor.confirmed(); }
+            }
+        }
+    }
+}

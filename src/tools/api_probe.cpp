@@ -1,3 +1,4 @@
+#include "core/hash.h"
 #include "core/tidal/auth.h"
 #include "core/tidal/collaboration.h"
 #include "core/tidal/models.h"
@@ -894,6 +895,110 @@ int probe_playlist_delete(const std::string &playlist_id)
     return result.status / 100 == 2 ? 0 : 1;
 }
 
+int probe_playlist_cover(const std::string &playlist_id, const std::string &path)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        std::printf("cannot open %s\n", path.c_str());
+        return 1;
+    }
+    const std::string bytes{std::istreambuf_iterator<char>{file},
+                            std::istreambuf_iterator<char>{}};
+    if (bytes.empty() || bytes.size() > 20000000) {
+        std::printf("invalid file size %zu\n", bytes.size());
+        return 1;
+    }
+
+    const auto hash = slidal::md5_hex(bytes);
+    if (!hash) {
+        std::printf("md5 failed\n");
+        return 1;
+    }
+    std::printf("file=%zu md5=%s\n", bytes.size(), hash->c_str());
+
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const auto create_body = json::emit([&](json::Writer &w) {
+        w.obj("data", [&](json::Writer &d) {
+            d.kv("type", "artworks");
+            d.obj("attributes", [&](json::Writer &a) {
+                a.kv("mediaType", "IMAGE");
+                a.obj("sourceFile", [&](json::Writer &s) {
+                    s.kv("md5Hash", *hash);
+                    s.kv("size", static_cast<std::int64_t>(bytes.size()));
+                });
+            });
+        });
+    });
+
+    const MutationResult created = mutate(tokens, verb::post, routes::artwork_create(),
+                                          create_body);
+    std::printf("POST artworks -> HTTP %ld\n%s\n", created.status, created.body.c_str());
+    if (created.status / 100 != 2)
+        return 1;
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(created.body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+    const auto upload = parse_artwork_upload(root);
+    if (!upload) {
+        std::printf("no upload link\n");
+        return 1;
+    }
+
+    std::printf("artwork=%s method=%s href=%s\n", upload->id.c_str(), upload->method.c_str(),
+                upload->href.c_str());
+
+    cpr::Header upload_headers;
+    for (const auto &[key, value] : upload->headers)
+        upload_headers[key] = value;
+    upload_headers["Content-Type"] = path.ends_with(".png") ? "image/png" : "image/jpeg";
+    cpr::Session session;
+    session.SetUrl(cpr::Url{upload->href});
+    session.SetHeader(upload_headers);
+    session.SetBody(cpr::Body{bytes});
+    session.SetTimeout(cpr::Timeout{120000});
+    const cpr::Response uploaded = upload->method == "PUT" ? session.Put() : session.Post();
+    std::printf("upload -> HTTP %ld %s\n", uploaded.status_code,
+                uploaded.error.message.c_str());
+    if (uploaded.status_code / 100 != 2)
+        return 1;
+
+    const cpr::Response status = cpr::Get(
+        cpr::Url{std::string{routes::openapi_base} + "artworks/" + upload->id},
+        cpr::Header{{"Accept", std::string{routes::jsonapi_accept}},
+                    {"User-Agent", "slidal-probe/1.0"},
+                    {"Authorization", "Bearer " + tokens.access_token()}});
+    std::printf("GET artwork -> HTTP %ld\n%s\n", status.status_code, status.text.c_str());
+
+    const auto attach_body = json::emit([&](json::Writer &w) {
+        w.arr("data", [&](json::Writer &data) {
+            data.obj_item([&](json::Writer &ref) {
+                ref.kv("type", "artworks");
+                ref.kv("id", upload->id);
+            });
+        });
+    });
+    const MutationResult attached = mutate(tokens, verb::patch,
+                                           routes::playlist_cover_art(playlist_id),
+                                           attach_body);
+    std::printf("PATCH coverArt -> HTTP %ld\n%s\n", attached.status, attached.body.c_str());
+    if (attached.status / 100 != 2)
+        return 1;
+
+    const std::string playlist = fetch(tokens, routes::playlist(playlist_id),
+                                       {{"include", "coverArt"}});
+    std::printf("GET playlist ->\n%s\n", playlist.c_str());
+    return 0;
+}
+
 int probe_folder_remove(const std::string &folder_id, const std::string &playlist_id)
 {
     TokenStore tokens;
@@ -1766,6 +1871,9 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "folder-delete")
         return probe_folder_delete(argv[2]);
+
+    if (argc > 3 && std::string{argv[1]} == "cover-upload")
+        return probe_playlist_cover(argv[2], argv[3]);
 
     if (argc > 2 && std::string{argv[1]} == "playlist-create")
         return probe_playlist_create(argv[2]);

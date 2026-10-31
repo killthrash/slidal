@@ -330,6 +330,7 @@ void LibraryController::apply_playlist(const tidal::Playlist &playlist, std::uin
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::playlist, playlist.id));
 
     const std::string url = tidal::cover_url(playlist.cover, 640);
+    view.set_cover_url(slint::SharedString{url});
     view.set_cover(covers_.get(url));
     if (!url.empty() && covers_.get(url).size().width == 0) {
         covers_.when_ready(url,

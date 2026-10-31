@@ -49,8 +49,8 @@ Defined in `ui/theme.slint`:
 - **Typography** — sizes, weights, font families. Not grid-constrained.
 - **Control sizes** — `control-sm` through `control-xl`. 8px grid.
 - **Icon sizes** — `icon-sm` through `icon-xl`. 8px grid.
-- **Cover sizes** — `cover-xs` through `cover-xl`. 8px grid, except `cover-xs` (28px), which is a 4px-multiple exception documented below.
-- **Layout dimensions** — `card-width`, `sidebar-width`, `menu-width`, `popup-width`, `compact-width-threshold`.
+- **Cover sizes** — `cover-xs` through `cover-2xl`. 8px grid, except `cover-xs` (28px), which is a 4px-multiple exception documented below.
+- **Layout dimensions** — `card-width`, `sidebar-width`, `menu-width`, `popup-width`, `dialog-wide-width`, `compact-width-threshold`.
 - **Elevation** — `elevation-sm/md/lg` blur and offset-y pairs. Paired with `shadow-color`.
 - **Opacity** — `opacity-disabled`, `opacity-dim`, `opacity-panel`, `opacity-tint`, `opacity-tint-hover`, `opacity-tint-rest`.
 - **Motion** — `duration-fast/normal/slow`, `duration-dialog-fade/exit/enter` (WinUI ContentDialog parity). The dialog deceleration curve is animation math, exempt as a raw literal in `dialog-shell.slint`. Page entrance adds `page-enter-offset` (travel distance for refresh and slide variants, 8px grid — a motion metric, not layout spacing), `page-drill-scale` (drill start scale, 0.94, direction from WinUI `DrillInNavigationTransitionInfo`), and `reduce-motion` (gates `enabled:` on entrance `animate` blocks; plumbing for user settings is pending reduced-motion work). The page entrance curve is animation math, exempt as a raw literal in `page-surface.slint`.

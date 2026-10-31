@@ -87,6 +87,22 @@ inline Route user_artists()
         return {openapi_base, "userCollectionPlaylists/me", jsonapi_accept, true};
     }
 
+    inline Route artwork_create()
+    {
+        return {openapi_base, "artworks", jsonapi_accept, true};
+    }
+
+    inline Route artwork(std::string_view id)
+    {
+        return {openapi_base, "artworks/" + std::string{id}, jsonapi_accept, true};
+    }
+
+    inline Route playlist_cover_art(std::string_view id)
+    {
+        return {openapi_base, "playlists/" + std::string{id} + "/relationships/coverArt",
+                jsonapi_accept, true};
+    }
+
     inline Route playlist_items(std::string_view id)
     {
         return {openapi_base, "playlists/" + std::string{id} + "/relationships/items", jsonapi_accept,

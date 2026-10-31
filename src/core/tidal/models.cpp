@@ -995,4 +995,70 @@ std::optional<std::string> parse_user_id(simdjson::dom::element root)
     return id;
 }
 
+std::optional<ArtworkUpload> parse_artwork_upload(simdjson::dom::element root)
+{
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    ArtworkUpload upload;
+    upload.id = json::str(*data, "id");
+    if (upload.id.empty())
+        return std::nullopt;
+
+    const auto attributes = json::field(*data, "attributes");
+    if (!attributes)
+        return std::nullopt;
+    const auto source_file = json::field(*attributes, "sourceFile");
+    if (!source_file)
+        return std::nullopt;
+    const auto upload_link = json::field(*source_file, "uploadLink");
+    if (!upload_link)
+        return std::nullopt;
+
+    upload.href = json::str(*upload_link, "href");
+    if (upload.href.empty())
+        return std::nullopt;
+
+    const auto meta = json::field(*upload_link, "meta");
+    if (!meta)
+        return std::nullopt;
+    upload.method = json::str(*meta, "method");
+    if (upload.method.empty())
+        return std::nullopt;
+
+    if (const auto headers = json::field(*meta, "headers")) {
+        simdjson::dom::object object;
+        if (headers->get_object().get(object) == simdjson::SUCCESS) {
+            for (auto [key, value] : object) {
+                std::string_view text;
+                if (value.get_string().get(text) == simdjson::SUCCESS)
+                    upload.headers.emplace_back(std::string{key}, std::string{text});
+            }
+        }
+    }
+    return upload;
+}
+
+std::optional<ArtworkStatus> parse_artwork_status(simdjson::dom::element root)
+{
+    const auto data = json::field(root, "data");
+    if (!data)
+        return std::nullopt;
+    const auto attributes = json::field(*data, "attributes");
+    if (!attributes)
+        return std::nullopt;
+    const auto source_file = json::field(*attributes, "sourceFile");
+    if (!source_file)
+        return std::nullopt;
+    const auto status = json::field(*source_file, "status");
+    if (!status)
+        return std::nullopt;
+
+    ArtworkStatus result;
+    result.technical  = json::str(*status, "technicalFileStatus");
+    result.moderation = json::str(*status, "moderationFileStatus");
+    return result;
+}
+
 } // namespace slidal::tidal

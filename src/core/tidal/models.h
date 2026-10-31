@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace slidal::tidal {
@@ -187,6 +188,18 @@ struct PlaylistItemsAddResult {
     bool not_found{false};
 };
 
+struct ArtworkUpload {
+    std::string id;
+    std::string href;
+    std::string method;
+    std::vector<std::pair<std::string, std::string>> headers;
+};
+
+struct ArtworkStatus {
+    std::string technical;
+    std::string moderation;
+};
+
 struct DynamicItem {
     MediaCard card;
     Track track;
@@ -222,6 +235,10 @@ struct DynamicPage {
 
 [[nodiscard]] std::optional<PlaylistItemsAddResult> parse_playlist_items_add(
     simdjson::dom::element root);
+
+[[nodiscard]] std::optional<ArtworkUpload> parse_artwork_upload(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<ArtworkStatus> parse_artwork_status(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<std::vector<PlaylistCollaborator>>
 parse_collaborators(simdjson::dom::element root);

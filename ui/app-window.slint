@@ -8,6 +8,7 @@ import { PlayerDock } from "components/player/player-dock.slint";
 import { LyricsPanel } from "components/player/lyrics-panel.slint";
 import { TitleBar } from "components/title-bar/title-bar.slint";
 import { PlaylistEditorDialog } from "components/overlays/playlist-editor-dialog.slint";
+import { FolderEditorDialog } from "components/overlays/folder-editor-dialog.slint";
 import { PlaylistPickerDialog } from "components/overlays/playlist-picker-dialog.slint";
 import { CollaboratorsDialogView } from "components/overlays/collaborators-dialog.slint";
 import { InviteDialogView } from "components/overlays/invite-dialog.slint";
@@ -28,10 +29,10 @@ import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
-import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, PlaylistEditorMode, SidebarSection } from "enums/index.slint";
-import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
+import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
+import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, PlaylistEditorMode, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -346,7 +347,7 @@ export component AppWindow inherits Window {
                         filter-changed(text) => { LibraryPlaylistsView.filter-changed(text); }
                         sort-requested(field) => { LibraryPlaylistsView.sort-requested(field); }
                         create-playlist => { PlaylistEditor.start-create(); }
-                        create-folder => { PlaylistEditor.start-create-folder(); }
+                        create-folder => { FolderEditor.start-create(); }
                         join-requested => { JoinPlaylistDialog.open(); }
                         move-to-folder(index, folder-id) => {
                             root.move-playlist-to-folder(LibraryPlaylistsView.cards[index].id, folder-id);
@@ -373,7 +374,7 @@ export component AppWindow inherits Window {
                         filter-changed(text) => { LibraryFolderView.filter-changed(text); }
                         sort-requested(field) => { LibraryFolderView.sort-requested(field); }
                         create-playlist => { PlaylistEditor.start-create-in-folder(LibraryFolderView.folder-id); }
-                        create-folder => { PlaylistEditor.start-create-folder(); }
+                        create-folder => { FolderEditor.start-create(); }
                         remove-from-folder(index) => {
                             root.remove-playlist-from-folder(LibraryFolderView.cards[index].id, LibraryFolderView.folder-id);
                         }
@@ -493,6 +494,8 @@ export component AppWindow inherits Window {
     }
 
     playlist-editor-dialog := PlaylistEditorDialog {}
+
+    folder-editor-dialog := FolderEditorDialog {}
 
     playlist-picker-dialog := PlaylistPickerDialog {}
 

@@ -41,16 +41,31 @@ private:
     void confirm_duplicate_add();
     void handle_confirm();
     void confirm_editor();
+    void confirm_folder_editor();
     void confirm_delete();
+    void choose_cover();
+    void seed_edit_cover();
     void create_playlist(std::string name, std::string description, std::string folder_id,
-                         bool is_public);
-    void edit_playlist(std::string name, std::string description, bool is_public);
+                         bool is_public, std::string cover_path);
+    void edit_playlist(std::string name, std::string description, bool is_public,
+                       std::string cover_path);
+    void upload_cover(const std::string &playlist_id, const std::string &path,
+                      std::function<void()> on_done,
+                      std::function<void(tidal::Error)> on_error);
+    void wait_for_artwork(const std::string &playlist_id, const std::string &artwork_id,
+                          int attempts, std::function<void()> on_done,
+                          std::function<void(tidal::Error)> on_error);
+    void attach_cover(const std::string &playlist_id, const std::string &artwork_id,
+                      std::function<void()> on_done,
+                      std::function<void(tidal::Error)> on_error);
+    void finish_create(std::string playlist_id, std::string folder_id);
     void create_folder(std::string name);
     void add_to_folder(std::string playlist_id, std::string folder_id, std::function<void()> on_done);
     void with_collection_id(std::function<void(std::string)> on_ready,
                             std::function<void(tidal::Error)> on_error);
     void refresh_views();
     void fail_editor(std::string_view fallback, const tidal::Error &error);
+    void fail_folder_editor(std::string_view fallback, const tidal::Error &error);
     void notify_failure(const tidal::Error &error, std::string_view fallback);
 
     tidal::TidalClient &client_;

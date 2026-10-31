@@ -158,6 +158,58 @@ void TidalClient::get_raw(Route route, Params params, std::function<void(std::st
         });
 }
 
+void TidalClient::upload_raw(std::string url, std::string method, std::string content_type,
+                             std::vector<std::pair<std::string, std::string>> headers,
+                             std::shared_ptr<const std::string> body, std::function<void()> on_ok,
+                             std::function<void(Error)> on_err)
+{
+    submit([this, url = std::move(url), method = std::move(method),
+            content_type = std::move(content_type), headers = std::move(headers),
+            body = std::move(body), on_ok = std::move(on_ok),
+            on_err = std::move(on_err)](cpr::Session &session) mutable
+    {
+        const auto fail = [this, on_err](Error error)
+        {
+            post([on_err, error = std::move(error)] { on_err(error); });
+        };
+
+        if (url.rfind("https://", 0) != 0) {
+            fail({0, "upload", "Upload link is not HTTPS"});
+            return;
+        }
+        if (method != "PUT" && method != "POST") {
+            fail({0, "upload", "Unsupported upload method"});
+            return;
+        }
+
+        cpr::Header request_headers;
+        for (const auto &[key, value] : headers)
+            request_headers[key] = value;
+        if (!content_type.empty())
+            request_headers["Content-Type"] = content_type;
+
+        session.RemoveContent();
+        session.SetUrl(cpr::Url{url});
+        session.SetHeader(request_headers);
+        session.SetParameters(cpr::Parameters{});
+        session.SetTimeout(cpr::Timeout{120000});
+        session.SetBody(cpr::Body{*body});
+
+        const cpr::Response response = method == "POST" ? session.Post() : session.Put();
+        if (response.status_code / 100 != 2) {
+            Fetched fetched;
+            fetched.status = response.status_code;
+            fetched.body   = response.text;
+            if (response.error.code != cpr::ErrorCode::OK)
+                fetched.transport_error = response.error.message;
+            fail(make_error(fetched));
+            return;
+        }
+
+        post([on_ok] { on_ok(); });
+    });
+}
+
 Error TidalClient::make_error(const Fetched &fetched)
 {
     Error error;

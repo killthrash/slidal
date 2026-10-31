@@ -84,6 +84,11 @@ public:
     void get_raw(Route route, Params params, std::function<void(std::string)> on_ok,
                  std::function<void(Error)> on_err);
 
+    void upload_raw(std::string url, std::string method, std::string content_type,
+                    std::vector<std::pair<std::string, std::string>> headers,
+                    std::shared_ptr<const std::string> body, std::function<void()> on_ok,
+                    std::function<void(Error)> on_err);
+
 private:
     struct Fetched {
         long status{0};

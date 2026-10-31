@@ -4,13 +4,21 @@
 #include "controllers/library_controller.h"
 #include "controllers/library_pages_controller.h"
 #include "controllers/song_rows.h"
+#include "core/file_picker.h"
+#include "core/hash.h"
 #include "core/tidal/collaboration.h"
 #include "core/tidal/json.h"
 #include "core/tidal/routes.h"
 
 #include <simdjson.h>
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -20,6 +28,58 @@ namespace slidal {
 namespace {
 
 constexpr int k_picker_cover_size = 80;
+constexpr std::uintmax_t k_max_cover_bytes = 20000000;
+
+struct CoverFile {
+    std::string bytes;
+    std::string md5;
+};
+
+std::string lowercase_extension(const std::string &path)
+{
+    std::string lower = path;
+    std::transform(lower.begin(), lower.end(), lower.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return lower;
+}
+
+std::string cover_content_type(const std::string &path)
+{
+    return lowercase_extension(path).ends_with(".png") ? "image/png" : "image/jpeg";
+}
+
+std::optional<CoverFile> read_cover_file(const std::string &path, std::string &error)
+{
+    std::error_code code;
+    const std::filesystem::path file_path = std::filesystem::u8path(path);
+    const std::uintmax_t size = std::filesystem::file_size(file_path, code);
+    if (code || size == 0) {
+        error = "Could not read the selected image.";
+        return std::nullopt;
+    }
+    if (size > k_max_cover_bytes) {
+        error = "Image must be 20 MB or smaller.";
+        return std::nullopt;
+    }
+
+    std::ifstream stream(file_path, std::ios::binary);
+    if (!stream) {
+        error = "Could not read the selected image.";
+        return std::nullopt;
+    }
+    std::string bytes{std::istreambuf_iterator<char>{stream}, std::istreambuf_iterator<char>{}};
+    if (bytes.empty() || bytes.size() > k_max_cover_bytes) {
+        error = "Could not read the selected image.";
+        return std::nullopt;
+    }
+
+    auto md5 = md5_hex(bytes);
+    if (!md5) {
+        error = "Could not prepare the image.";
+        return std::nullopt;
+    }
+    return CoverFile{std::move(bytes), std::move(*md5)};
+}
 
 std::optional<std::string> parse_created_id(simdjson::dom::element root)
 {
@@ -59,6 +119,9 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
       covers_(covers)
 {
     window_->global<PlaylistEditor>().on_confirmed([this] { confirm_editor(); });
+    window_->global<PlaylistEditor>().on_choose_cover([this] { choose_cover(); });
+    window_->global<PlaylistEditor>().on_edit_opened([this] { seed_edit_cover(); });
+    window_->global<FolderEditor>().on_confirmed([this] { confirm_folder_editor(); });
     window_->global<ConfirmDialog>().on_confirmed([this] { handle_confirm(); });
     window_->global<PlaylistPicker>().on_open_requested(
         [this](int track_id, const slint::SharedString &title)
@@ -100,6 +163,12 @@ void PlaylistController::clear()
     join.set_error(slint::SharedString{});
     join.set_code(slint::SharedString{});
 
+    auto &folder_editor = window_->global<FolderEditor>();
+    folder_editor.set_visible(false);
+    folder_editor.set_busy(false);
+    folder_editor.set_name(slint::SharedString{});
+    folder_editor.set_error(slint::SharedString{});
+
     window_->global<CollaboratorsDialog>().set_visible(false);
 }
 
@@ -109,24 +178,99 @@ void PlaylistController::confirm_editor()
     if (editor.get_busy() || editor.get_name().empty())
         return;
 
-    switch (editor.get_mode()) {
-    case PlaylistEditorMode::CreateFolder:
-        create_folder(std::string{editor.get_name()});
-        return;
-    case PlaylistEditorMode::Edit:
+    const std::string cover_path{editor.get_cover_path()};
+    if (editor.get_is_edit()) {
         edit_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
-                      editor.get_is_public());
-        return;
-    case PlaylistEditorMode::Create:
-        create_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
-                        std::string{editor.get_folder_id()}, editor.get_is_public());
+                      editor.get_is_public(), cover_path);
         return;
     }
+    create_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
+                    std::string{editor.get_folder_id()}, editor.get_is_public(), cover_path);
+}
+
+void PlaylistController::confirm_folder_editor()
+{
+    auto &editor = window_->global<FolderEditor>();
+    if (editor.get_busy() || editor.get_name().empty())
+        return;
+    create_folder(std::string{editor.get_name()});
+}
+
+void PlaylistController::choose_cover()
+{
+    auto &editor = window_->global<PlaylistEditor>();
+    if (editor.get_busy())
+        return;
+
+    const FilePickResult picked = pick_image_file(window_->window().win32_hwnd());
+    if (picked.status == file_pick_status::cancelled)
+        return;
+    if (picked.status == file_pick_status::failed) {
+        editor.set_error(slint::SharedString{picked.error});
+        return;
+    }
+
+    std::error_code code;
+    const std::filesystem::path file_path = std::filesystem::u8path(picked.path);
+    const std::uintmax_t size = std::filesystem::file_size(file_path, code);
+    if (code || size == 0) {
+        editor.set_error(slint::SharedString{"Could not read the selected image."});
+        return;
+    }
+    if (size > k_max_cover_bytes) {
+        editor.set_error(slint::SharedString{"Image must be 20 MB or smaller."});
+        return;
+    }
+
+    slint::Image preview = slint::Image::load_from_path(slint::SharedString{picked.path});
+    if (preview.size().width == 0) {
+        editor.set_error(slint::SharedString{"Could not load the selected image."});
+        return;
+    }
+
+    editor.set_cover(preview);
+    editor.set_cover_path(slint::SharedString{picked.path});
+    editor.set_error(slint::SharedString{});
+}
+
+void PlaylistController::seed_edit_cover()
+{
+    auto &editor = window_->global<PlaylistEditor>();
+    if (!editor.get_visible() || !editor.get_is_edit())
+        return;
+
+    const std::string url{window_->global<PlaylistView>().get_cover_url()};
+    if (url.empty())
+        return;
+
+    const slint::Image cached = covers_.get(url);
+    if (cached.size().width > 0) {
+        editor.set_cover(cached);
+        return;
+    }
+
+    covers_.when_ready(url,
+                       [this, url](slint::Image image)
+                       {
+                           auto &editor = window_->global<PlaylistEditor>();
+                           if (!editor.get_visible() || !editor.get_is_edit()
+                               || !editor.get_cover_path().empty())
+                               return;
+                           if (std::string_view{window_->global<PlaylistView>().get_cover_url()}
+                               != url)
+                               return;
+                           editor.set_cover(image);
+                       });
 }
 
 void PlaylistController::create_playlist(std::string name, std::string description,
-                                         std::string folder_id, bool is_public)
+                                         std::string folder_id, bool is_public,
+                                         std::string cover_path)
 {
+    auto &editor = window_->global<PlaylistEditor>();
+    editor.set_busy(true);
+    editor.set_error(slint::SharedString{});
+
     const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
         w.obj("data", [&](tidal::json::Writer &d) {
             d.kv("type", "playlists");
@@ -139,33 +283,56 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
     });
     client_.mutate_json<std::string>(
         tidal::http_method::post, tidal::routes::playlist_create(), {}, body, parse_created_id,
-        [this, folder_id = std::move(folder_id)](std::string playlist_id)
+        [this, folder_id = std::move(folder_id), cover_path = std::move(cover_path)](
+            std::string playlist_id)
         {
-            auto &editor = window_->global<PlaylistEditor>();
-            editor.set_busy(false);
-            editor.set_visible(false);
-
-            if (folder_id.empty()) {
-                refresh_views();
-                window_->global<Navigation>().invoke_open_playlist(
-                    slint::SharedString{playlist_id});
+            if (cover_path.empty()) {
+                finish_create(std::move(playlist_id), std::move(folder_id));
                 return;
             }
+
             const std::string created_id = playlist_id;
-            add_to_folder(std::move(playlist_id), std::move(folder_id),
-                          [this, created_id]
-                          {
-                              refresh_views();
-                              window_->global<Navigation>().invoke_open_playlist(
-                                  slint::SharedString{created_id});
-                          });
+            upload_cover(
+                playlist_id, cover_path,
+                [this, created_id, folder_id]
+                {
+                    finish_create(created_id, folder_id);
+                },
+                [this, created_id, folder_id](tidal::Error)
+                {
+                    window_->global<Notifier>().invoke_show(slint::SharedString{
+                        "Playlist created, but the cover could not be uploaded"});
+                    finish_create(created_id, folder_id);
+                });
         },
         [this](tidal::Error error) { fail_editor("Could not create playlist", error); });
 }
 
-void PlaylistController::create_folder(std::string name)
+void PlaylistController::finish_create(std::string playlist_id, std::string folder_id)
 {
     auto &editor = window_->global<PlaylistEditor>();
+    editor.set_busy(false);
+    editor.set_visible(false);
+
+    if (folder_id.empty()) {
+        refresh_views();
+        window_->global<Navigation>().invoke_open_playlist(slint::SharedString{playlist_id});
+        return;
+    }
+
+    const std::string created_id = playlist_id;
+    add_to_folder(std::move(playlist_id), std::move(folder_id),
+                  [this, created_id]
+                  {
+                      refresh_views();
+                      window_->global<Navigation>().invoke_open_playlist(
+                          slint::SharedString{created_id});
+                  });
+}
+
+void PlaylistController::create_folder(std::string name)
+{
+    auto &editor = window_->global<FolderEditor>();
     editor.set_busy(true);
     editor.set_error(slint::SharedString{});
 
@@ -193,14 +360,14 @@ void PlaylistController::create_folder(std::string name)
                 parse_created_id,
                 [this](std::string)
                 {
-                    auto &editor = window_->global<PlaylistEditor>();
+                    auto &editor = window_->global<FolderEditor>();
                     editor.set_busy(false);
                     editor.set_visible(false);
                     refresh_views();
                 },
-                [this](tidal::Error error) { fail_editor("Could not create folder", error); });
+                [this](tidal::Error error) { fail_folder_editor("Could not create folder", error); });
         },
-        [this](tidal::Error error) { fail_editor("Could not create folder", error); });
+        [this](tidal::Error error) { fail_folder_editor("Could not create folder", error); });
 }
 
 void PlaylistController::with_collection_id(std::function<void(std::string)> on_ready,
@@ -601,8 +768,13 @@ void PlaylistController::refresh_views()
     library_pages_.refresh_current();
 }
 
-void PlaylistController::edit_playlist(std::string name, std::string description, bool is_public)
+void PlaylistController::edit_playlist(std::string name, std::string description, bool is_public,
+                                       std::string cover_path)
 {
+    auto &editor = window_->global<PlaylistEditor>();
+    editor.set_busy(true);
+    editor.set_error(slint::SharedString{});
+
     const std::string playlist_id{window_->global<PlaylistView>().get_playlist_id()};
     const bool was_public = window_->global<PlaylistView>().get_is_public();
     const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
@@ -619,18 +791,129 @@ void PlaylistController::edit_playlist(std::string name, std::string description
     client_.mutate_json<tidal::Playlist>(
         tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
         tidal::parse_playlist_detail,
-        [this, was_public](tidal::Playlist playlist)
+        [this, was_public, cover_path = std::move(cover_path)](tidal::Playlist playlist)
         {
-            auto &editor = window_->global<PlaylistEditor>();
-            editor.set_busy(false);
-            editor.set_visible(false);
             library_.update_playlist(playlist);
             const bool now_public = playlist.access_type == "PUBLIC";
             if (now_public != was_public)
                 window_->global<Notifier>().invoke_show(slint::SharedString{
                     now_public ? "Playlist is now public" : "Playlist is now unlisted"});
+
+            const std::string edited_id = playlist.id;
+            const auto finish = [this, edited_id]
+            {
+                auto &editor = window_->global<PlaylistEditor>();
+                editor.set_busy(false);
+                editor.set_visible(false);
+                refresh_views();
+                library_.select(edited_id);
+            };
+
+            if (cover_path.empty()) {
+                finish();
+                return;
+            }
+            upload_cover(edited_id, cover_path, finish,
+                         [this](tidal::Error error)
+                         { fail_editor("Could not upload cover", error); });
         },
         [this](tidal::Error error) { fail_editor("Could not save playlist", error); });
+}
+
+void PlaylistController::upload_cover(const std::string &playlist_id, const std::string &path,
+                                      std::function<void()> on_done,
+                                      std::function<void(tidal::Error)> on_error)
+{
+    std::string file_error;
+    auto file = read_cover_file(path, file_error);
+    if (!file) {
+        on_error(tidal::Error{0, "file", std::move(file_error)});
+        return;
+    }
+
+    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
+        w.obj("data", [&](tidal::json::Writer &d) {
+            d.kv("type", "artworks");
+            d.obj("attributes", [&](tidal::json::Writer &a) {
+                a.kv("mediaType", "IMAGE");
+                a.obj("sourceFile", [&](tidal::json::Writer &s) {
+                    s.kv("md5Hash", file->md5);
+                    s.kv("size", static_cast<std::int64_t>(file->bytes.size()));
+                });
+            });
+        });
+    });
+
+    auto bytes = std::make_shared<std::string>(std::move(file->bytes));
+    const std::string content_type = cover_content_type(path);
+
+    client_.mutate_json<tidal::ArtworkUpload>(
+        tidal::http_method::post, tidal::routes::artwork_create(), {}, body,
+        tidal::parse_artwork_upload,
+        [this, playlist_id, bytes, content_type, on_done, on_error](
+            tidal::ArtworkUpload artwork)
+        {
+            const std::string artwork_id = artwork.id;
+            client_.upload_raw(
+                artwork.href, artwork.method, content_type, artwork.headers, bytes,
+                [this, playlist_id, artwork_id, on_done, on_error]
+                { wait_for_artwork(playlist_id, artwork_id, 15, on_done, on_error); },
+                on_error);
+        },
+        on_error);
+}
+
+void PlaylistController::wait_for_artwork(const std::string &playlist_id,
+                                          const std::string &artwork_id, int attempts,
+                                          std::function<void()> on_done,
+                                          std::function<void(tidal::Error)> on_error)
+{
+    client_.get_json<tidal::ArtworkStatus>(
+        tidal::routes::artwork(artwork_id), {}, tidal::parse_artwork_status,
+        [this, playlist_id, artwork_id, attempts, on_done, on_error](tidal::ArtworkStatus status)
+        {
+            const bool rejected = status.technical == "ERROR" || status.moderation == "FLAGGED"
+                                  || status.moderation == "TAKEN_DOWN"
+                                  || status.moderation == "ERROR";
+            if (rejected) {
+                on_error(tidal::Error{0, "artwork", "The cover image was rejected."});
+                return;
+            }
+            if (status.technical == "OK") {
+                attach_cover(playlist_id, artwork_id, on_done, on_error);
+                return;
+            }
+            if (attempts <= 1) {
+                on_error(tidal::Error{0, "artwork", "The cover is still processing."});
+                return;
+            }
+            slint::Timer::single_shot(
+                std::chrono::milliseconds{1000},
+                [this, playlist_id, artwork_id, attempts, on_done, on_error]
+                {
+                    wait_for_artwork(playlist_id, artwork_id, attempts - 1, on_done, on_error);
+                });
+        },
+        on_error);
+}
+
+void PlaylistController::attach_cover(const std::string &playlist_id,
+                                      const std::string &artwork_id,
+                                      std::function<void()> on_done,
+                                      std::function<void(tidal::Error)> on_error)
+{
+    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
+        w.arr("data", [&](tidal::json::Writer &data) {
+            data.obj_item([&](tidal::json::Writer &ref) {
+                ref.kv("type", "artworks");
+                ref.kv("id", artwork_id);
+            });
+        });
+    });
+
+    client_.mutate_json<bool>(
+        tidal::http_method::patch, tidal::routes::playlist_cover_art(playlist_id), {}, body,
+        parse_ok, [on_done = std::move(on_done)](bool) { on_done(); }, std::move(on_error));
 }
 
 void PlaylistController::confirm_delete()
@@ -653,6 +936,15 @@ void PlaylistController::confirm_delete()
 void PlaylistController::fail_editor(std::string_view fallback, const tidal::Error &error)
 {
     auto &editor = window_->global<PlaylistEditor>();
+    editor.set_busy(false);
+    editor.set_error(slint::SharedString{error.message.empty() ? std::string{fallback}
+                                                               : error.message});
+}
+
+void PlaylistController::fail_folder_editor(std::string_view fallback,
+                                            const tidal::Error &error)
+{
+    auto &editor = window_->global<FolderEditor>();
     editor.set_busy(false);
     editor.set_error(slint::SharedString{error.message.empty() ? std::string{fallback}
                                                                : error.message});
