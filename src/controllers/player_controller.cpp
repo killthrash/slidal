@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <numeric>
+#include <string>
 #include <unordered_map>
 #include <utility>
 
@@ -205,8 +206,12 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                     queue_.insert(queue_.begin() + manual_count_, song->track);
                     ++inserted;
                 }
-            manual_count_ += count;
+            manual_count_ += static_cast<int>(inserted);
             insert_queue_rows(index, inserted);
+            if (inserted > 0)
+                window_->global<Notifier>().invoke_show(slint::SharedString{
+                    inserted == 1 ? "1 track added to queue"
+                                  : std::to_string(inserted) + " tracks added to queue"});
         });
     player.on_play_history([this](int position) { play_history(position); });
     player.on_queue_jump([this](int position) { play_queue_index(position); });

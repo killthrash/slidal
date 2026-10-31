@@ -14,7 +14,6 @@ export component Sidebar inherits Rectangle {
     callback activate-playlist(string);
     callback activate-folder(string);
     callback create-playlist;
-    callback show-sort;
     callback library-menu-toggled;
 
     out property <bool> library-hovered: library-row.is-hovered;
@@ -106,13 +105,6 @@ export component Sidebar inherits Rectangle {
                 label: "Create playlist";
                 icon-commands: Icons.plus;
                 clicked => { root.create-playlist(); }
-            }
-
-            SideIconButton {
-                rail-enabled: false;
-                label: "Sort or filter playlists";
-                icon-commands: Icons.filter;
-                clicked => { root.show-sort(); }
             }
         }
 

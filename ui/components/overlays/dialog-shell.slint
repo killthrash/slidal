@@ -45,7 +45,11 @@ export component DialogShell inherits Rectangle {
         height: 100%;
         clicked => {
             if (root.open) {
-                root.dismissed();
+                let inside-panel = self.mouse-x >= panel.x && self.mouse-x <= panel.x + panel.width
+                    && self.mouse-y >= panel.y && self.mouse-y <= panel.y + panel.height;
+                if (!inside-panel) {
+                    root.dismissed();
+                }
             }
         }
     }

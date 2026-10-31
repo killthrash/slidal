@@ -23,7 +23,6 @@ public:
                        LibraryController &library, LibraryPagesController &library_pages,
                        CoverLoader &covers);
 
-    void toggle_visibility();
     void move_to_folder(std::string playlist_id, std::string folder_id);
     void remove_from_folder(std::string playlist_id, std::string folder_id);
     void clear();
@@ -43,7 +42,8 @@ private:
     void handle_confirm();
     void confirm_editor();
     void confirm_delete();
-    void create_playlist(std::string name, std::string description, std::string folder_id);
+    void create_playlist(std::string name, std::string description, std::string folder_id,
+                         bool is_public);
     void edit_playlist(std::string name, std::string description, bool is_public);
     void create_folder(std::string name);
     void add_to_folder(std::string playlist_id, std::string folder_id, std::function<void()> on_done);

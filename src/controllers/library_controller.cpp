@@ -535,7 +535,12 @@ void LibraryController::clear()
 
 void LibraryController::update_playlist(const tidal::Playlist &playlist)
 {
-    apply_playlist(playlist, request_generation_);
+    auto &view = window_->global<PlaylistView>();
+    if (std::string_view(view.get_playlist_id()) == playlist.id) {
+        view.set_title(slint::SharedString{playlist.title});
+        view.set_description(slint::SharedString{playlist.description});
+        view.set_is_public(playlist.access_type == "PUBLIC");
+    }
     refresh();
 }
 

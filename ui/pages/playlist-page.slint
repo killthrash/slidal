@@ -18,15 +18,18 @@ import { CollaboratorAvatar } from "../components/media/collaborator-avatar.slin
 
 export component PlaylistPage inherits PageSurface {
     private property <string> filter-text: "";
+    private property <string> watched-playlist-id: PlaylistView.playlist-id;
+
+    changed watched-playlist-id => { root.filter-text = ""; }
 
     callback play-playlist;
     callback shuffle-playlist;
     callback edit-playlist;
-    callback visibility-changed(bool);
     callback share(string);
     callback add-to-queue;
     callback delete-playlist;
     callback remove-track(int, string);
+    callback retry;
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-count-text:
@@ -55,7 +58,7 @@ export component PlaylistPage inherits PageSurface {
                 overflow: elide;
             }
 
-            if PlaylistView.owner-name != "" : HorizontalLayout {
+            if PlaylistView.owner-name != "" || PlaylistView.is-owned || PlaylistView.collaborator-count > 0 : HorizontalLayout {
                 alignment: start;
                 spacing: Theme.spacing-xs;
 
@@ -67,40 +70,65 @@ export component PlaylistPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if PlaylistView.owner-artist-id != 0 : LinkText {
-                    text: PlaylistView.owner-name;
-                    font-weight: Theme.font-weight-semibold;
-                    text-color: Theme.text-secondary;
-                    clicked => { Navigation.open-artist(PlaylistView.owner-artist-id); }
-                }
-
-                if PlaylistView.owner-artist-id == 0 : Text {
-                    text: PlaylistView.owner-name;
+                if PlaylistView.is-owned : Text {
+                    text: "you";
                     font-size: Theme.small-size;
                     font-weight: Theme.font-weight-semibold;
                     color: Theme.text-secondary;
                     vertical-alignment: center;
                     accessible-role: none;
                 }
-            }
 
-            if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned : HorizontalLayout {
-                alignment: start;
-                spacing: Theme.spacing-sm;
-                height: Theme.control-sm;
-
-                for person in PlaylistView.collaborator-avatars : CollaboratorAvatar {
-                    initials: person.initials;
-                    avatar-size: Theme.control-sm;
+                if !PlaylistView.is-owned && PlaylistView.owner-artist-id != 0 : LinkText {
+                    text: PlaylistView.owner-name;
+                    font-weight: Theme.font-weight-semibold;
+                    text-color: Theme.text-secondary;
+                    clicked => { Navigation.open-artist(PlaylistView.owner-artist-id); }
                 }
 
-                LinkText {
-                    text: PlaylistView.collaborator-count == 0 ? "No collaborators yet"
+                if !PlaylistView.is-owned && PlaylistView.owner-artist-id == 0 : Text {
+                    min-width: 0;
+                    text: PlaylistView.owner-name;
+                    font-size: Theme.small-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+
+                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned : Text {
+                    text: "·";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                if !root.compact-mode && PlaylistView.collaborator-count > 0 : HorizontalLayout {
+                    spacing: Theme.spacing-xs;
+                    cross-axis-alignment: center;
+
+                    for person in PlaylistView.collaborator-avatars : CollaboratorAvatar {
+                        initials: person.initials;
+                        avatar-size: Theme.control-sm;
+                    }
+                }
+
+                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned : LinkText {
+                    min-width: Theme.cover-lg;
+                    text: PlaylistView.collaborator-count == 0 ? "Invite collaborators"
                         : PlaylistView.collaborator-count == 1
                             ? "1 collaborator"
                             : PlaylistView.collaborator-count + " collaborators";
                     text-color: Theme.text-secondary;
-                    clicked => { CollaboratorsDialog.visible = true; }
+                    clicked => {
+                        if (PlaylistView.collaborator-count == 0) {
+                            InviteDialog.open();
+                        } else {
+                            CollaboratorsDialog.visible = true;
+                        }
+                    }
                 }
             }
 
@@ -117,7 +145,7 @@ export component PlaylistPage inherits PageSurface {
                 }
 
                 Text {
-                    text: ":";
+                    text: "·";
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     vertical-alignment: center;
@@ -176,26 +204,6 @@ export component PlaylistPage inherits PageSurface {
                 clicked => { root.edit-playlist(); }
             }
 
-            if PlaylistView.is-owned : ActionButton {
-                label: "Invite";
-                icon-commands: Icons.user-circle;
-                icon-viewbox: 512;
-                icon-only: root.compact-mode;
-                clicked => { InviteDialog.open(); }
-            }
-
-            if PlaylistView.is-owned : ActionButton {
-                label: PlaylistView.is-public ? "Public" : "Unlisted";
-                icon-commands: PlaylistView.is-public ? Icons.lock-open : Icons.lock-closed;
-                icon-only: root.compact-mode;
-                accessible-label: PlaylistView.is-public
-                    ? "Playlist is public. Make it unlisted"
-                    : "Playlist is unlisted. Make it public";
-                clicked => {
-                    root.visibility-changed(PlaylistView.is-public);
-                }
-            }
-
             Rectangle {
                 horizontal-stretch: 1;
             }
@@ -207,14 +215,14 @@ export component PlaylistPage inherits PageSurface {
                 text <=> root.filter-text;
             }
 
-            copy-link := CopyLinkButton {
+            if PlaylistView.share-url != "" : CopyLinkButton {
                 copy-label: "Copy playlist link";
                 share-url: PlaylistView.share-url;
 
                 share(url) => { root.share(url); }
             }
 
-            more-menu-wrap := Rectangle {
+            if PlaylistView.is-owned || PlaylistView.songs.length > 0 : more-menu-wrap := Rectangle {
                 width: Theme.control-md;
                 height: Theme.control-md;
 
@@ -241,33 +249,19 @@ export component PlaylistPage inherits PageSurface {
                         padding: Theme.spacing-sm;
                         spacing: Theme.spacing-xs;
 
-                        MenuItem {
-                            text: "Add to queue";
+                        if PlaylistView.songs.length > 0 : MenuItem {
+                            text: "Add playlist to queue";
+                            icon-commands: Icons.queue;
                             clicked => {
                                 root.add-to-queue();
                                 more-popup.close();
                             }
                         }
 
-                        MenuItem {
-                            text: "Copy playlist link";
-                            clicked => {
-                                copy-link.copy();
-                                more-popup.close();
-                            }
-                        }
-
-                        if PlaylistView.is-owned || PlaylistView.collaborator-count > 0 : MenuItem {
-                            text: "Collaborators";
-                            clicked => {
-                                CollaboratorsDialog.visible = true;
-                                more-popup.close();
-                            }
-                        }
-
                         if PlaylistView.is-owned : MenuItem {
-                            text: "Delete playlist";
+                            text: "Delete playlist…";
                             danger: true;
+                            icon-commands: Icons.window-close;
                             clicked => {
                                 root.delete-playlist();
                                 more-popup.close();
@@ -281,11 +275,26 @@ export component PlaylistPage inherits PageSurface {
 
         Rectangle { height: Theme.spacing-md; }
 
-        if PlaylistView.loading || PlaylistView.error != "" : LoadState {
+        if PlaylistView.loading || PlaylistView.error != "" : VerticalLayout {
             vertical-stretch: 1;
-            loading: PlaylistView.loading;
-            loading-text: "Loading playlist…";
-            error: PlaylistView.error;
+            alignment: center;
+            spacing: Theme.spacing-md;
+
+            LoadState {
+                loading: PlaylistView.loading;
+                loading-text: "Loading playlist…";
+                error: PlaylistView.error;
+            }
+
+            if !PlaylistView.loading && PlaylistView.error != "" : HorizontalLayout {
+                alignment: center;
+
+                ActionButton {
+                    label: "Try again";
+                    icon-commands: Icons.repeat;
+                    clicked => { root.retry(); }
+                }
+            }
         }
 
         if !PlaylistView.loading && PlaylistView.error == "" : SongListView {

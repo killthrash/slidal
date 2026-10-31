@@ -119,13 +119,13 @@ void PlaylistController::confirm_editor()
         return;
     case PlaylistEditorMode::Create:
         create_playlist(std::string{editor.get_name()}, std::string{editor.get_description()},
-                        std::string{editor.get_folder_id()});
+                        std::string{editor.get_folder_id()}, editor.get_is_public());
         return;
     }
 }
 
 void PlaylistController::create_playlist(std::string name, std::string description,
-                                         std::string folder_id)
+                                         std::string folder_id, bool is_public)
 {
     const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
         w.obj("data", [&](tidal::json::Writer &d) {
@@ -133,6 +133,7 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
             d.obj("attributes", [&](tidal::json::Writer &a) {
                 a.kv("name", name);
                 a.kv_if("description", !description.empty(), description);
+                a.kv("accessType", is_public ? "PUBLIC" : "UNLISTED");
             });
         });
     });
@@ -146,9 +147,18 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
 
             if (folder_id.empty()) {
                 refresh_views();
+                window_->global<Navigation>().invoke_open_playlist(
+                    slint::SharedString{playlist_id});
                 return;
             }
-            add_to_folder(std::move(playlist_id), folder_id, [this] { refresh_views(); });
+            const std::string created_id = playlist_id;
+            add_to_folder(std::move(playlist_id), std::move(folder_id),
+                          [this, created_id]
+                          {
+                              refresh_views();
+                              window_->global<Navigation>().invoke_open_playlist(
+                                  slint::SharedString{created_id});
+                          });
         },
         [this](tidal::Error error) { fail_editor("Could not create playlist", error); });
 }
@@ -594,6 +604,7 @@ void PlaylistController::refresh_views()
 void PlaylistController::edit_playlist(std::string name, std::string description, bool is_public)
 {
     const std::string playlist_id{window_->global<PlaylistView>().get_playlist_id()};
+    const bool was_public = window_->global<PlaylistView>().get_is_public();
     const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
         w.obj("data", [&](tidal::json::Writer &d) {
             d.kv("type", "playlists");
@@ -608,41 +619,18 @@ void PlaylistController::edit_playlist(std::string name, std::string description
     client_.mutate_json<tidal::Playlist>(
         tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
         tidal::parse_playlist_detail,
-        [this](tidal::Playlist playlist)
+        [this, was_public](tidal::Playlist playlist)
         {
             auto &editor = window_->global<PlaylistEditor>();
             editor.set_busy(false);
             editor.set_visible(false);
             library_.update_playlist(playlist);
+            const bool now_public = playlist.access_type == "PUBLIC";
+            if (now_public != was_public)
+                window_->global<Notifier>().invoke_show(slint::SharedString{
+                    now_public ? "Playlist is now public" : "Playlist is now unlisted"});
         },
         [this](tidal::Error error) { fail_editor("Could not save playlist", error); });
-}
-
-void PlaylistController::toggle_visibility()
-{
-    auto &view = window_->global<PlaylistView>();
-    const std::string playlist_id{view.get_playlist_id()};
-    if (playlist_id.empty())
-        return;
-
-    const bool is_public = !view.get_is_public();
-    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
-        w.obj("data", [&](tidal::json::Writer &d) {
-            d.kv("type", "playlists");
-            d.kv("id", playlist_id);
-            d.obj("attributes", [&](tidal::json::Writer &a) {
-                a.kv("accessType", is_public ? "PUBLIC" : "UNLISTED");
-            });
-        });
-    });
-    client_.mutate_json<tidal::Playlist>(
-        tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
-        tidal::parse_playlist_detail,
-        [this](tidal::Playlist playlist)
-        {
-            window_->global<PlaylistView>().set_is_public(playlist.access_type == "PUBLIC");
-        },
-        [this](tidal::Error error) { notify_failure(error, "Could not update visibility"); });
 }
 
 void PlaylistController::confirm_delete()

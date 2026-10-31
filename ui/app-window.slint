@@ -80,7 +80,7 @@ export component AppWindow inherits Window {
     callback move-playlist-to-folder(string, string);
     callback remove-playlist-from-folder(string, string);
     callback remove-track-from-playlist(int, string);
-    callback toggle-playlist-visibility();
+    callback reload-playlist();
     callback sidebar-toggle-requested();
 
 
@@ -240,11 +240,9 @@ export component AppWindow inherits Window {
                         play-playlist => { Player.play-context(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         shuffle-playlist => { Player.play-context-shuffled(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         edit-playlist => { PlaylistEditor.start-edit(); }
-                        visibility-changed(is-public) => {
-                            root.toggle-playlist-visibility();
-                        }
                         share(url) => { root.share-url(url); }
                         add-to-queue => { Player.add-songs-to-queue(PlaylistView.songs); }
+                        retry => { root.reload-playlist(); }
                         remove-track(track-id, item-id) => {
                             root.remove-track-from-playlist(track-id, item-id);
                         }

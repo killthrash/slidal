@@ -25,7 +25,7 @@ export component JoinPlaylistDialogView inherits DialogShell {
                 placeholder: "Invite link";
                 text <=> JoinPlaylistDialog.code;
                 enabled: !JoinPlaylistDialog.busy;
-                label: "Invite code";
+                label: "Invite link";
                 accepted => {
                     if (!JoinPlaylistDialog.busy) {
                         JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);

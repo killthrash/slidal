@@ -106,7 +106,7 @@ export component LibraryCollectionPage inherits PageSurface {
             }
 
             if root.show-join : ActionButton {
-                label: "Join";
+                label: "Join playlist";
                 icon-commands: Icons.user-circle;
                 icon-viewbox: 512;
                 icon-only: root.compact-header;
@@ -187,6 +187,7 @@ export component LibraryCollectionPage inherits PageSurface {
 
                 if root.in-folder : MenuItem {
                     text: "Remove from folder";
+                    icon-commands: Icons.cancel;
                     clicked => {
                         card-menu.close();
                         root.remove-from-folder(root.menu-index);
@@ -207,6 +208,7 @@ export component LibraryCollectionPage inherits PageSurface {
 
                     for folder in Library.folders : MenuItem {
                         text: folder.title;
+                        icon-commands: Icons.folder;
                         clicked => {
                             card-menu.close();
                             root.move-to-folder(root.menu-index, folder.id);

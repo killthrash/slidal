@@ -227,6 +227,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         open_entry({NavEntry::Folder, std::string{id}}, true, NavTransition::Refresh);
     });
     nav.on_playlist_deleted([this](const slint::SharedString &id) { forget_playlist(id); });
+    window_->on_reload_playlist(
+        [this]
+        {
+            const auto playlist_id = window_->global<PlaylistView>().get_playlist_id();
+            if (!playlist_id.empty())
+                library_.select(playlist_id);
+        });
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
     window_->on_search_cleared([this]() { search_.clear(); });
@@ -280,7 +287,6 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](SongSort column, bool ascending) { library_.sort_tracks(column, ascending); });
     window_->global<LibraryTracksView>().on_sort_tracks(
         [this](SongSort column, bool ascending) { library_pages_.sort_tracks(column, ascending); });
-    window_->on_toggle_playlist_visibility([this] { playlists_.toggle_visibility(); });
 
     favorites_.set_on_change(
         [this](tidal::fav_kind kind, const std::string &id, bool favorite)
