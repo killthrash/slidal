@@ -12,15 +12,14 @@ export component MediaGrid inherits Rectangle {
     in property <length> cell-width: Theme.card-width + Theme.spacing-md * 2;
     in property <length> cell-spacing: Theme.spacing-md;
     in property <length> row-spacing: Theme.spacing-md;
-    in property <int> min-columns: 3;
     in property <int> max-columns: 99;
 
     callback activated(int);
     callback menu-requested(int, length, length);
 
     private property <int> columns:
-        GridLayout.compute-columns(self.width, root.cell-width, root.cell-spacing,
-                                   root.min-columns, root.max-columns);
+        GridLayout.compute-columns(grid.width, root.cell-width, root.cell-spacing,
+                                   root.max-columns);
     private property <int> rows: GridLayout.row-count(root.cards.length, root.columns);
     private property <length> row-height: root.cell-width + 56px + root.row-spacing;
 

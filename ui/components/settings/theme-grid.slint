@@ -9,14 +9,13 @@ export component ThemeGrid inherits Rectangle {
     in property <length> cell-width: Theme.theme-card-width;
     in property <length> cell-spacing: Theme.spacing-md;
     in property <length> row-spacing: Theme.spacing-md;
-    in property <int> min-columns: 1;
     in property <int> max-columns: 99;
 
     callback chosen(ThemeKind);
 
     private property <int> columns:
         GridLayout.compute-columns(self.width, root.cell-width, root.cell-spacing,
-                                   root.min-columns, root.max-columns);
+                                   root.max-columns);
     private property <int> rows: GridLayout.row-count(root.items.length, root.columns);
 
     width: 100%;

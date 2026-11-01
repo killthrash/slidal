@@ -1,8 +1,8 @@
 export global GridLayout {
-    public pure function compute-columns(viewport: length, cell-width: length, spacing: length, min-columns: int, max-columns: int) -> int {
+    public pure function compute-columns(viewport: length, cell-width: length, spacing: length, max-columns: int) -> int {
         let raw: int = Math.floor((viewport + spacing) / (cell-width + spacing));
-        let clamped-min: int = raw < min-columns ? min-columns : raw;
-        return clamped-min > max-columns ? max-columns : clamped-min;
+        let fitted: int = raw < 1 ? 1 : raw;
+        return fitted > max-columns ? max-columns : fitted;
     }
 
     public pure function row-count(count: int, columns: int) -> int {
