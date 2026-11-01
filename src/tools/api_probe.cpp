@@ -12,16 +12,19 @@
 
 #include <ada.h>
 #include <cpr/cpr.h>
+#include <pugixml.hpp>
 #include <simdjson.h>
 
 #include <cstdio>
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <fstream>
 #include <iterator>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -1162,6 +1165,252 @@ int probe_playback_parse(const std::string &path)
     return 0;
 }
 
+struct VideoManifest {
+    std::string raw;
+    std::string link;
+    std::string presentation;
+    std::string preview_reason;
+    std::string drm_system;
+    std::string license_url;
+    std::string certificate_url;
+    std::size_t init_data_count{0};
+};
+
+std::optional<VideoManifest> parse_video_manifest(const std::string &body)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return std::nullopt;
+
+    VideoManifest manifest;
+    manifest.raw = body;
+    if (const auto data = json::field(root, "data")) {
+        if (const auto attributes = json::field(*data, "attributes")) {
+            if (const auto link = json::field(*attributes, "link"))
+                manifest.link = json::str(*link, "href");
+            manifest.presentation = json::str(*attributes, "videoPresentation");
+            manifest.preview_reason = json::str(*attributes, "previewReason");
+            if (const auto drm = json::field(*attributes, "drmData")) {
+                manifest.drm_system = json::str(*drm, "drmSystem");
+                manifest.license_url = json::str(*drm, "licenseUrl");
+                manifest.certificate_url = json::str(*drm, "certificateUrl");
+                if (const auto init = json::array(*drm, "initData"))
+                    manifest.init_data_count = init->size();
+            }
+        }
+    }
+    return manifest;
+}
+
+void collect_boxes(std::string_view data, int depth, std::set<std::string> &types)
+{
+    constexpr std::string_view containers[] = {"moov", "trak", "mdia", "minf", "stbl",
+                                               "moof", "traf", "sinf", "schi", "edts",
+                                               "mvex", "tref", "ipro"};
+    std::size_t offset = 0;
+    while (offset + 8 <= data.size()) {
+        const std::uint32_t size = (static_cast<std::uint32_t>(static_cast<unsigned char>(data[offset])) << 24)
+            | (static_cast<std::uint32_t>(static_cast<unsigned char>(data[offset + 1])) << 16)
+            | (static_cast<std::uint32_t>(static_cast<unsigned char>(data[offset + 2])) << 8)
+            | static_cast<std::uint32_t>(static_cast<unsigned char>(data[offset + 3]));
+        std::string_view type = data.substr(offset + 4, 4);
+        if (size < 8 || offset + size > data.size()) {
+            types.emplace(std::string{type});
+            return;
+        }
+        types.emplace(std::string{type});
+        if (depth > 0 && std::find(std::begin(containers), std::end(containers), type)
+                            != std::end(containers))
+            collect_boxes(data.substr(offset + 8, size - 8), depth - 1, types);
+        offset += size;
+    }
+}
+
+std::string download_segment(const std::string &url, const std::filesystem::path &path)
+{
+    const auto response = cpr::Get(cpr::Url{url}, cpr::Timeout{60000});
+    if (response.status_code != 200)
+        return std::format("HTTP {} {}", response.status_code, response.error.message);
+
+    std::ofstream file(path, std::ios::binary);
+    file.write(response.text.data(), static_cast<std::streamsize>(response.text.size()));
+    std::printf("saved %s (%zu bytes)\n", path.string().c_str(), response.text.size());
+    return {};
+}
+
+int probe_video_poc(const std::string &video_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string video_body = fetch(tokens, routes::video(video_id), {});
+    std::string title;
+    if (!video_body.empty()) {
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        if (parser.parse(video_body).get(root) == simdjson::SUCCESS)
+            if (const auto data = json::field(root, "data"))
+                if (const auto attributes = json::field(*data, "attributes"))
+                    title = json::str(*attributes, "title");
+    }
+    std::printf("video %s title='%s'\n", video_id.c_str(), title.c_str());
+
+    simdjson::dom::parser parser;
+    std::optional<VideoManifest> playback_manifest;
+    std::optional<VideoManifest> download_manifest;
+    for (const std::string_view usage : {"PLAYBACK", "DOWNLOAD"}) {
+        const std::string body =
+            fetch(tokens, routes::video_manifest(video_id),
+                  {{"uriScheme", "HTTPS"}, {"usage", std::string{usage}}});
+        if (body.empty()) {
+            std::printf("%s manifest: HTTP error (see above)\n", usage.data());
+            continue;
+        }
+        const auto manifest = parse_video_manifest(body);
+        if (!manifest) {
+            std::printf("%s manifest: parse failed\n%s\n", usage.data(), body.c_str());
+            continue;
+        }
+        if (usage == "PLAYBACK")
+            playback_manifest = manifest;
+        else
+            download_manifest = manifest;
+
+        std::printf("%s manifest: presentation=%s preview='%s' link='%s'\n", usage.data(),
+                    manifest->presentation.c_str(), manifest->preview_reason.c_str(),
+                    manifest->link.c_str());
+        if (manifest->drm_system.empty()) {
+            std::printf("%s manifest: no drmData -> server says no DRM\n", usage.data());
+        } else {
+            std::printf("%s manifest: drm=%s license='%s' certificate='%s' initData=%zu\n",
+                        usage.data(), manifest->drm_system.c_str(), manifest->license_url.c_str(),
+                        manifest->certificate_url.c_str(), manifest->init_data_count);
+        }
+    }
+
+    const VideoManifest *manifest = download_manifest ? &*download_manifest
+                                                      : playback_manifest ? &*playback_manifest
+                                                                          : nullptr;
+    if (!manifest || manifest->link.empty()) {
+        std::printf("no usable manifest link\n");
+        return 1;
+    }
+
+    const auto link_response = cpr::Get(cpr::Url{manifest->link}, cpr::Timeout{30000});
+    std::printf("manifest fetch -> HTTP %ld type='%s' bytes=%zu\n", link_response.status_code,
+                link_response.header["Content-Type"].c_str(), link_response.text.size());
+    if (link_response.status_code != 200) {
+        std::printf("%s\n", link_response.text.substr(0, 2000).c_str());
+        return 1;
+    }
+    const std::string &mpd = link_response.text;
+
+    pugi::xml_document document;
+    const pugi::xml_parse_result parsed = document.load_buffer(mpd.data(), mpd.size());
+    if (!parsed) {
+        std::printf("manifest is not XML; first 1500 bytes:\n%s\n", mpd.substr(0, 1500).c_str());
+        return 0;
+    }
+
+    std::set<std::string> protection_schemes;
+    for (const pugi::xml_node node : document.select_nodes(
+             "//*[local-name()='ContentProtection']")) {
+        protection_schemes.emplace(node.node().attribute("schemeIdUri").as_string());
+    }
+    if (protection_schemes.empty()) {
+        std::printf("mpd: no ContentProtection -> cleartext DASH\n");
+    } else {
+        std::printf("mpd: ContentProtection schemes:");
+        for (const auto &scheme : protection_schemes)
+            std::printf(" '%s'", scheme.c_str());
+        std::printf("\n");
+    }
+
+    const pugi::xpath_node representation = document.select_node(
+        "//*[local-name()='Representation'][*[local-name()='SegmentTemplate']]");
+    if (!representation) {
+        std::printf("mpd: no Representation with SegmentTemplate\n");
+        return 0;
+    }
+    const pugi::xml_node template_node =
+        representation.node().child("SegmentTemplate");
+    const std::string media = template_node.attribute("media").as_string();
+    const std::string initialization = template_node.attribute("initialization").as_string();
+    std::printf("representation bandwidth=%s init='%s' media='%s'\n",
+                representation.node().attribute("bandwidth").as_string(), initialization.c_str(),
+                media.c_str());
+    if (media.empty() || initialization.empty())
+        return 0;
+
+    const std::filesystem::path out_dir = "build/probe-video";
+    std::filesystem::create_directories(out_dir);
+
+    const auto init_url = resolve_media_url("", initialization);
+    if (!init_url) {
+        std::printf("init segment url rejected by url policy\n");
+        return 1;
+    }
+    const auto init_path = out_dir / (video_id + "-init.m4s");
+    if (const std::string error = download_segment(*init_url, init_path); !error.empty()) {
+        std::printf("init download failed: %s\n", error.c_str());
+        return 1;
+    }
+    std::ifstream init_file(init_path, std::ios::binary);
+    const std::string init_bytes{std::istreambuf_iterator<char>{init_file},
+                                 std::istreambuf_iterator<char>{}};
+    std::set<std::string> init_types;
+    collect_boxes(init_bytes, 6, init_types);
+    std::printf("init boxes:");
+    for (const auto &type : init_types)
+        std::printf(" %s", type.c_str());
+    std::printf("\n");
+
+    std::string media_sample = media;
+    const auto number_token = media_sample.find("$Number$");
+    if (number_token != std::string::npos)
+        media_sample.replace(number_token, 8, "1");
+    const auto media_url = resolve_media_url("", media_sample);
+    if (!media_url) {
+        std::printf("media segment url rejected by url policy\n");
+        return 1;
+    }
+    const auto media_path = out_dir / (video_id + "-seg1.m4s");
+    if (const std::string error = download_segment(*media_url, media_path); !error.empty()) {
+        std::printf("media download failed: %s\n", error.c_str());
+        return 1;
+    }
+    std::ifstream media_file(media_path, std::ios::binary);
+    const std::string media_bytes{std::istreambuf_iterator<char>{media_file},
+                                  std::istreambuf_iterator<char>{}};
+    std::set<std::string> media_types;
+    collect_boxes(media_bytes, 6, media_types);
+    std::printf("segment boxes:");
+    for (const auto &type : media_types)
+        std::printf(" %s", type.c_str());
+    std::printf("\n");
+
+    const bool encrypted_boxes =
+        init_types.count("tenc") || init_types.count("encv") || media_types.count("tenc")
+        || media_types.count("encv");
+    const bool clear_video_codec =
+        init_types.count("avc1") || init_types.count("hvc1") || init_types.count("av01")
+        || init_types.count("dvh1");
+
+    std::printf("verdict: drmData=%s mpd-ContentProtection=%zu schemes sample-encryption=%s "
+                "clear-codec=%s -> %s\n",
+                manifest->drm_system.empty() ? "absent" : manifest->drm_system.c_str(),
+                protection_schemes.size(), encrypted_boxes ? "yes" : "no",
+                clear_video_codec ? "yes" : "no",
+                (manifest->drm_system.empty() && !encrypted_boxes && clear_video_codec)
+                    ? "plain download works, no decryption needed"
+                    : "decryption work required");
+    return 0;
+}
+
 int probe_dynamic_pages_raw(const std::string &page_type, const std::string &subject_id,
                             const std::string &include, const std::string &refresh_seed)
 {
@@ -1892,6 +2141,9 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "artist-raw")
         return probe_artist_raw(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "video-poc")
+        return probe_video_poc(argv[2]);
 
     if (argc > 2 && std::string{argv[1]} == "dynamic-pages-raw")
         return probe_dynamic_pages_raw(argv[2], argc > 3 ? argv[3] : "",

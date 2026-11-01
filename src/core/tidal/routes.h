@@ -170,6 +170,16 @@ inline Route user_artists()
                 jsonapi_accept, true};
     }
 
+    inline Route video(std::string_view id)
+    {
+        return {openapi_base, "videos/" + std::string{id}, jsonapi_accept, true};
+    }
+
+    inline Route video_manifest(std::string_view id)
+    {
+        return {openapi_base, "videoManifests/" + std::string{id}, jsonapi_accept, true};
+    }
+
     inline Route track_lyrics(std::string_view id)
     {
         return {openapi_base,
