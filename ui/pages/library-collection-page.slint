@@ -91,26 +91,64 @@ export component LibraryCollectionPage inherits PageSurface {
                 clicked => { sort-popup.show(); }
             }
 
-            if root.show-create-playlist : ActionButton {
-                label: "New playlist";
-                icon-commands: Icons.plus;
-                icon-only: root.compact-header;
-                clicked => { root.create-playlist(); }
-            }
+            if root.show-create-playlist || root.show-create-folder || root.show-join : create-wrap := Rectangle {
+                width: Theme.control-md;
+                height: Theme.control-md;
 
-            if root.show-create-folder : ActionButton {
-                label: "New folder";
-                icon-commands: Icons.folder;
-                icon-only: root.compact-header;
-                clicked => { root.create-folder(); }
-            }
+                ActionButton {
+                    icon-only: true;
+                    label: "Create";
+                    icon-commands: Icons.plus;
+                    is-active: create-popup.is-open;
+                    clicked => { create-popup.show(); }
+                }
 
-            if root.show-join : ActionButton {
-                label: "Join playlist";
-                icon-commands: Icons.user-circle;
-                icon-viewbox: 512;
-                icon-only: root.compact-header;
-                clicked => { root.join-requested(); }
+                create-popup := PopupWindow {
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+                    x: create-wrap.width - self.width;
+                    y: create-wrap.height + Theme.spacing-xs;
+                    width: Theme.menu-width;
+                    height: create-menu-layout.preferred-height;
+
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
+
+                        create-menu-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
+
+                            if root.show-create-playlist : MenuItem {
+                                text: "New playlist…";
+                                icon-commands: Icons.playlists;
+                                icon-viewbox: 640;
+                                clicked => {
+                                    create-popup.close();
+                                    root.create-playlist();
+                                }
+                            }
+
+                            if root.show-create-folder : MenuItem {
+                                text: "New folder…";
+                                icon-commands: Icons.folder;
+                                clicked => {
+                                    create-popup.close();
+                                    root.create-folder();
+                                }
+                            }
+
+                            if root.show-join : MenuItem {
+                                text: "Join playlist…";
+                                icon-commands: Icons.user-circle;
+                                icon-viewbox: 512;
+                                clicked => {
+                                    create-popup.close();
+                                    root.join-requested();
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
