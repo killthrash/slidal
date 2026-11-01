@@ -9,6 +9,7 @@ export component SongHeaderCell inherits Clickable {
     in property <bool> active: false;
     in property <bool> ascending: true;
     in property <bool> centered: false;
+    in property <bool> right-aligned: false;
     in property <string> announce-label: "";
 
     interactive: root.sortable;
@@ -36,7 +37,7 @@ export component SongHeaderCell inherits Clickable {
         y: 0;
         width: 100%;
         height: 100%;
-        alignment: root.centered ? center : start;
+        alignment: root.centered ? center : root.right-aligned ? end : start;
         cross-axis-alignment: center;
         spacing: Theme.spacing-xs;
 

@@ -94,7 +94,7 @@ export component SongTableHeader inherits Rectangle {
         SongHeaderCell {
             width: SongColumns.duration;
             icon-commands: Icons.clock;
-            centered: true;
+            right-aligned: true;
             announce-label: "Duration";
             sortable: root.sortable;
             active: root.sort-column == SongSort.duration;
