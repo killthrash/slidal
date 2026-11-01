@@ -3,6 +3,7 @@ import { Icons } from "icons.slint";
 import { SearchHost } from "components/search/search-host.slint";
 import { Sidebar } from "components/sidebar/sidebar.slint";
 import { LibraryMenu } from "components/sidebar/library-menu.slint";
+import { CreateMenu } from "components/sidebar/create-menu.slint";
 import { RailTooltip } from "components/sidebar/rail-tooltip.slint";
 import { PlayerDock } from "components/player/player-dock.slint";
 import { LyricsPanel } from "components/player/lyrics-panel.slint";
@@ -186,18 +187,27 @@ export component AppWindow inherits Window {
 
                     activate-section(section) => {
                         library-menu.dismiss();
+                        create-menu.dismiss();
                         root.activate-section(section);
                     }
                     activate-playlist(id) => {
                         library-menu.dismiss();
+                        create-menu.dismiss();
                         Navigation.open-playlist-from-sidebar(id);
                     }
                     activate-folder(id) => {
                         library-menu.dismiss();
+                        create-menu.dismiss();
                         Navigation.open-folder-from-sidebar(id);
                     }
-                    create-playlist => { PlaylistEditor.start-create(); }
-                    library-menu-toggled => { library-menu.toggle(); }
+                    create-menu-toggled => {
+                        library-menu.dismiss();
+                        create-menu.toggle();
+                    }
+                    library-menu-toggled => {
+                        create-menu.dismiss();
+                        library-menu.toggle();
+                    }
                 }
 
                 pages-host := Rectangle {
@@ -465,13 +475,16 @@ export component AppWindow inherits Window {
                 search-hit(kind, id) => { root.search-hit(kind, id); }
             }
 
-            library-menu-backdrop := TouchArea {
+            menu-backdrop := TouchArea {
                 x: sidebar.width;
                 y: Theme.control-xl;
                 width: parent.width - sidebar.width;
                 height: parent.height - Theme.control-xl;
-                visible: library-menu.open;
-                clicked => { library-menu.dismiss(); }
+                visible: library-menu.open || create-menu.open;
+                clicked => {
+                    library-menu.dismiss();
+                    create-menu.dismiss();
+                }
             }
 
             library-menu := LibraryMenu {
@@ -480,6 +493,14 @@ export component AppWindow inherits Window {
                 max-y: parent.height - Theme.spacing-sm;
                 activator-hovered: sidebar.library-hovered;
                 selected(id) => { Navigation.open-library(id); }
+            }
+
+            create-menu := CreateMenu {
+                anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
+                anchor-y: sidebar.create-anchor-y;
+                max-y: parent.height - Theme.spacing-sm;
+                playlist-requested => { PlaylistEditor.start-create(); }
+                folder-requested => { FolderEditor.start-create(); }
             }
         }
 

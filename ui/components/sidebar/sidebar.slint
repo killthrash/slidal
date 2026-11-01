@@ -13,13 +13,14 @@ export component Sidebar inherits Rectangle {
     callback activate-section(SidebarSection);
     callback activate-playlist(string);
     callback activate-folder(string);
-    callback create-playlist;
+    callback create-menu-toggled;
     callback library-menu-toggled;
 
     out property <bool> library-hovered: library-row.is-hovered;
     out property <length> library-anchor-x: library-row.absolute-position.x;
     out property <length> library-anchor-y: library-row.absolute-position.y;
     out property <length> library-anchor-width: library-row.width;
+    out property <length> create-anchor-y: create-button.absolute-position.y;
     out property <length> rail-edge-x: self.absolute-position.x + self.width;
 
     private property <bool> collapsed: SidebarState.user-collapsed;
@@ -84,13 +85,14 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        if !root.collapsed : HorizontalLayout {
-            padding-top: Theme.spacing-xs;
-            padding-bottom: Theme.spacing-xs;
-            padding-left: Theme.spacing-sm;
+        HorizontalLayout {
+            padding-top: root.collapsed ? 0px : Theme.spacing-xs;
+            padding-bottom: root.collapsed ? 0px : Theme.spacing-xs;
+            padding-left: root.collapsed ? 0px : Theme.spacing-sm;
             spacing: Theme.spacing-xs;
+            alignment: root.collapsed ? center : stretch;
 
-            Text {
+            if !root.collapsed : Text {
                 text: "Collection";
                 font-size: Theme.body-size;
                 font-weight: Theme.font-weight-semibold;
@@ -100,29 +102,14 @@ export component Sidebar inherits Rectangle {
                 horizontal-stretch: 1;
             }
 
-            SideIconButton {
+            create-button := SideIconButton {
+                compact: root.collapsed;
                 rail-enabled: false;
-                label: "Create playlist";
+                width: root.collapsed ? Theme.control-xl : Theme.control-sm;
+                height: root.collapsed ? Theme.control-xl : Theme.control-sm;
+                label: "Create playlist or folder";
                 icon-commands: Icons.plus;
-                clicked => { root.create-playlist(); }
-            }
-        }
-
-        if root.collapsed : HorizontalLayout {
-            width: Theme.control-xl;
-            height: Theme.control-xl;
-            alignment: center;
-
-            plus-button := SideIconButton {
-                compact: true;
-                width: 100%;
-                height: 100%;
-                label: "Create playlist";
-                icon-commands: Icons.plus;
-                clicked => {
-                    SideRail.dismiss();
-                    root.create-playlist();
-                }
+                clicked => { root.create-menu-toggled(); }
             }
         }
 
