@@ -49,6 +49,7 @@ private:
             LibraryCollection,
             Folder,
             Settings,
+            Video,
         };
         Kind kind{Home};
         std::string str_param;
@@ -61,6 +62,7 @@ private:
     void open_profile();
     void sign_out();
     void dismiss_search();
+    void play_video_and_open(std::string id);
     void open_entry(const NavEntry &entry, bool push,
                     std::optional<NavTransition> forced_transition = std::nullopt);
     void go_back();

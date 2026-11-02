@@ -162,6 +162,8 @@ add_executable(slidal
     src/core/audio/aac_mft.cpp
     src/core/audio/fmp4_demux.cpp
     src/core/audio/fmp4_decoder.cpp
+    src/core/video/video_engine.cpp
+    src/core/video/frame_swizzle.cpp
     src/core/app_paths.cpp
     src/core/settings/settings_store.cpp)
 
@@ -181,7 +183,7 @@ target_precompile_headers(slidal PRIVATE
 target_compile_definitions(slidal PRIVATE NOMINMAX)
 target_compile_options(slidal PRIVATE /utf-8 /permissive-)
 target_include_directories(slidal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer cpr::cpr ada simdjson::simdjson keychain mbedtls pugixml::pugixml ole32 mfplat mfuuid)
+target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer cpr::cpr ada simdjson::simdjson keychain mbedtls pugixml::pugixml ole32 mfplat mfuuid d3d11 dxgi)
 
 # On Windows, copy the Slint DLL next to the application binary so that it's found.
 if (WIN32)
@@ -190,11 +192,11 @@ if (WIN32)
     add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:slidal> $<TARGET_FILE_DIR:slidal> COMMAND_EXPAND_LISTS)
 endif()
 
-add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/url_policy.cpp src/core/tidal/json_api.cpp src/core/tidal/collaboration.cpp src/core/tidal/playback.cpp src/core/app_paths.cpp src/core/image/image_store.cpp src/core/text_collation_win.cpp)
+add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/url_policy.cpp src/core/tidal/json_api.cpp src/core/tidal/collaboration.cpp src/core/tidal/playback.cpp src/core/video/frame_swizzle.cpp src/core/video/video_engine.cpp src/core/app_paths.cpp src/core/image/image_store.cpp src/core/text_collation_win.cpp)
 target_compile_definitions(api_probe PRIVATE NOMINMAX)
 target_compile_options(api_probe PRIVATE /utf-8 /permissive-)
 target_include_directories(api_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-target_link_libraries(api_probe PRIVATE cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml)
+target_link_libraries(api_probe PRIVATE cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml mfplat mfuuid d3d11 dxgi ole32 windowscodecs)
 
 add_executable(rb_selftest src/tools/rb_selftest.cpp)
 target_compile_definitions(rb_selftest PRIVATE NOMINMAX)

@@ -9,6 +9,7 @@
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
+#include "core/video/video_engine.h"
 
 #include <chrono>
 #include <cstdint>
@@ -30,6 +31,9 @@ public:
                      slint::ComponentHandle<AppWindow> window);
 
     void play_track(const tidal::Track &track);
+    void play_video(std::string video_id);
+    void show_video_page(const std::string &video_id);
+    [[nodiscard]] const std::string &current_video_id() const { return current_video_id_; }
     void set_track_favorite(int track_id, bool favorite);
     void refresh_favorite();
     void set_position_sink(std::function<void(std::int64_t)> sink);
@@ -77,6 +81,12 @@ private:
     void on_finished();
     void on_advanced();
     void tick();
+    void fetch_video_info(const std::string &video_id, std::uint64_t generation, bool autoplay);
+    void on_video_manifest(const std::string &video_id, std::string body, std::uint64_t generation);
+    void tick_video();
+    void end_video(const std::string &error_message);
+    void apply_video_frame();
+    [[nodiscard]] std::string video_quality_label(std::uint32_t height) const;
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
@@ -84,7 +94,9 @@ private:
     SettingsStore &settings_;
     slint::ComponentHandle<AppWindow> window_;
     audio::AudioEngine engine_;
+    video::VideoEngine video_engine_;
     slint::Timer progress_timer_;
+    slint::Timer video_frame_timer_;
 
     // ponytail: all playback state is session-only PODs; JSON snapshot for
     // resume-after-restart when wanted.
@@ -111,6 +123,10 @@ private:
     bool prefetch_in_flight_{false};
     std::string pending_quality_label_;
     std::mt19937 random_{std::random_device{}()};
+    std::string current_video_id_;
+    bool video_active_{false};
+    bool video_error_shown_{false};
+    std::chrono::steady_clock::time_point last_pip_frame_{};
 };
 
 } // namespace slidal

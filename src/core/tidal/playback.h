@@ -26,6 +26,15 @@ struct ResolvedTrack {
 
 enum class StreamingQuality { low, high, lossless, hi_res_lossless };
 
+struct ResolvedVideoManifest {
+    std::string url;
+    bool encrypted{false};
+};
+
+[[nodiscard]] std::optional<ResolvedVideoManifest> parse_video_manifest(const std::string &body);
+
+[[nodiscard]] std::optional<std::string> pick_hls_variant(const std::string &playlist);
+
 [[nodiscard]] std::optional<ResolvedTrack> parse_playback_info(const std::string &body);
 
 [[nodiscard]] std::string_view quality_name(StreamingQuality quality);

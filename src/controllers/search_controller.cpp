@@ -58,14 +58,22 @@ void SearchController::request(std::string_view query)
 {
     const std::string text = trimmed(query);
     auto &view            = window_->global<SearchView>();
+    const bool stale      = std::string_view(view.get_results_query()) != text;
     view.set_query(slint::SharedString{text});
+    view.set_results_query(slint::SharedString{text});
 
     if (text.empty()) {
         clear();
         return;
     }
 
-    const std::uint64_t generation = ++generation_;
+    if (stale) {
+        view.set_suggestions(std::make_shared<slint::VectorModel<slint::SharedString>>());
+        view.set_hits(std::make_shared<slint::VectorModel<MediaCardRef>>());
+        view.set_active_index(-1);
+    }
+
+    const std::uint64_t generation = ++suggestion_generation_;
     view.set_loading(true);
     view.set_error(slint::SharedString{});
 
@@ -74,20 +82,21 @@ void SearchController::request(std::string_view query)
         {"collapseBy", "query"},
         {"include",
          "directHits,directHits.coverArt,directHits.profileArt,directHits.artists,"
-         "directHits.albums,directHits.albums.coverArt"},
+         "directHits.albums,directHits.albums.coverArt,directHits.videos,"
+         "directHits.videos.thumbnailArt"},
     };
 
     client_.get_json<tidal::SearchSuggestions>(
         tidal::routes::search_suggestions(), std::move(params), tidal::parse_search_suggestions,
         [this, generation](tidal::SearchSuggestions result)
         {
-            if (generation != generation_)
+            if (generation != suggestion_generation_)
                 return;
-            apply(std::move(result), generation);
+            apply(std::move(result));
         },
         [this, generation](tidal::Error error)
         {
-            if (generation != generation_)
+            if (generation != suggestion_generation_)
                 return;
             auto &view = window_->global<SearchView>();
             view.set_loading(false);
@@ -99,8 +108,9 @@ void SearchController::request(std::string_view query)
 void SearchController::open_results(std::string_view query)
 {
     const std::string text         = trimmed(query);
-    const std::uint64_t generation = ++generation_;
+    const std::uint64_t generation = ++results_generation_;
 
+    clear();
     auto &view = window_->global<SearchResultsView>();
     window_->global<Navigation>().set_page(NavPage::Search);
 
@@ -125,13 +135,13 @@ void SearchController::open_results(std::string_view query)
         tidal::routes::search_results(), std::move(main_params), tidal::parse_search_results,
         [this, generation](tidal::SearchResults result)
         {
-            if (generation != generation_)
+            if (generation != results_generation_)
                 return;
             apply_main(std::move(result), generation);
         },
         [this, generation](tidal::Error error)
         {
-            if (generation != generation_)
+            if (generation != results_generation_)
                 return;
             auto &view = window_->global<SearchResultsView>();
             view.set_loading(false);
@@ -141,23 +151,24 @@ void SearchController::open_results(std::string_view query)
 
     tidal::Params shelf_params = {
         {"filter[query]", text},
-        {"include", "artists,artists.profileArt,playlists,playlists.coverArt"},
+        {"include",
+         "artists,artists.profileArt,playlists,playlists.coverArt,videos,videos.thumbnailArt"},
     };
 
     client_.get_json<tidal::SearchResults>(
         tidal::routes::search_results(), std::move(shelf_params), tidal::parse_search_results,
         [this, generation](tidal::SearchResults result)
         {
-            if (generation != generation_)
+            if (generation != results_generation_)
                 return;
-            apply_shelves(std::move(result), generation);
+            apply_shelves(std::move(result));
         },
         [](tidal::Error) {});
 }
 
 void SearchController::clear()
 {
-    ++generation_;
+    ++suggestion_generation_;
     hit_tracks_.clear();
     auto &view = window_->global<SearchView>();
     view.invoke_clear();
@@ -171,7 +182,7 @@ std::optional<tidal::Track> SearchController::hit_track(std::string_view id) con
     return std::nullopt;
 }
 
-void SearchController::apply(tidal::SearchSuggestions suggestions, std::uint64_t generation)
+void SearchController::apply(tidal::SearchSuggestions suggestions)
 {
     auto &view = window_->global<SearchView>();
 
@@ -179,7 +190,7 @@ void SearchController::apply(tidal::SearchSuggestions suggestions, std::uint64_t
         suggestions.queries.resize(k_query_cap);
 
     const std::size_t query_count = suggestions.queries.size();
-    auto hits                     = build_hits(std::move(suggestions.direct_hits), generation);
+    auto hits                     = build_hits(std::move(suggestions.direct_hits));
     const std::size_t hit_count   = hits->row_count();
 
     hit_tracks_ = std::move(suggestions.direct_tracks);
@@ -217,7 +228,7 @@ void SearchController::apply_main(tidal::SearchResults results, std::uint64_t ge
         covers_.when_ready(url,
                            [this, song_model, index, generation](slint::Image image)
                            {
-                               if (generation != generation_)
+                               if (generation != results_generation_)
                                    return;
                                Song row  = song_model->row_data(index).value();
                                row.cover = std::move(image);
@@ -227,7 +238,7 @@ void SearchController::apply_main(tidal::SearchResults results, std::uint64_t ge
 
     view.set_tracks(std::move(song_model));
 
-    view.set_albums(build_cards(std::move(results.albums), generation));
+    view.set_albums(build_cards(std::move(results.albums)));
     set_top_result(std::move(results.top_result), generation);
 
     view.set_did_you_mean(slint::SharedString{results.did_you_mean});
@@ -235,11 +246,12 @@ void SearchController::apply_main(tidal::SearchResults results, std::uint64_t ge
     view.set_error(slint::SharedString{});
 }
 
-void SearchController::apply_shelves(tidal::SearchResults results, std::uint64_t generation)
+void SearchController::apply_shelves(tidal::SearchResults results)
 {
     auto &view = window_->global<SearchResultsView>();
-    view.set_artists(build_cards(std::move(results.artists), generation));
-    view.set_playlists(build_cards(std::move(results.playlists), generation));
+    view.set_videos(build_cards(std::move(results.videos)));
+    view.set_artists(build_cards(std::move(results.artists)));
+    view.set_playlists(build_cards(std::move(results.playlists)));
 }
 
 void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t generation)
@@ -261,7 +273,7 @@ void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t gener
         covers_.when_ready(url,
                            [this, generation](slint::Image image)
                            {
-                               if (generation != generation_)
+                               if (generation != results_generation_)
                                    return;
                                auto &view = window_->global<SearchResultsView>();
                                MediaCardRef row = view.get_top_result();
@@ -272,15 +284,15 @@ void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t gener
 }
 
 std::shared_ptr<slint::VectorModel<MediaCardRef>>
-SearchController::build_hits(std::vector<tidal::MediaCard> cards, std::uint64_t generation)
+SearchController::build_hits(std::vector<tidal::MediaCard> cards)
 {
     if (cards.size() > k_hit_cap)
         cards.resize(k_hit_cap);
-    return build_cards(std::move(cards), generation);
+    return build_cards(std::move(cards));
 }
 
 std::shared_ptr<slint::VectorModel<MediaCardRef>>
-SearchController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t generation)
+SearchController::build_cards(std::vector<tidal::MediaCard> cards)
 {
     std::vector<MediaCardRef> rows;
     rows.reserve(cards.size());
@@ -302,10 +314,8 @@ SearchController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t
         }
 
         covers_.when_ready(url,
-                           [this, model, index, generation](slint::Image image)
+                           [model, index](slint::Image image)
                            {
-                               if (generation != generation_)
-                                   return;
                                MediaCardRef row = model->row_data(index).value();
                                row.cover        = std::move(image);
                                model->set_row_data(index, row);

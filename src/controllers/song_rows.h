@@ -34,6 +34,7 @@ inline MediaKind to_media_kind(tidal::MediaCardKind kind)
     case tidal::MediaCardKind::playlist: return MediaKind::Playlist;
     case tidal::MediaCardKind::track: return MediaKind::Track;
     case tidal::MediaCardKind::folder: return MediaKind::Folder;
+    case tidal::MediaCardKind::video: return MediaKind::Video;
     }
     return MediaKind::None;
 }

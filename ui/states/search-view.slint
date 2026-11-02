@@ -2,6 +2,7 @@ import { MediaCardRef } from "../models/index.slint";
 
 export global SearchView {
     in-out property <string> query;
+    in-out property <string> results-query;
     in-out property <[string]> suggestions;
     in-out property <[MediaCardRef]> hits;
     in-out property <int> active-index: -1;
@@ -11,6 +12,7 @@ export global SearchView {
 
     public function clear() {
         query = "";
+        results-query = "";
         suggestions = [];
         hits = [];
         active-index = -1;

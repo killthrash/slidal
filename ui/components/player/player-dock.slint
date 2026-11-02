@@ -2,14 +2,14 @@ import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Format } from "../../format.slint";
 import { ArtistRef } from "../../models/index.slint";
-import { MediaKind, RepeatMode } from "../../enums/index.slint";
+import { MediaKind, NavPage, RepeatMode } from "../../enums/index.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { PlayerSlider } from "player-slider.slint";
 import { QueuePanel } from "queue-panel.slint";
 import { SongInfo } from "../media/song-info.slint";
 import { TrackContextMenu } from "../song-list/track-context-menu.slint";
 import { VolumePopupView } from "volume-popup.slint";
-import { Library, Player, Lyrics } from "../../states/index.slint";
+import { Library, Navigation, Player, Lyrics } from "../../states/index.slint";
 
 export component PlayerDock inherits Rectangle {
     in property <length> available-width: 0px;
@@ -109,7 +109,7 @@ export component PlayerDock inherits Rectangle {
                     width: 100%;
                     height: 100%;
                     pointer-event(event) => {
-                        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track) {
+                        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track && !Player.is-video) {
                             root.menu-x = Math.max(0px, Math.min(
                                 info-touch.absolute-position.x + info-touch.mouse-x - root.absolute-position.x,
                                 root.width - root.menu-width));
@@ -123,12 +123,15 @@ export component PlayerDock inherits Rectangle {
                     spacing: Theme.spacing-sm;
                     cross-axis-alignment: center;
 
-                    SongInfo {
+                    song-info := SongInfo {
                         cover-size: Theme.cover-sm;
                         cover: Player.cover;
                         track: Player.current-track;
+                        video-shortcut: Player.is-video && Navigation.page != NavPage.video;
+                        video-cover: Player.video-frame;
 
                         open-artist(artist) => { root.open-artist(artist); }
+                        open-video() => { Navigation.open-video(); }
                     }
 
                     VerticalLayout {
@@ -159,7 +162,7 @@ export component PlayerDock inherits Rectangle {
                         }
                     }
 
-                    favorite-button := IconButton {
+                    if !Player.is-video : favorite-button := IconButton {
                         compact: true;
                         icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
                         label: Player.is-favorite ? "Remove from favorites" : "Add to favorites";
@@ -196,7 +199,7 @@ export component PlayerDock inherits Rectangle {
                 open-card(kind, id) => { root.open-card(kind, id); }
             }
 
-            lyrics-button := IconButton {
+            if !Player.is-video : lyrics-button := IconButton {
                 compact: true;
                 icon-commands: Icons.lyrics;
                 label: Lyrics.visible ? "Hide lyrics" : "Show lyrics";

@@ -30,20 +30,21 @@ public:
     [[nodiscard]] std::optional<tidal::Track> hit_track(std::string_view id) const;
 
 private:
-    void apply(tidal::SearchSuggestions suggestions, std::uint64_t generation);
+    void apply(tidal::SearchSuggestions suggestions);
     void apply_main(tidal::SearchResults results, std::uint64_t generation);
-    void apply_shelves(tidal::SearchResults results, std::uint64_t generation);
+    void apply_shelves(tidal::SearchResults results);
     void set_top_result(tidal::MediaCard card, std::uint64_t generation);
     std::shared_ptr<slint::VectorModel<MediaCardRef>>
-    build_hits(std::vector<tidal::MediaCard> cards, std::uint64_t generation);
+    build_hits(std::vector<tidal::MediaCard> cards);
     std::shared_ptr<slint::VectorModel<MediaCardRef>>
-    build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t generation);
+    build_cards(std::vector<tidal::MediaCard> cards);
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
     slint::ComponentHandle<AppWindow> window_;
-    std::uint64_t generation_{0};
+    std::uint64_t suggestion_generation_{0};
+    std::uint64_t results_generation_{0};
     std::vector<tidal::Track> hit_tracks_;
 };
 

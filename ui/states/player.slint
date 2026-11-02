@@ -20,9 +20,16 @@ export global Player {
     in-out property <string> title-line;
     in-out property <string> quality-label;
     in-out property <string> error;
+    in-out property <bool> is-video: false;
+    in-out property <bool> video-chrome-hidden: false;
+    in-out property <image> video-frame;
+    in-out property <string> video-error;
+    in-out property <length> video-area-width: 0px;
+    in-out property <length> video-area-height: 0px;
 
     callback play-context([Song], int, PlayContext);
     callback play-context-shuffled([Song], int, PlayContext);
+    callback play-video(string);
     callback toggle-play;
     callback previous;
     callback next;

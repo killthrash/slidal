@@ -8,7 +8,9 @@
 #include <simdjson.h>
 #include <format>
 
+#include <charconv>
 #include <cstdio>
+#include <sstream>
 
 namespace slidal::tidal {
 
@@ -188,6 +190,81 @@ std::optional<ResolvedTrack> parse_bts(const std::string &manifest)
 }
 
 } // namespace
+
+std::optional<ResolvedVideoManifest> parse_video_manifest(const std::string &body)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return std::nullopt;
+
+    simdjson::dom::element data;
+    if (root["data"].get(data) != simdjson::SUCCESS)
+        return std::nullopt;
+
+    ResolvedVideoManifest manifest;
+    if (const auto attributes = json::field(data, "attributes")) {
+        if (const auto link = json::field(*attributes, "link"))
+            manifest.url = json::str(*link, "href");
+        if (const auto drm = json::field(*attributes, "drmData"))
+            manifest.encrypted = !json::str(*drm, "drmSystem").empty();
+    }
+    if (manifest.url.empty())
+        return std::nullopt;
+
+    auto validated = resolve_media_url("", manifest.url);
+    if (!validated)
+        return std::nullopt;
+    manifest.url = std::move(*validated);
+    return manifest;
+}
+
+std::optional<std::string> pick_hls_variant(const std::string &playlist)
+{
+    if (playlist.find("#EXT-X-STREAM-INF") == std::string::npos)
+        return std::nullopt;
+
+    const auto bandwidth_attribute = [](std::string_view line) -> long {
+        constexpr std::string_view name = "BANDWIDTH";
+        for (std::size_t pos = line.find(name); pos != std::string_view::npos;
+             pos = line.find(name, pos + name.size())) {
+            const bool starts_attribute =
+                pos == 0 || line[pos - 1] == ':' || line[pos - 1] == ',' || line[pos - 1] == ' ';
+            const std::size_t value_pos = pos + name.size();
+            if (!starts_attribute || value_pos >= line.size() || line[value_pos] != '=')
+                continue;
+            long parsed = 0;
+            if (std::from_chars(line.data() + value_pos + 1, line.data() + line.size(), parsed).ec
+                == std::errc{})
+                return parsed;
+        }
+        return -1;
+    };
+
+    std::optional<std::string> best;
+    long best_bandwidth = -1;
+    long pending_bandwidth = -1;
+    std::istringstream stream(playlist);
+    std::string line;
+    while (std::getline(stream, line)) {
+        while (!line.empty() && (line.back() == '' || line.back() == ' '))
+            line.pop_back();
+        if (line.empty())
+            continue;
+        if (line.starts_with("#EXT-X-STREAM-INF")) {
+            pending_bandwidth = bandwidth_attribute(line);
+            continue;
+        }
+        if (line.starts_with('#'))
+            continue;
+        if (pending_bandwidth > best_bandwidth) {
+            best_bandwidth = pending_bandwidth;
+            best = line;
+        }
+        pending_bandwidth = -1;
+    }
+    return best;
+}
 
 std::optional<ResolvedTrack> parse_playback_info(const std::string &body)
 {

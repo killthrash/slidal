@@ -1,0 +1,136 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { NavPage } from "../enums/index.slint";
+import { Navigation, Player } from "../states/index.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { IconButton } from "../components/primitives/icon-button.slint";
+
+export component VideoPage inherits PageSurface {
+    private property <bool> is-active: Navigation.page == root.page;
+    private property <NavPage> nav-page: Navigation.page;
+
+    init => {
+        Player.video-area-width = root.width;
+        Player.video-area-height = root.height;
+    }
+
+    changed width => {
+        Player.video-area-width = root.width;
+    }
+
+    changed height => {
+        Player.video-area-height = root.height;
+    }
+
+    function poke() {
+        Player.video-chrome-hidden = false;
+        chrome-timer.start();
+    }
+
+    changed nav-page => {
+        if (root.nav-page == NavPage.video) {
+            escape-scope.focus();
+            root.poke();
+        }
+    }
+
+    chrome-timer := Timer {
+        interval: 3s;
+        running: false;
+        triggered => {
+            Player.video-chrome-hidden = true;
+            self.stop();
+        }
+    }
+
+    escape-scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape && Navigation.can-go-back) {
+                Navigation.back();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
+
+    Rectangle {
+        background: Theme.video-bg;
+
+        touch := TouchArea {
+            width: 100%;
+            height: 100%;
+            moved => { root.poke(); }
+            changed has-hover => {
+                if (touch.has-hover) {
+                    root.poke();
+                }
+            }
+            mouse-cursor: Player.video-chrome-hidden && Player.is-playing
+                ? MouseCursor.none : MouseCursor.default;
+        }
+
+        Image {
+            width: 100%;
+            height: 100%;
+            source: Player.video-frame.width > 0 ? Player.video-frame : Player.cover;
+            image-fit: ImageFit.contain;
+        }
+
+        if Player.video-error != "" : Text {
+            width: 100%;
+            height: 100%;
+            text: Player.video-error;
+            font-size: Theme.body-size;
+            color: Theme.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+
+        chrome-bar := Rectangle {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 48px;
+            opacity: root.is-active && !Player.video-chrome-hidden ? 1.0 : 0.0;
+            animate opacity {
+                duration: Theme.duration-fast;
+                enabled: !Theme.reduce-motion;
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: Theme.scrim;
+            }
+
+            HorizontalLayout {
+                padding-left: Theme.spacing-md;
+                padding-right: Theme.spacing-md;
+                spacing: Theme.spacing-md;
+                cross-axis-alignment: center;
+
+                back-button := IconButton {
+                    compact: true;
+                    flat: true;
+                    icon-commands: Icons.chevron-left;
+                    label: "Back";
+                    pointer-event(event) => { root.poke(); }
+                    clicked => { Navigation.back(); }
+                }
+
+                Text {
+                    text: Player.current-track.title;
+                    font-size: Theme.body-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-primary;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}

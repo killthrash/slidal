@@ -2,6 +2,7 @@ import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { ArtistRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
+import { Clickable } from "../primitives/clickable.slint";
 import { CoverArt } from "cover-art.slint";
 import { ArtistLinks } from "artist-links.slint";
 import { Badge } from "../primitives/badge.slint";
@@ -19,22 +20,72 @@ export component MediaInfo inherits HorizontalLayout {
     in property <bool> is-explicit: false;
     in property <bool> is-dolby-atmos: false;
     in property <bool> is-uploaded: false;
+    in property <bool> video-shortcut: false;
+    in property <image> video-cover;
     in property <color> title-color: root.dim ? Theme.text-secondary : Theme.text-primary;
     in property <color> subtitle-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
     callback open-artist(ArtistRef);
+    callback open-video();
 
     spacing: Theme.spacing-sm;
     cross-axis-alignment: center;
 
-    CoverArt {
-        width: root.cover-size;
+    Rectangle {
+        width: root.video-shortcut && root.video-cover.width > 0
+            ? root.cover-size * 2
+            : root.cover-size;
         height: root.cover-size;
-        kind: root.kind;
-        icon-size: Theme.icon-sm;
-        bordered: root.bordered;
-        highlighted: root.highlighted;
-        opacity: root.dim ? Theme.opacity-dim : 1.0;
-        cover: root.cover;
+        clip: true;
+        border-radius: Theme.radius-m;
+
+        CoverArt {
+            width: 100%;
+            height: 100%;
+            visible: !(root.video-shortcut && root.video-cover.width > 0);
+            kind: root.kind;
+            icon-size: Theme.icon-sm;
+            bordered: root.bordered;
+            highlighted: root.highlighted;
+            opacity: root.dim || video-touch.has-hover ? Theme.opacity-dim : 1.0;
+            cover: root.cover;
+        }
+
+        if root.video-shortcut && root.video-cover.width > 0 : Image {
+            width: 100%;
+            height: 100%;
+            source: root.video-cover;
+            image-fit: ImageFit.cover;
+            opacity: video-touch.has-hover ? Theme.opacity-dim : 1.0;
+        }
+
+        video-touch := Clickable {
+            width: 100%;
+            height: 100%;
+            visible: root.video-shortcut;
+            accessible-role: button;
+            accessible-label: "Show video";
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: Theme.scrim;
+                opacity: video-touch.has-hover ? 1.0 : 0.0;
+            }
+
+            Path {
+                commands: Icons.expand;
+                viewbox-width: 640;
+                viewbox-height: 640;
+                width: Theme.icon-md;
+                height: Theme.icon-md;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                fill: Theme.text-primary;
+                opacity: video-touch.has-hover ? 1.0 : 0.0;
+            }
+
+            clicked => { root.open-video(); }
+        }
     }
 
     VerticalLayout {

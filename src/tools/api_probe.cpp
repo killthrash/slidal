@@ -9,16 +9,28 @@
 #include "core/tidal/lyrics.h"
 #include "core/image/image_store.h"
 #include "core/text_collation.h"
+#include "core/video/frame_swizzle.h"
+#include "core/video/video_engine.h"
 
 #include <ada.h>
 #include <cpr/cpr.h>
 #include <pugixml.hpp>
 #include <simdjson.h>
 
+#include <windows.h>
+#include <d3d11.h>
+#include <d3d11_4.h>
+#include <dxgi.h>
+#include <mfapi.h>
+#include <mfmediaengine.h>
+#include <wincodec.h>
+#include <wrl/client.h>
+
 #include <cstdio>
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -1176,7 +1188,7 @@ struct VideoManifest {
     std::size_t init_data_count{0};
 };
 
-std::optional<VideoManifest> parse_video_manifest(const std::string &body)
+std::optional<VideoManifest> parse_probe_video_manifest(const std::string &body)
 {
     simdjson::dom::parser parser;
     simdjson::dom::element root;
@@ -1239,27 +1251,49 @@ std::string download_segment(const std::string &url, const std::filesystem::path
     return {};
 }
 
-int probe_video_poc(const std::string &video_id)
+std::string quoted_attribute(std::string_view line, std::string_view name)
 {
-    TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
-        std::printf("no valid stored tokens\n");
-        return 1;
-    }
+    const std::string token = std::string{name} + "=\"";
+    const auto start = line.find(token);
+    if (start == std::string_view::npos)
+        return {};
+    const auto value_start = start + token.size();
+    const auto end = line.find('"', value_start);
+    if (end == std::string_view::npos)
+        return {};
+    return std::string{line.substr(value_start, end - value_start)};
+}
 
-    const std::string video_body = fetch(tokens, routes::video(video_id), {});
-    std::string title;
-    if (!video_body.empty()) {
-        simdjson::dom::parser parser;
-        simdjson::dom::element root;
-        if (parser.parse(video_body).get(root) == simdjson::SUCCESS)
-            if (const auto data = json::field(root, "data"))
-                if (const auto attributes = json::field(*data, "attributes"))
-                    title = json::str(*attributes, "title");
+std::vector<std::string> hls_lines(std::string_view playlist)
+{
+    std::vector<std::string> lines;
+    for (std::size_t pos = 0; pos < playlist.size();) {
+        auto end = playlist.find('\n', pos);
+        if (end == std::string_view::npos)
+            end = playlist.size();
+        std::string_view line = playlist.substr(pos, end - pos);
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.remove_suffix(1);
+        lines.emplace_back(line);
+        pos = end + 1;
     }
-    std::printf("video %s title='%s'\n", video_id.c_str(), title.c_str());
+    return lines;
+}
 
-    simdjson::dom::parser parser;
+std::string fetch_hls_playlist(const std::string &url)
+{
+    const auto response = cpr::Get(cpr::Url{url}, cpr::Timeout{30000});
+    if (response.status_code != 200) {
+        std::printf("playlist fetch -> HTTP %ld\n%s\n", response.status_code,
+                    response.text.substr(0, 1000).c_str());
+        return {};
+    }
+    return response.text;
+}
+
+std::optional<VideoManifest> probe_video_manifests(const TokenStore &tokens,
+                                                   const std::string &video_id)
+{
     std::optional<VideoManifest> playback_manifest;
     std::optional<VideoManifest> download_manifest;
     for (const std::string_view usage : {"PLAYBACK", "DOWNLOAD"}) {
@@ -1270,7 +1304,7 @@ int probe_video_poc(const std::string &video_id)
             std::printf("%s manifest: HTTP error (see above)\n", usage.data());
             continue;
         }
-        const auto manifest = parse_video_manifest(body);
+        const auto manifest = parse_probe_video_manifest(body);
         if (!manifest) {
             std::printf("%s manifest: parse failed\n%s\n", usage.data(), body.c_str());
             continue;
@@ -1292,94 +1326,197 @@ int probe_video_poc(const std::string &video_id)
         }
     }
 
-    const VideoManifest *manifest = download_manifest ? &*download_manifest
-                                                      : playback_manifest ? &*playback_manifest
-                                                                          : nullptr;
-    if (!manifest || manifest->link.empty()) {
-        std::printf("no usable manifest link\n");
+    if (download_manifest)
+        return download_manifest;
+    return playback_manifest;
+}
+
+std::string video_title(const TokenStore &tokens, const std::string &video_id)
+{
+    const std::string body = fetch(tokens, routes::video(video_id), {});
+    if (body.empty())
+        return {};
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return {};
+    if (const auto data = json::field(root, "data"))
+        if (const auto attributes = json::field(*data, "attributes"))
+            return json::str(*attributes, "title");
+    return {};
+}
+
+int probe_video_poc(const std::string &video_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
         return 1;
     }
 
+    std::printf("video %s title='%s'\n", video_id.c_str(),
+                video_title(tokens, video_id).c_str());
+
+    const auto picked = probe_video_manifests(tokens, video_id);
+    if (!picked || picked->link.empty()) {
+        std::printf("no usable manifest link\n");
+        return 1;
+    }
+    const VideoManifest *manifest = &*picked;
+
     const auto link_response = cpr::Get(cpr::Url{manifest->link}, cpr::Timeout{30000});
+    const std::string content_type =
+        link_response.header.count("Content-Type") ? link_response.header.at("Content-Type")
+                                                   : std::string{};
     std::printf("manifest fetch -> HTTP %ld type='%s' bytes=%zu\n", link_response.status_code,
-                link_response.header["Content-Type"].c_str(), link_response.text.size());
+                content_type.c_str(), link_response.text.size());
     if (link_response.status_code != 200) {
         std::printf("%s\n", link_response.text.substr(0, 2000).c_str());
         return 1;
     }
     const std::string &mpd = link_response.text;
 
-    pugi::xml_document document;
-    const pugi::xml_parse_result parsed = document.load_buffer(mpd.data(), mpd.size());
-    if (!parsed) {
-        std::printf("manifest is not XML; first 1500 bytes:\n%s\n", mpd.substr(0, 1500).c_str());
-        return 0;
-    }
-
+    std::string init_url_text;
+    std::string media_url_text;
+    std::set<std::string> key_methods;
     std::set<std::string> protection_schemes;
-    for (const pugi::xml_node node : document.select_nodes(
-             "//*[local-name()='ContentProtection']")) {
-        protection_schemes.emplace(node.node().attribute("schemeIdUri").as_string());
-    }
-    if (protection_schemes.empty()) {
-        std::printf("mpd: no ContentProtection -> cleartext DASH\n");
+
+    if (mpd.find("#EXTM3U") != std::string::npos) {
+        std::string playlist = mpd;
+        if (mpd.find("#EXT-X-STREAM-INF") != std::string::npos) {
+            const auto lines = hls_lines(mpd);
+            std::string variant_url;
+            for (std::size_t index = 0; index < lines.size(); ++index) {
+                if (lines[index].starts_with("#EXT-X-STREAM-INF") && index + 1 < lines.size()) {
+                    std::printf("master variant: %s\n", lines[index].c_str());
+                    variant_url = lines[index + 1];
+                    break;
+                }
+            }
+            if (variant_url.empty()) {
+                std::printf("master playlist has no variant\n");
+                return 1;
+            }
+            playlist = fetch_hls_playlist(variant_url);
+            if (playlist.empty())
+                return 1;
+        }
+
+        for (const auto &line : hls_lines(playlist)) {
+            if (line.starts_with("#EXT-X-KEY")) {
+                const std::string method = quoted_attribute(line, "METHOD");
+                if (!method.empty())
+                    key_methods.emplace(method);
+                std::printf("key: %s\n", line.c_str());
+            } else if (line.starts_with("#EXT-X-MAP")) {
+                init_url_text = quoted_attribute(line, "URI");
+            } else if (!line.empty() && !line.starts_with('#') && media_url_text.empty()) {
+                media_url_text = line;
+            }
+        }
+        std::printf("hls: init='%s' first-media='%s'\n", init_url_text.c_str(),
+                    media_url_text.c_str());
     } else {
-        std::printf("mpd: ContentProtection schemes:");
-        for (const auto &scheme : protection_schemes)
-            std::printf(" '%s'", scheme.c_str());
-        std::printf("\n");
+        pugi::xml_document document;
+        const pugi::xml_parse_result parsed = document.load_buffer(mpd.data(), mpd.size());
+        if (!parsed) {
+            std::printf("manifest is neither HLS nor XML; first 1500 bytes:\n%s\n",
+                        mpd.substr(0, 1500).c_str());
+            return 0;
+        }
+
+        for (const pugi::xpath_node &entry : document.select_nodes(
+                 "//*[local-name()='ContentProtection']")) {
+            protection_schemes.emplace(entry.node().attribute("schemeIdUri").as_string());
+        }
+        if (protection_schemes.empty()) {
+            std::printf("mpd: no ContentProtection -> cleartext DASH\n");
+        } else {
+            std::printf("mpd: ContentProtection schemes:");
+            for (const auto &scheme : protection_schemes)
+                std::printf(" '%s'", scheme.c_str());
+            std::printf("\n");
+        }
+
+        const pugi::xpath_node representation = document.select_node(
+            "//*[local-name()='Representation'][*[local-name()='SegmentTemplate']]");
+        if (!representation) {
+            std::printf("mpd: no Representation with SegmentTemplate\n");
+            return 0;
+        }
+        const pugi::xml_node template_node =
+            representation.node().child("SegmentTemplate");
+        const std::string media = template_node.attribute("media").as_string();
+        const std::string initialization = template_node.attribute("initialization").as_string();
+        std::printf("representation bandwidth=%s init='%s' media='%s'\n",
+                    representation.node().attribute("bandwidth").as_string(),
+                    initialization.c_str(), media.c_str());
+        if (media.empty() || initialization.empty())
+            return 0;
+
+        std::string media_sample = media;
+        const auto number_token = media_sample.find("$Number$");
+        if (number_token != std::string::npos)
+            media_sample.replace(number_token, 8, "1");
+        init_url_text = initialization;
+        media_url_text = media_sample;
     }
 
-    const pugi::xpath_node representation = document.select_node(
-        "//*[local-name()='Representation'][*[local-name()='SegmentTemplate']]");
-    if (!representation) {
-        std::printf("mpd: no Representation with SegmentTemplate\n");
+    if (init_url_text.empty() && media_url_text.empty()) {
+        std::printf("no init/media segment urls found\n");
         return 0;
     }
-    const pugi::xml_node template_node =
-        representation.node().child("SegmentTemplate");
-    const std::string media = template_node.attribute("media").as_string();
-    const std::string initialization = template_node.attribute("initialization").as_string();
-    std::printf("representation bandwidth=%s init='%s' media='%s'\n",
-                representation.node().attribute("bandwidth").as_string(), initialization.c_str(),
-                media.c_str());
-    if (media.empty() || initialization.empty())
-        return 0;
 
     const std::filesystem::path out_dir = "build/probe-video";
     std::filesystem::create_directories(out_dir);
 
-    const auto init_url = resolve_media_url("", initialization);
-    if (!init_url) {
-        std::printf("init segment url rejected by url policy\n");
-        return 1;
-    }
-    const auto init_path = out_dir / (video_id + "-init.m4s");
-    if (const std::string error = download_segment(*init_url, init_path); !error.empty()) {
-        std::printf("init download failed: %s\n", error.c_str());
-        return 1;
-    }
-    std::ifstream init_file(init_path, std::ios::binary);
-    const std::string init_bytes{std::istreambuf_iterator<char>{init_file},
-                                 std::istreambuf_iterator<char>{}};
     std::set<std::string> init_types;
-    collect_boxes(init_bytes, 6, init_types);
-    std::printf("init boxes:");
-    for (const auto &type : init_types)
-        std::printf(" %s", type.c_str());
-    std::printf("\n");
+    std::string init_bytes;
+    const auto looks_like_mp4 = [](const std::string &data)
+    {
+        if (data.size() < 8)
+            return false;
+        const std::uint32_t size = (static_cast<std::uint32_t>(static_cast<unsigned char>(data[0])) << 24)
+            | (static_cast<std::uint32_t>(static_cast<unsigned char>(data[1])) << 16)
+            | (static_cast<std::uint32_t>(static_cast<unsigned char>(data[2])) << 8)
+            | static_cast<std::uint32_t>(static_cast<unsigned char>(data[3]));
+        for (const char c : std::string_view{data}.substr(4, 4)) {
+            if (c < 0x20 || c > 0x7e)
+                return false;
+        }
+        return size >= 8;
+    };
+    if (!init_url_text.empty()) {
+        const auto resolved_init = resolve_media_url("", init_url_text);
+        if (!resolved_init) {
+            std::printf("init segment url rejected by url policy\n");
+            return 1;
+        }
+        const auto init_path = out_dir / (video_id + "-init.m4s");
+        if (const std::string error = download_segment(*resolved_init, init_path);
+            !error.empty()) {
+            std::printf("init download failed: %s\n", error.c_str());
+            return 1;
+        }
+        std::ifstream init_file(init_path, std::ios::binary);
+        init_bytes.assign(std::istreambuf_iterator<char>{init_file},
+                          std::istreambuf_iterator<char>{});
+        if (looks_like_mp4(init_bytes)) {
+            collect_boxes(init_bytes, 6, init_types);
+            std::printf("init boxes:");
+            for (const auto &type : init_types)
+                std::printf(" %s", type.c_str());
+            std::printf("\n");
+        }
+    }
 
-    std::string media_sample = media;
-    const auto number_token = media_sample.find("$Number$");
-    if (number_token != std::string::npos)
-        media_sample.replace(number_token, 8, "1");
-    const auto media_url = resolve_media_url("", media_sample);
-    if (!media_url) {
+    const auto resolved_media = resolve_media_url("", media_url_text);
+    if (!resolved_media) {
         std::printf("media segment url rejected by url policy\n");
         return 1;
     }
     const auto media_path = out_dir / (video_id + "-seg1.m4s");
-    if (const std::string error = download_segment(*media_url, media_path); !error.empty()) {
+    if (const std::string error = download_segment(*resolved_media, media_path); !error.empty()) {
         std::printf("media download failed: %s\n", error.c_str());
         return 1;
     }
@@ -1387,11 +1524,27 @@ int probe_video_poc(const std::string &video_id)
     const std::string media_bytes{std::istreambuf_iterator<char>{media_file},
                                   std::istreambuf_iterator<char>{}};
     std::set<std::string> media_types;
-    collect_boxes(media_bytes, 6, media_types);
-    std::printf("segment boxes:");
+    const bool media_is_mp4 = looks_like_mp4(media_bytes);
+    if (media_is_mp4)
+        collect_boxes(media_bytes, 6, media_types);
+    if (!media_types.empty())
+        std::printf("segment boxes:");
     for (const auto &type : media_types)
         std::printf(" %s", type.c_str());
-    std::printf("\n");
+    if (!media_types.empty())
+        std::printf("\n");
+
+    std::size_t ts_sync_packets = 0;
+    std::size_t ts_total_packets = 0;
+    if (init_types.empty() && !media_is_mp4) {
+        for (std::size_t offset = 0; offset + 188 <= media_bytes.size(); offset += 188) {
+            ++ts_total_packets;
+            if (static_cast<unsigned char>(media_bytes[offset]) == 0x47)
+                ++ts_sync_packets;
+        }
+        std::printf("mpeg-ts: %zu/%zu packets with 0x47 sync byte, %zu bytes\n",
+                    ts_sync_packets, ts_total_packets, media_bytes.size());
+    }
 
     const bool encrypted_boxes =
         init_types.count("tenc") || init_types.count("encv") || media_types.count("tenc")
@@ -1399,16 +1552,703 @@ int probe_video_poc(const std::string &video_id)
     const bool clear_video_codec =
         init_types.count("avc1") || init_types.count("hvc1") || init_types.count("av01")
         || init_types.count("dvh1");
+    const bool is_mpeg_ts = init_types.empty() && !media_is_mp4 && ts_total_packets > 0
+        && ts_sync_packets == ts_total_packets;
+    const bool clear_keys =
+        key_methods.empty() || (key_methods.size() == 1 && *key_methods.begin() == "NONE");
 
-    std::printf("verdict: drmData=%s mpd-ContentProtection=%zu schemes sample-encryption=%s "
-                "clear-codec=%s -> %s\n",
+    std::printf("verdict: drmData=%s manifest-protection=%zu schemes hls-keys=%zu "
+                "sample-encryption=%s clear-codec=%s mpeg-ts=%s -> %s\n",
                 manifest->drm_system.empty() ? "absent" : manifest->drm_system.c_str(),
-                protection_schemes.size(), encrypted_boxes ? "yes" : "no",
-                clear_video_codec ? "yes" : "no",
-                (manifest->drm_system.empty() && !encrypted_boxes && clear_video_codec)
+                protection_schemes.size(), key_methods.size(), encrypted_boxes ? "yes" : "no",
+                clear_video_codec ? "yes" : "no", is_mpeg_ts ? "yes" : "no",
+                (manifest->drm_system.empty() && protection_schemes.empty() && clear_keys
+                 && !encrypted_boxes && (clear_video_codec || is_mpeg_ts))
                     ? "plain download works, no decryption needed"
                     : "decryption work required");
     return 0;
+}
+
+int probe_video_save(const std::string &video_id, const std::string &output_path)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const auto manifest = probe_video_manifests(tokens, video_id);
+    if (!manifest || manifest->link.empty()) {
+        std::printf("no usable manifest link\n");
+        return 1;
+    }
+    if (!manifest->drm_system.empty()) {
+        std::printf("drm=%s present; saving DRM-protected video is not supported\n",
+                    manifest->drm_system.c_str());
+        return 1;
+    }
+
+    const std::string master = fetch_hls_playlist(manifest->link);
+    if (master.empty() || master.find("#EXTM3U") == std::string::npos) {
+        std::printf("manifest is not HLS; save supports HLS playlists only\n");
+        return 1;
+    }
+
+    std::string playlist = master;
+    if (master.find("#EXT-X-STREAM-INF") != std::string::npos) {
+        std::string variant_url;
+        const auto lines = hls_lines(master);
+        for (std::size_t index = 0; index < lines.size(); ++index) {
+            if (lines[index].starts_with("#EXT-X-STREAM-INF") && index + 1 < lines.size()) {
+                std::printf("variant: %s\n", lines[index].c_str());
+                variant_url = lines[index + 1];
+                break;
+            }
+        }
+        if (variant_url.empty()) {
+            std::printf("master playlist has no variant\n");
+            return 1;
+        }
+        playlist = fetch_hls_playlist(variant_url);
+        if (playlist.empty())
+            return 1;
+    }
+
+    std::string init_url;
+    std::vector<std::string> segments;
+    for (const auto &line : hls_lines(playlist)) {
+        if (line.starts_with("#EXT-X-KEY") && quoted_attribute(line, "METHOD") != "NONE") {
+            std::printf("encrypted playlist: %s\n", line.c_str());
+            return 1;
+        }
+        if (line.starts_with("#EXT-X-MAP"))
+            init_url = quoted_attribute(line, "URI");
+        else if (!line.empty() && !line.starts_with('#'))
+            segments.push_back(line);
+    }
+    if (segments.empty()) {
+        std::printf("no segments in playlist\n");
+        return 1;
+    }
+
+    std::ofstream out(output_path, std::ios::binary);
+    if (!out) {
+        std::printf("cannot open %s\n", output_path.c_str());
+        return 1;
+    }
+
+    std::size_t total = 0;
+    const auto append = [&](const std::string &url) -> bool
+    {
+        const auto resolved = resolve_media_url("", url);
+        if (!resolved)
+            return false;
+        const auto response = cpr::Get(cpr::Url{*resolved}, cpr::Timeout{60000});
+        if (response.status_code != 200)
+            return false;
+        out.write(response.text.data(), static_cast<std::streamsize>(response.text.size()));
+        total += response.text.size();
+        return true;
+    };
+
+    if (!init_url.empty() && !append(init_url)) {
+        std::printf("init segment failed\n");
+        return 1;
+    }
+
+    std::size_t saved = 0;
+    for (std::size_t index = 0; index < segments.size(); ++index) {
+        if (!append(segments[index])) {
+            std::printf("segment %zu failed: %s\n", index, segments[index].substr(0, 120).c_str());
+            out.close();
+            return 1;
+        }
+        ++saved;
+        if (saved % 25 == 0)
+            std::printf("saved %zu/%zu segments (%.1f MB)\n", saved, segments.size(),
+                        static_cast<double>(total) / 1048576.0);
+    }
+    out.close();
+    std::printf("done: %zu segments, %.1f MB -> %s\n", saved,
+                static_cast<double>(total) / 1048576.0, output_path.c_str());
+    return 0;
+}
+
+struct VideoScanCase {
+    std::string id;
+    std::string title;
+    std::string drm;
+    std::string presentation;
+    std::string preview_reason;
+    std::string manifest_kind;
+    std::string protection;
+    std::string keys;
+};
+
+std::string classify_video_manifest(const std::string &body)
+{
+    if (body.find("#EXTM3U") != std::string::npos)
+        return "HLS";
+    pugi::xml_document document;
+    if (document.load_buffer(body.data(), body.size()))
+        return "DASH";
+    if (!body.empty() && (body.front() == '{' || body.front() == '['))
+        return "JSON";
+    return body.empty() ? "FETCH-FAILED" : "UNKNOWN";
+}
+
+std::string hls_key_methods(const std::string &playlist)
+{
+    std::set<std::string> methods;
+    for (const auto &line : hls_lines(playlist)) {
+        if (line.starts_with("#EXT-X-KEY") || line.starts_with("#EXT-X-SESSION-KEY"))
+            methods.emplace(quoted_attribute(line, "METHOD"));
+    }
+    std::string joined;
+    for (const auto &method : methods) {
+        if (!joined.empty())
+            joined += ",";
+        joined += method;
+    }
+    return joined;
+}
+
+std::string dash_protection_schemes(const std::string &mpd)
+{
+    pugi::xml_document document;
+    if (!document.load_buffer(mpd.data(), mpd.size()))
+        return {};
+    std::set<std::string> schemes;
+    for (const pugi::xpath_node &entry :
+         document.select_nodes("//*[local-name()='ContentProtection']"))
+        schemes.emplace(entry.node().attribute("schemeIdUri").as_string());
+    std::string joined;
+    for (const auto &scheme : schemes) {
+        if (!joined.empty())
+            joined += ",";
+        joined += scheme;
+    }
+    return joined;
+}
+
+int probe_video_scan(int max_videos, const std::vector<std::string> &queries)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    std::vector<std::pair<std::string, std::string>> videos;
+    std::set<std::string> seen;
+    simdjson::dom::parser parser;
+
+    for (const auto &query : queries) {
+        const std::string search_body =
+            fetch(tokens, routes::search_results(),
+                  {{"filter[query]", query},
+                   {"deviceType", "DESKTOP"},
+                   {"systemType", "DESKTOP"},
+                   {"clientVersion", std::string{config::client_version}}});
+        if (search_body.empty())
+            continue;
+
+        simdjson::dom::element search_root;
+        if (parser.parse(search_body).get(search_root) != simdjson::SUCCESS)
+            continue;
+        std::string search_id;
+        if (const auto data = json::array(search_root, "data")) {
+            if (const auto first = json::first(*data))
+                search_id = json::str(*first, "id");
+        }
+        if (search_id.empty())
+            continue;
+        const std::string videos_body = fetch(
+                tokens,
+                Route{routes::openapi_base,
+                      "searchResults/" + search_id + "/relationships/videos",
+                      routes::jsonapi_accept, true},
+                {{"include", "videos"},
+                 {"deviceType", "DESKTOP"},
+                 {"systemType", "DESKTOP"},
+                 {"clientVersion", std::string{config::client_version}}});
+            simdjson::dom::element videos_root;
+            if (parser.parse(videos_body).get(videos_root) != simdjson::SUCCESS)
+                continue;
+            if (const auto page = json::array(videos_root, "data")) {
+                for (auto entry : *page) {
+                    const std::string id = json::str(entry, "id");
+                    if (!id.empty() && seen.insert(id).second)
+                        videos.emplace_back(id, "");
+                }
+            }
+            if (const auto included = json::array(videos_root, "included")) {
+                for (auto entry : *included) {
+                    const std::string id = json::str(entry, "id");
+                    for (auto &video : videos) {
+                        if (video.first == id && video.second.empty()) {
+                            if (const auto attributes = json::field(entry, "attributes"))
+                                video.second = json::str(*attributes, "title");
+                        }
+                    }
+                }
+            }
+
+        std::printf("query '%s' -> %zu ids so far\n", query.c_str(), videos.size());    }
+
+    std::printf("scanning %zu videos (cap %d)\n\n", std::min(videos.size(), static_cast<std::size_t>(max_videos)),
+                max_videos);
+
+    std::vector<VideoScanCase> cases;
+    for (std::size_t index = 0; index < videos.size() && index < static_cast<std::size_t>(max_videos);
+         ++index) {
+        VideoScanCase scan;
+        scan.id = videos[index].first;
+        scan.title = videos[index].second;
+
+        const std::string body = fetch(tokens, routes::video_manifest(scan.id),
+                                       {{"uriScheme", "HTTPS"}, {"usage", "PLAYBACK"}});
+        const auto manifest = body.empty() ? std::nullopt : parse_probe_video_manifest(body);
+        if (manifest) {
+            scan.drm = manifest->drm_system;
+            scan.presentation = manifest->presentation;
+            scan.preview_reason = manifest->preview_reason;
+
+            const std::string manifest_body = manifest->link.empty()
+                ? std::string{}
+                : [&] {
+                      const auto response = cpr::Get(cpr::Url{manifest->link}, cpr::Timeout{30000});
+                      return response.status_code == 200 ? response.text : std::string{};
+                  }();
+            scan.manifest_kind = classify_video_manifest(manifest_body);
+            if (scan.manifest_kind == "HLS") {
+                std::string playlist = manifest_body;
+                if (manifest_body.find("#EXT-X-STREAM-INF") != std::string::npos) {
+                    for (std::size_t line_index = 0;
+                         line_index + 1 < hls_lines(manifest_body).size(); ++line_index) {
+                        const auto lines = hls_lines(manifest_body);
+                        if (lines[line_index].starts_with("#EXT-X-STREAM-INF")) {
+                            playlist = fetch_hls_playlist(lines[line_index + 1]);
+                            break;
+                        }
+                    }
+                }
+                scan.keys = hls_key_methods(playlist);
+                if (scan.keys.empty())
+                    scan.keys = "NONE";
+            } else if (scan.manifest_kind == "DASH") {
+                scan.protection = dash_protection_schemes(manifest_body);
+                if (scan.protection.empty())
+                    scan.protection = "none";
+            }
+        } else {
+            scan.manifest_kind = body.empty() ? "MANIFEST-HTTP-ERROR" : "MANIFEST-PARSE-FAILED";
+        }
+
+        const Route desktop_video_info{routes::desktop_base,
+                                       "videos/" + scan.id + "/playbackinfo", "*/*", true,
+                                       {{"x-tidal-token", std::string{config::client_id}},
+                                        {"x-tidal-streamingsessionid", generate_uuid()}}};
+        cpr::Header headers{{"Accept", std::string{desktop_video_info.accept}},
+                            {"User-Agent", std::string{config::user_agent}},
+                            {"Authorization", "Bearer " + tokens.access_token()}};
+        for (const auto &[key, value] : desktop_video_info.extra_headers)
+            headers[key] = value;
+        const auto desktop = cpr::Get(
+            cpr::Url{std::string{desktop_video_info.base} + std::string{desktop_video_info.path}},
+            headers, cpr::Parameters{{"videoquality", "HIGH"},
+                                     {"playbackmode", "STREAM"},
+                                     {"assetpresentation", "FULL"}});
+        std::string desktop_note = std::to_string(desktop.status_code);
+        if (desktop.status_code == 200) {
+            simdjson::dom::element desktop_root;
+            if (parser.parse(desktop.text).get(desktop_root) == simdjson::SUCCESS) {
+                const std::string mime = json::str(desktop_root, "manifestMimeType");
+                desktop_note += ":" + (mime.empty() ? "?" : mime);
+            }
+        }
+
+        std::printf("%-12s drm=%-9s pres=%-7s manifest=%-18s prot=%-28s keys=%-10s desktop=%s\n",
+                    scan.id.c_str(),
+                    scan.drm.empty() ? "none" : scan.drm.c_str(),
+                    scan.presentation.c_str(), scan.manifest_kind.c_str(),
+                    scan.protection.empty() ? "-" : scan.protection.c_str(),
+                    scan.keys.empty() ? "-" : scan.keys.c_str(), desktop_note.c_str());
+        std::printf("             '%s' preview='%s'\n", scan.title.c_str(),
+                    scan.preview_reason.c_str());
+        cases.push_back(scan);
+        std::this_thread::sleep_for(std::chrono::milliseconds(120));
+    }
+
+    std::printf("\n--- distinct cases ---\n");
+    std::set<std::string> distinct;
+    for (const auto &scan : cases) {
+        const std::string key = "drm=" + (scan.drm.empty() ? std::string{"none"} : scan.drm)
+            + " pres=" + scan.presentation + " preview=" + scan.preview_reason
+            + " manifest=" + scan.manifest_kind + " prot=" + scan.protection
+            + " keys=" + scan.keys;
+        if (distinct.insert(key).second)
+            std::printf("%s\n", key.c_str());
+    }
+    return 0;
+}
+
+class ProbeEngineNotify : public IMFMediaEngineNotify {
+public:
+    long ref{1};
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **out) override
+    {
+        if (!out)
+            return E_POINTER;
+        if (riid == __uuidof(IUnknown) || riid == __uuidof(IMFMediaEngineNotify)) {
+            *out = static_cast<IMFMediaEngineNotify *>(this);
+            AddRef();
+            return S_OK;
+        }
+        *out = nullptr;
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override
+    {
+        return ++ref;
+    }
+    ULONG STDMETHODCALLTYPE Release() override
+    {
+        const ULONG left = --ref;
+        if (left == 0)
+            delete this;
+        return left;
+    }
+
+    HRESULT STDMETHODCALLTYPE EventNotify(DWORD event, DWORD_PTR param1, DWORD param2) override
+    {
+        const char *name = "other";
+        switch (event) {
+        case MF_MEDIA_ENGINE_EVENT_LOADSTART: name = "loadstart"; break;
+        case MF_MEDIA_ENGINE_EVENT_PROGRESS: name = "progress"; break;
+        case MF_MEDIA_ENGINE_EVENT_LOADEDMETADATA: name = "loadedmetadata"; break;
+        case MF_MEDIA_ENGINE_EVENT_LOADEDDATA: name = "loadeddata"; break;
+        case MF_MEDIA_ENGINE_EVENT_CANPLAY: name = "canplay"; break;
+        case MF_MEDIA_ENGINE_EVENT_PLAY: name = "play"; break;
+        case MF_MEDIA_ENGINE_EVENT_PLAYING: name = "playing"; break;
+        case MF_MEDIA_ENGINE_EVENT_WAITING: name = "waiting"; break;
+        case MF_MEDIA_ENGINE_EVENT_PAUSE: name = "pause"; break;
+        case MF_MEDIA_ENGINE_EVENT_ENDED: name = "ended"; break;
+        case MF_MEDIA_ENGINE_EVENT_ERROR: name = "error"; break;
+        case MF_MEDIA_ENGINE_EVENT_TIMEUPDATE: return S_OK;
+        default: break;
+        }
+        std::printf("mf event: %s (%lu) param1=%p\n", name, event, reinterpret_cast<void *>(param1));
+        return S_OK;
+    }
+};
+
+int probe_wic_selftest()
+{
+    const HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    std::printf("CoInitializeEx -> 0x%08lX\n", static_cast<unsigned long>(hr));
+    if (FAILED(hr))
+        return 1;
+
+    int failures = 0;
+    {
+        Microsoft::WRL::ComPtr<IWICImagingFactory> wic;
+        const HRESULT factory_hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+                                                    CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic));
+        std::printf("WIC factory -> 0x%08lX\n", static_cast<unsigned long>(factory_hr));
+        if (FAILED(factory_hr))
+            return 1;
+
+        const GUID formats[] = {GUID_WICPixelFormat32bppPBGRA, GUID_WICPixelFormat32bppRGBA};
+        const WICBitmapCreateCacheOption options[] = {WICBitmapCacheOnDemand,
+                                                      WICBitmapCacheOnLoad};
+        for (const GUID &format : formats) {
+            for (const WICBitmapCreateCacheOption option : options) {
+                Microsoft::WRL::ComPtr<IWICBitmap> bitmap;
+                const HRESULT created =
+                    wic->CreateBitmap(1920, 1080, format, option, &bitmap);
+                std::printf("CreateBitmap fmt=%08lX opt=%d -> 0x%08lX\n",
+                            static_cast<unsigned long>(format.Data1),
+                            static_cast<int>(option), static_cast<unsigned long>(created));
+                if (FAILED(created))
+                    ++failures;
+            }
+        }
+    }
+    CoUninitialize();
+    std::printf("wic-selftest: %s\n", failures == 0 ? "passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
+}
+
+int probe_video_mf(const std::string &video_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const auto manifest = probe_video_manifests(tokens, video_id);
+    if (!manifest || manifest->link.empty()) {
+        std::printf("no usable manifest link\n");
+        return 1;
+    }
+    if (!manifest->drm_system.empty()) {
+        std::printf("drm=%s present; spike only covers clear content\n",
+                    manifest->drm_system.c_str());
+        return 1;
+    }
+
+    HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    const bool com_opened = SUCCEEDED(hr);
+    if (FAILED(hr)) {
+        std::printf("CoInitializeEx failed 0x%08lX\n", static_cast<unsigned long>(hr));
+        return 1;
+    }
+    hr = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
+    if (FAILED(hr)) {
+        std::printf("MFStartup failed 0x%08lX\n", static_cast<unsigned long>(hr));
+        CoUninitialize();
+        return 1;
+    }
+
+    int verdict = 1;
+    {
+    Microsoft::WRL::ComPtr<ID3D11Device> device;
+    Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+    D3D_FEATURE_LEVEL feature_level{};
+    hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+                           D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                           nullptr, 0, D3D11_SDK_VERSION, &device, &feature_level, &context);
+    std::printf("D3D11CreateDevice -> 0x%08lX (fl=0x%lx)\n", static_cast<unsigned long>(hr),
+                static_cast<unsigned long>(feature_level));
+    if (FAILED(hr))
+        return 1;
+
+    Microsoft::WRL::ComPtr<ID3D11Multithread> multithread;
+    if (SUCCEEDED(context.As(&multithread)))
+        multithread->SetMultithreadProtected(TRUE);
+
+    Microsoft::WRL::ComPtr<IMFDXGIDeviceManager> device_manager;
+    UINT reset_token = 0;
+    hr = MFCreateDXGIDeviceManager(&reset_token, &device_manager);
+    if (SUCCEEDED(hr))
+        hr = device_manager->ResetDevice(device.Get(), reset_token);
+    std::printf("MFCreateDXGIDeviceManager -> 0x%08lX\n", static_cast<unsigned long>(hr));
+    if (FAILED(hr))
+        return 1;
+
+    Microsoft::WRL::ComPtr<IMFAttributes> attributes;
+    MFCreateAttributes(&attributes, 4);
+    ProbeEngineNotify *notify_raw = new ProbeEngineNotify();
+    Microsoft::WRL::ComPtr<IMFMediaEngineNotify> notify(notify_raw);
+    attributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, device_manager.Get());
+    attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, notify.Get());
+    attributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM);
+
+    Microsoft::WRL::ComPtr<IMFMediaEngineClassFactory> factory;
+    hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER,
+                          IID_PPV_ARGS(&factory));
+    std::printf("CoCreateInstance(MFMediaEngineClassFactory) -> 0x%08lX\n",
+                static_cast<unsigned long>(hr));
+    if (FAILED(hr))
+        return 1;
+
+    Microsoft::WRL::ComPtr<IMFMediaEngine> engine;
+    hr = factory->CreateInstance(0, attributes.Get(), &engine);
+    std::printf("CreateInstance -> 0x%08lX\n", static_cast<unsigned long>(hr));
+    if (FAILED(hr))
+        return 1;
+
+    const std::wstring url(manifest->link.begin(), manifest->link.end());
+    const BSTR source = SysAllocString(url.c_str());
+    hr = engine->SetSource(source);
+    SysFreeString(source);
+    std::printf("SetSource -> 0x%08lX\n", static_cast<unsigned long>(hr));
+    if (FAILED(hr))
+        return 1;
+    hr = engine->Play();
+    std::printf("Play -> 0x%08lX\n", static_cast<unsigned long>(hr));
+
+    double duration = 0;
+    unsigned long last_ready = 0;
+    std::size_t frames = 0;
+    std::uint64_t last_hash = 0;
+    bool seeked = false;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> target;
+    Microsoft::WRL::ComPtr<ID3D11Texture2D> staging;
+    DWORD frame_width = 0;
+    DWORD frame_height = 0;
+    for (int tick_index = 0; tick_index < 40; ++tick_index) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(500));
+        const unsigned long ready = engine->GetReadyState();
+        const double position = engine->GetCurrentTime();
+        if (ready != last_ready) {
+            std::printf("ready state %lu -> %lu at %.2fs\n", last_ready, ready, position);
+            last_ready = ready;
+        }
+        if (duration == 0)
+            duration = engine->GetDuration();
+        if (ready < 3)
+            continue;
+        if (!seeked && duration > 0) {
+            engine->SetCurrentTime(duration * 0.25);
+            seeked = true;
+            std::printf("seeked to %.2fs\n", duration * 0.25);
+            continue;
+        }
+
+        DWORD width = 0;
+        DWORD height = 0;
+        engine->GetNativeVideoSize(&width, &height);
+        if (width == 0 || height == 0)
+            continue;
+
+        if (!target) {
+            std::printf("video source size %lux%lu\n", static_cast<unsigned long>(width),
+                        static_cast<unsigned long>(height));
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width = width;
+            desc.Height = height;
+            desc.MipLevels = 1;
+            desc.ArraySize = 1;
+            desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.SampleDesc.Count = 1;
+            desc.Usage = D3D11_USAGE_DEFAULT;
+            desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+            hr = device->CreateTexture2D(&desc, nullptr, &target);
+            if (FAILED(hr)) {
+                std::printf("CreateTexture2D target failed 0x%08lX\n",
+                            static_cast<unsigned long>(hr));
+                return 1;
+            }
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.BindFlags = 0;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            hr = device->CreateTexture2D(&desc, nullptr, &staging);
+            if (FAILED(hr)) {
+                std::printf("CreateTexture2D staging failed 0x%08lX\n",
+                            static_cast<unsigned long>(hr));
+                return 1;
+            }
+            frame_width = width;
+            frame_height = height;
+        }
+
+        LONGLONG pts = 0;
+        if (engine->OnVideoStreamTick(&pts) != S_OK)
+            continue;
+        const RECT dst{0, 0, static_cast<LONG>(frame_width), static_cast<LONG>(frame_height)};
+        const MFARGB border{0, 0, 0, 255};
+        hr = engine->TransferVideoFrame(target.Get(), nullptr, &dst, &border);
+        if (FAILED(hr)) {
+            std::printf("TransferVideoFrame failed 0x%08lX\n", static_cast<unsigned long>(hr));
+            return 1;
+        }
+
+        context->CopyResource(staging.Get(), target.Get());
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        hr = context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+        if (FAILED(hr)) {
+            std::printf("Map failed 0x%08lX\n", static_cast<unsigned long>(hr));
+            return 1;
+        }
+        std::uint64_t hash = 1469598103934665603ULL;
+        const auto *row = static_cast<const unsigned char *>(mapped.pData);
+        for (UINT y = 0; y < frame_height; ++y) {
+            const auto *line = row + static_cast<std::size_t>(y) * mapped.RowPitch;
+            for (UINT x = 0; x < frame_width * 4; ++x) {
+                hash ^= line[x];
+                hash *= 1099511628211ULL;
+            }
+        }
+        context->Unmap(staging.Get(), 0);
+        ++frames;
+        std::printf("frame %zu pos=%.2fs hash=%llu %s\n", frames, position,
+                    static_cast<unsigned long long>(hash),
+                    frames == 1 || hash != last_hash ? "CHANGED" : "same");
+        last_hash = hash;
+        if (frames >= 5 || engine->GetCurrentTime() >= duration)
+            break;
+    }
+
+    std::printf("spike verdict: duration=%.2fs frames=%zu state=%d %s\n", duration, frames,
+                static_cast<int>(engine->GetReadyState()),
+                frames >= 3 ? "GO - MediaEngine path viable" : "NO-GO - fallback to hand-rolled");
+    verdict = frames >= 3 ? 0 : 1;
+    }
+
+    MFShutdown();
+    if (com_opened)
+        CoUninitialize();
+    return verdict;
+}
+
+int probe_video_engine(const std::string &video_id, std::uint32_t display_width,
+                       std::uint32_t display_height)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const auto manifest = probe_video_manifests(tokens, video_id);
+    if (!manifest || manifest->link.empty()) {
+        std::printf("no usable manifest link\n");
+        return 1;
+    }
+    if (!manifest->drm_system.empty()) {
+        std::printf("drm=%s present; engine probe only covers clear content\n",
+                    manifest->drm_system.c_str());
+        return 1;
+    }
+
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    const bool com_opened = SUCCEEDED(com);
+    if (FAILED(com)) {
+        std::printf("CoInitializeEx failed 0x%08lX\n", static_cast<unsigned long>(com));
+        return 1;
+    }
+
+    std::size_t frames = 0;
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    double total_ms = 0;
+    bool load_failed = false;
+    {
+        slidal::video::VideoEngine engine;
+        if (!engine.load(manifest->link)) {
+            std::printf("engine load failed: %s\n", engine.error().c_str());
+            load_failed = true;
+        } else {
+            for (int tick = 0; tick < 120; ++tick) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(33));
+                const auto start = std::chrono::steady_clock::now();
+                auto frame = engine.render_frame(display_width, display_height);
+                const auto end = std::chrono::steady_clock::now();
+                total_ms += std::chrono::duration<double, std::milli>(end - start).count();
+                if (frame) {
+                    ++frames;
+                    width = frame->width;
+                    height = frame->height;
+                }
+            }
+        }
+    }
+
+    if (com_opened)
+        CoUninitialize();
+
+    if (load_failed)
+        return 1;
+
+    std::printf("video-engine: frames=%zu avg=%.3f ms display=%ux%u last=%ux%u\n", frames,
+                total_ms / 120.0, static_cast<unsigned>(display_width),
+                static_cast<unsigned>(display_height), static_cast<unsigned>(width),
+                static_cast<unsigned>(height));
+    return frames >= 30 ? 0 : 1;
 }
 
 int probe_dynamic_pages_raw(const std::string &page_type, const std::string &subject_id,
@@ -1878,6 +2718,191 @@ int probe_url_selftest()
     return failures == 0 ? 0 : 1;
 }
 
+int probe_hls_selftest()
+{
+    int failures = 0;
+    const auto check = [&](bool condition, const char *name) {
+        if (!condition) {
+            std::printf("FAIL: %s\n", name);
+            ++failures;
+        }
+    };
+    const auto picked_is = [](const std::string &playlist, std::string_view expected) {
+        const auto picked = pick_hls_variant(playlist);
+        return picked && *picked == std::string{expected};
+    };
+
+    const std::string master =
+        "#EXTM3U\r\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=450000,RESOLUTION=320x180\r\n"
+        "low.m3u8\r\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=720000,RESOLUTION=640x360\r\n"
+        "mid.m3u8\r\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=3100000,RESOLUTION=1280x720\r\n"
+        "high.m3u8\r\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=6400000,AVERAGE-BANDWIDTH=6400000,RESOLUTION=1920x1080\r\n"
+        "max.m3u8\r\n";
+    check(picked_is(master, "max.m3u8"), "picks max bandwidth");
+
+    const std::string average_first =
+        "#EXTM3U\n"
+        "#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=9000000,BANDWIDTH=450000\n"
+        "low.m3u8\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=1000000\n"
+        "mid.m3u8\n";
+    check(picked_is(average_first, "mid.m3u8"), "ignores AVERAGE-BANDWIDTH");
+
+    const std::string resolution_ignored =
+        "#EXTM3U\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=320x180\n"
+        "low-res.m3u8\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=6400000,RESOLUTION=1920x1080\n"
+        "high-res.m3u8\n";
+    check(picked_is(resolution_ignored, "low-res.m3u8"), "bandwidth wins over resolution");
+
+    const std::string relative =
+        "#EXTM3U\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\n"
+        "relative/path.m3u8\n";
+    check(picked_is(relative, "relative/path.m3u8"), "keeps relative variant URI");
+
+    check(!pick_hls_variant("#EXTM3U\n"), "no variants returns empty");
+    check(!pick_hls_variant(std::string{}), "empty playlist returns empty");
+
+    std::printf("hls-selftest: %s\n", failures == 0 ? "all passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
+}
+
+int probe_swizzle_selftest()
+{
+    int failures = 0;
+    const auto check = [&](bool condition, const char *name) {
+        if (!condition) {
+            std::printf("FAIL: %s\n", name);
+            ++failures;
+        }
+    };
+    const auto packed = [](std::uint8_t b, std::uint8_t g, std::uint8_t r, std::uint8_t a) {
+        return static_cast<std::uint32_t>(b) | (static_cast<std::uint32_t>(g) << 8)
+               | (static_cast<std::uint32_t>(r) << 16)
+               | (static_cast<std::uint32_t>(a) << 24);
+    };
+
+    check(slidal::video::bgra_to_rgba(packed(1, 2, 3, 4)) == packed(3, 2, 1, 4),
+          "swaps red and blue");
+    check(slidal::video::bgra_to_rgba(packed(0, 0, 0, 255)) == packed(0, 0, 0, 255),
+          "keeps black");
+    check(slidal::video::bgra_to_rgba(packed(255, 255, 255, 255))
+              == packed(255, 255, 255, 255),
+          "keeps white");
+    check(slidal::video::bgra_to_rgba(packed(0, 0, 0, 0)) == 0, "keeps transparent black");
+
+    const auto rows_match = [](std::uint32_t width, std::uint32_t height, bool ssse3) {
+        std::vector<std::uint8_t> src(static_cast<std::size_t>(width) * height * 4);
+        std::vector<std::uint8_t> dst(src.size(), 0);
+        for (std::size_t index = 0; index < src.size(); ++index)
+            src[index] = static_cast<std::uint8_t>((index * 37 + 11) & 0xFF);
+        if (ssse3)
+            slidal::video::swizzle_rows_ssse3(src.data(), width * 4, dst.data(), width, height);
+        else
+            slidal::video::swizzle_rows(src.data(), width * 4, dst.data(), width, height);
+        for (std::size_t index = 0; index < src.size(); index += 4) {
+            std::uint32_t expected = 0;
+            std::uint32_t actual = 0;
+            std::memcpy(&expected, src.data() + index, sizeof expected);
+            std::memcpy(&actual, dst.data() + index, sizeof actual);
+            if (actual != slidal::video::bgra_to_rgba(expected))
+                return false;
+        }
+        return true;
+    };
+
+    const slidal::video::CpuFeatures features = slidal::video::cpu_features();
+    check(rows_match(13, 3, false), "swizzles rows with scalar tail");
+    check(rows_match(16, 2, false), "swizzles AVX2-width rows");
+    check(rows_match(568, 2, false), "swizzles display-width rows");
+
+    if (features.ssse3) {
+        check(rows_match(13, 3, true), "swizzles SSSE3 rows with scalar tail");
+        check(rows_match(16, 2, true), "swizzles SSSE3 rows");
+        check(rows_match(568, 2, true), "swizzles SSSE3 display-width rows");
+    }
+
+    std::printf("swizzle-selftest: %s (ssse3=%d avx2=%d)\n",
+                failures == 0 ? "all passed" : "FAILED", features.ssse3 ? 1 : 0,
+                features.avx2 ? 1 : 0);
+    return failures == 0 ? 0 : 1;
+}
+
+int probe_swizzle_bench()
+{
+    const auto measure = [](auto fn, const std::vector<std::uint8_t> &src, std::size_t pitch,
+                            std::vector<std::uint8_t> &dst, std::uint32_t width,
+                            std::uint32_t height) {
+        fn(src.data(), pitch, dst.data(), width, height);
+        const auto start = std::chrono::steady_clock::now();
+        for (int iteration = 0; iteration < 50; ++iteration)
+            fn(src.data(), pitch, dst.data(), width, height);
+        const auto end = std::chrono::steady_clock::now();
+        return std::chrono::duration<double, std::milli>(end - start).count() / 50.0;
+    };
+
+    const slidal::video::CpuFeatures features = slidal::video::cpu_features();
+    for (const auto [width, height] : { std::pair{568u, 320u}, std::pair{1920u, 1080u} }) {
+        const std::uint32_t tight = width * 4;
+        const std::uint32_t pitch = (tight + 255) & ~255u;
+        std::vector<std::uint8_t> src(static_cast<std::size_t>(pitch) * height);
+        std::vector<std::uint8_t> dst(static_cast<std::size_t>(tight) * height);
+        for (std::size_t index = 0; index < src.size(); ++index)
+            src[index] = static_cast<std::uint8_t>(index * 31);
+
+        std::printf("swizzle-bench %ux%u pitch=%u: scalar %.4f ms", width, height, pitch,
+                    measure(slidal::video::swizzle_rows_scalar, src, pitch, dst, width, height));
+        if (features.ssse3)
+            std::printf(", ssse3 %.4f ms",
+                        measure(slidal::video::swizzle_rows_ssse3, src, pitch, dst, width, height));
+        if (features.avx2)
+            std::printf(", avx2 %.4f ms",
+                        measure(slidal::video::swizzle_rows_avx2, src, pitch, dst, width, height));
+        std::printf("\n");
+
+        volatile std::uint8_t sink = dst[0];
+        (void)sink;
+    }
+    return 0;
+}
+
+int probe_output_size_selftest()
+{
+    int failures = 0;
+    const auto check = [&](std::uint32_t source_width, std::uint32_t source_height,
+                           std::uint32_t display_width, std::uint32_t display_height,
+                           std::uint32_t expected_width, std::uint32_t expected_height,
+                           const char *name) {
+        const auto [width, height] = slidal::video::output_size(
+            source_width, source_height, display_width, display_height);
+        if (width != expected_width || height != expected_height) {
+            std::printf("FAIL: %s expected %ux%u got %ux%u\n", name,
+                        static_cast<unsigned>(expected_width),
+                        static_cast<unsigned>(expected_height), static_cast<unsigned>(width),
+                        static_cast<unsigned>(height));
+            ++failures;
+        }
+    };
+
+    check(1920, 1080, 1920, 1080, 1920, 1080, "native");
+    check(1920, 1080, 3840, 2160, 1920, 1080, "never upscale");
+    check(1920, 1080, 1280, 720, 1280, 720, "1.5x downscale");
+    check(1920, 1080, 960, 540, 960, 540, "2x downscale");
+    check(1920, 1080, 568, 320, 960, 540, "2x floor");
+    check(1280, 720, 160, 90, 640, 360, "720p PiP floor");
+    check(854, 480, 160, 90, 427, 240, "480p PiP floor");
+    check(1920, 1080, 0, 0, 1920, 1080, "no display cap");
+
+    std::printf("output-size-selftest: %s\n", failures == 0 ? "all passed" : "FAILED");
+    return failures == 0 ? 0 : 1;
+}
+
 int probe_date_selftest()
 {
     int failures = 0;
@@ -2049,6 +3074,18 @@ int main(int argc, char **argv)
     if (argc > 1 && std::string{argv[1]} == "url-selftest")
         return probe_url_selftest();
 
+    if (argc > 1 && std::string{argv[1]} == "hls-selftest")
+        return probe_hls_selftest();
+
+    if (argc > 1 && std::string{argv[1]} == "swizzle-selftest")
+        return probe_swizzle_selftest();
+
+    if (argc > 1 && std::string{argv[1]} == "output-size-selftest")
+        return probe_output_size_selftest();
+
+    if (argc > 1 && std::string{argv[1]} == "swizzle-bench")
+        return probe_swizzle_bench();
+
     if (argc > 1 && std::string{argv[1]} == "date-selftest")
         return probe_date_selftest();
 
@@ -2144,6 +3181,57 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "video-poc")
         return probe_video_poc(argv[2]);
+
+    if (argc > 3 && std::string{argv[1]} == "video-save")
+        return probe_video_save(argv[2], argv[3]);
+
+    if (argc > 1 && std::string{argv[1]} == "wic-selftest")
+        return probe_wic_selftest();
+
+    if (argc > 2 && std::string{argv[1]} == "video-mf")
+        return probe_video_mf(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "video-engine") {
+        const std::uint32_t width =
+            argc > 3 ? static_cast<std::uint32_t>(std::atoi(argv[3])) : 568;
+        const std::uint32_t height =
+            argc > 4 ? static_cast<std::uint32_t>(std::atoi(argv[4])) : 320;
+        return probe_video_engine(argv[2], width, height);
+    }
+
+    if (argc > 2 && std::string{argv[1]} == "video-desktop-raw")
+    {
+        TokenStore tokens;
+        if (!tokens.load() || !tokens.ensure_fresh()) {
+            std::printf("no valid stored tokens\n");
+            return 1;
+        }
+        const Route route{routes::desktop_base,
+                          "videos/" + std::string{argv[2]} + "/playbackinfo", "*/*", true,
+                          {{"x-tidal-token", std::string{config::client_id}},
+                           {"x-tidal-streamingsessionid", generate_uuid()}}};
+        cpr::Header headers{{"Accept", std::string{route.accept}},
+                            {"User-Agent", std::string{config::user_agent}},
+                            {"Authorization", "Bearer " + tokens.access_token()}};
+        for (const auto &[key, value] : route.extra_headers)
+            headers[key] = value;
+        const auto response = cpr::Get(
+            cpr::Url{std::string{route.base} + std::string{route.path}}, headers,
+            cpr::Parameters{{"videoquality", "HIGH"},
+                            {"playbackmode", "STREAM"},
+                            {"assetpresentation", "FULL"}});
+        std::printf("HTTP %ld\n%s\n", response.status_code, response.text.c_str());
+        return 0;
+    }
+
+    if (argc > 2 && std::string{argv[1]} == "video-scan")
+    {
+        const int max_videos = std::atoi(argv[2]);
+        std::vector<std::string> queries;
+        for (int index = 3; index < argc; ++index)
+            queries.emplace_back(argv[index]);
+        return probe_video_scan(max_videos > 0 ? max_videos : 20, queries);
+    }
 
     if (argc > 2 && std::string{argv[1]} == "dynamic-pages-raw")
         return probe_dynamic_pages_raw(argv[2], argc > 3 ? argv[3] : "",

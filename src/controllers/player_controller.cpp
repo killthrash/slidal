@@ -5,11 +5,16 @@
 #include "core/audio/fmp4_decoder.h"
 #include "core/audio/stream_source.h"
 #include "core/clipboard.h"
+#include "core/tidal/json.h"
 #include "core/tidal/json_api.h"
 #include "core/tidal/playback.h"
 #include "core/tidal/routes.h"
+#include "core/tidal/url_policy.h"
+#include "core/video/video_engine.h"
 
 #include <algorithm>
+#include <charconv>
+#include <cmath>
 #include <numeric>
 #include <string>
 #include <unordered_map>
@@ -20,12 +25,30 @@ namespace slidal {
 namespace {
 
 constexpr int k_song_cover_size = 80;
+constexpr std::uint32_t k_pip_display_width = 160;
+constexpr std::uint32_t k_pip_display_height = 90;
+constexpr auto k_pip_frame_interval = std::chrono::milliseconds(80);
 
 constexpr std::uint64_t k_restart_threshold_ms = 3000;
 constexpr std::uint64_t k_prefetch_remaining_ms = 30000;
 constexpr std::size_t k_history_limit = 50;
 constexpr std::size_t k_queue_cover_hydrate_limit = 200;
 constexpr int k_max_consecutive_failures = 3;
+
+void dispatch_to_ui(std::function<void()> fn)
+{
+    try {
+        slint::invoke_from_event_loop(std::move(fn));
+    } catch (...) {
+    }
+}
+
+int video_numeric_id(std::string_view id)
+{
+    int value = 0;
+    const auto result = std::from_chars(id.data(), id.data() + id.size(), value);
+    return result.ec == std::errc{} ? value : 0;
+}
 
 std::unique_ptr<audio::AudioDecoder> make_decoder(const tidal::ResolvedTrack &resolved)
 {
@@ -130,13 +153,26 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     player.on_toggle_play(
         [this]
         {
+            if (video_active_) {
+                if (video_engine_.state() == video::VideoEngine::State::playing)
+                    video_engine_.pause();
+                else
+                    video_engine_.play();
+                return;
+            }
             if (engine_.state() == audio::AudioEngine::State::playing)
                 engine_.pause();
             else
                 engine_.play();
         });
-    player.on_next([this] { skip_forward(); });
-    player.on_previous([this] { go_back(); });
+    player.on_next([this] {
+        if (!video_active_)
+            skip_forward();
+    });
+    player.on_previous([this] {
+        if (!video_active_)
+            go_back();
+    });
     player.on_toggle_shuffle([this] { toggle_shuffle(); });
     player.on_cycle_repeat(
         [this]
@@ -148,22 +184,36 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         [this]
         {
             muted_ = !muted_;
-            engine_.set_volume(muted_ ? 0.0f : volume_ / 100.0f);
+            if (video_active_)
+                video_engine_.set_muted(muted_);
+            else
+                engine_.set_volume(muted_ ? 0.0f : volume_ / 100.0f);
             window_->global<Player>().set_is_muted(muted_);
         });
     player.on_seek(
         [this](float position)
         {
+            const float clamped = std::clamp(position, 0.0f, 1.0f);
+            if (video_active_) {
+                video_engine_.seek_ms(static_cast<std::uint64_t>(
+                    clamped * static_cast<float>(video_engine_.duration_ms())));
+                window_->global<Player>().set_progress(clamped);
+                tick();
+                return;
+            }
             engine_.seek_ms(static_cast<std::uint64_t>(
-                std::clamp(position, 0.0f, 1.0f) * static_cast<float>(engine_.duration_ms())));
-            window_->global<Player>().set_progress(std::clamp(position, 0.0f, 1.0f));
+                clamped * static_cast<float>(engine_.duration_ms())));
+            window_->global<Player>().set_progress(clamped);
             tick();
         });
     player.on_volume_changed(
         [this](int volume)
         {
             volume_ = volume;
-            engine_.set_volume(muted_ ? 0.0f : volume / 100.0f);
+            if (video_active_)
+                video_engine_.set_volume(muted_ ? 0 : volume);
+            else
+                engine_.set_volume(muted_ ? 0.0f : volume / 100.0f);
             settings_.set_volume(volume);
         });
     player.on_share_track(
@@ -171,7 +221,9 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         {
             if (track_id == 0)
                 return;
-            copy_text_to_clipboard("https://tidal.com/track/" + std::to_string(track_id) + "/u");
+            copy_text_to_clipboard("https://tidal.com/"
+                                   + std::string(video_active_ ? "video" : "track") + "/"
+                                   + std::to_string(track_id) + "/u");
             window_->global<Notifier>().invoke_show(slint::SharedString{"Link copied"});
         });
     player.on_play_next(
@@ -231,6 +283,17 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     engine_.set_on_advanced([this] { on_advanced(); });
     engine_.set_on_error(
         [this](std::string message) { on_engine_error(std::move(message)); });
+
+    video_engine_.set_on_ended(
+        [this]
+        {
+            dispatch_to_ui(
+                [this]
+                {
+                    if (video_active_)
+                        end_video({});
+                });
+        });
 
     progress_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(250),
                           [this] { tick(); });
@@ -333,6 +396,8 @@ void PlayerController::play_history(int position)
 
 void PlayerController::start_track(const Track &track)
 {
+    if (video_active_)
+        end_video({});
     ++generation_;
     prefetched_index_.reset();
     prefetch_in_flight_ = false;
@@ -729,7 +794,8 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 
     const std::string url{track.cover_url};
     if (url.empty()) {
-        player.set_cover(slint::Image());
+        if (!video_active_)
+            player.set_cover(slint::Image());
         return;
     }
 
@@ -744,6 +810,8 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 
 void PlayerController::on_finished()
 {
+    if (video_active_)
+        return;
     if (repeat_mode_ == RepeatMode::One) {
         engine_.seek_ms(0);
         engine_.play();
@@ -760,6 +828,8 @@ void PlayerController::on_finished()
 
 void PlayerController::on_advanced()
 {
+    if (video_active_)
+        return;
     if (!prefetched_index_ || queue_.empty())
         return;
 
@@ -792,6 +862,28 @@ std::optional<std::size_t> PlayerController::next_index() const
 void PlayerController::tick()
 {
     auto &player = window_->global<Player>();
+    if (video_active_) {
+        if (video_engine_.failed()) {
+            video_frame_timer_.stop();
+            if (!video_error_shown_) {
+                video_error_shown_ = true;
+                player.set_is_playing(false);
+                player.set_video_error(slint::SharedString{video_engine_.error()});
+                window_->global<Notifier>().invoke_show(
+                    slint::SharedString{video_engine_.error()});
+            }
+            return;
+        }
+        const std::uint64_t video_duration = video_engine_.duration_ms();
+        const std::uint64_t video_position = video_engine_.position_ms();
+        player.set_progress(video_duration > 0
+                                ? std::clamp(static_cast<float>(video_position)
+                                                 / static_cast<float>(video_duration),
+                                             0.0f, 1.0f)
+                                : 0.0f);
+        player.set_is_playing(video_engine_.state() == video::VideoEngine::State::playing);
+        return;
+    }
     if (engine_.state() == audio::AudioEngine::State::playing
         && generation_ == playing_generation_)
         consecutive_failures_ = 0;
@@ -842,10 +934,289 @@ void PlayerController::apply_quality_change()
     invalidate_prefetch();
 }
 
+void PlayerController::play_video(std::string video_id)
+{
+    const std::uint64_t generation = ++generation_;
+    playing_generation_ = generation_;
+    invalidate_prefetch();
+    engine_.stop();
+    video_frame_timer_.stop();
+    video_engine_.pause();
+    last_pip_frame_ = {};
+    video_active_ = true;
+    video_error_shown_ = false;
+    current_video_id_ = video_id;
+
+    auto &player = window_->global<Player>();
+    player.set_is_video(true);
+    player.set_video_chrome_hidden(false);
+    player.set_video_frame(slint::Image());
+    player.set_video_error(slint::SharedString{});
+    player.set_error(slint::SharedString{});
+    player.set_quality_label(slint::SharedString{});
+    player.set_is_playing(false);
+    player.set_is_favorite(false);
+    player.set_progress(0);
+
+    client_.get_raw(
+        tidal::routes::video_manifest(video_id),
+        tidal::Params{{"uriScheme", "HTTPS"}, {"usage", "PLAYBACK"}},
+        [this, generation, video_id](std::string body)
+        { on_video_manifest(video_id, std::move(body), generation); },
+        [this, generation](tidal::Error)
+        {
+            if (generation_ == generation)
+                end_video("Couldn't reach the video stream");
+        });
+
+    fetch_video_info(video_id, generation_, true);
+}
+
+void PlayerController::show_video_page(const std::string &video_id)
+{
+    if (video_active_ && video_id == current_video_id_) {
+        window_->global<Navigation>().set_page(NavPage::Video);
+        return;
+    }
+    if (!video_active_) {
+        current_video_id_ = video_id;
+        fetch_video_info(video_id, generation_, false);
+    }
+}
+
+void PlayerController::fetch_video_info(const std::string &video_id, std::uint64_t generation,
+                                        bool autoplay)
+{
+    client_.get_raw(
+        tidal::routes::video(video_id), {{"include", "artists"}},
+        [this, generation, video_id, autoplay](std::string body)
+        {
+            if (generation_ != generation || video_id != current_video_id_)
+                return;
+            simdjson::dom::parser parser;
+            simdjson::dom::element root;
+            if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+                if (autoplay)
+                    end_video("Couldn't load this video");
+                return;
+            }
+            const auto included = tidal::build_included_map(root);
+            tidal::Track track;
+            const auto data = tidal::json::field(root, "data");
+            if (!data) {
+                if (autoplay)
+                    end_video("Couldn't load this video");
+                return;
+            }
+            track.id = video_numeric_id(video_id);
+            if (const auto attributes = tidal::json::field(*data, "attributes")) {
+                track.title = tidal::json::str(*attributes, "title");
+                track.duration = tidal::iso_duration_seconds(tidal::json::str(*attributes, "duration"));
+            }
+            if (const auto artist_refs = tidal::json::field(*data, "relationships")) {
+                if (const auto entries = tidal::json::field(*artist_refs, "artists")) {
+                    if (const auto refs = tidal::json::array(*entries, "data")) {
+                        for (auto ref : *refs) {
+                            const auto artist =
+                                tidal::resolve(included, tidal::json::str(ref, "type"),
+                                                        tidal::json::str(ref, "id"));
+                            if (!artist)
+                                continue;
+                            if (const auto artist_attributes =
+                                    tidal::json::field(*artist, "attributes")) {
+                                tidal::TrackArtist artist_entry;
+                                artist_entry.id =
+                                    video_numeric_id(tidal::json::str(*artist, "id"));
+                                artist_entry.name = tidal::json::str(*artist_attributes, "name");
+                                if (!artist_entry.name.empty())
+                                    track.artists.push_back(std::move(artist_entry));
+                            }
+                        }
+                    }
+                }
+            }
+            apply_track(ui_track(track), generation);
+        },
+        [this, generation, autoplay](tidal::Error)
+        {
+            if (generation_ == generation && autoplay)
+                end_video("Couldn't load this video");
+        });
+
+    const tidal::Route thumbnail_route{tidal::routes::openapi_base,
+                                       "videos/" + video_id + "/relationships/thumbnailArt",
+                                       tidal::routes::jsonapi_accept, true};
+    client_.get_raw(
+        thumbnail_route, {{"include", "thumbnailArt"}},
+        [this, generation, video_id](std::string body)
+        {
+            if (generation_ != generation || video_id != current_video_id_)
+                return;
+            simdjson::dom::parser parser;
+            simdjson::dom::element root;
+            if (parser.parse(body).get(root) != simdjson::SUCCESS)
+                return;
+            std::vector<tidal::ArtworkFile> files;
+            const auto data = tidal::json::array(root, "data");
+            if (!data || data->size() == 0)
+                return;
+            if (const auto attributes = tidal::json::field((*data).at(0), "attributes")) {
+                if (const auto entries = tidal::json::array(*attributes, "files")) {
+                    for (auto entry : *entries) {
+                        tidal::ArtworkFile file;
+                        file.href = tidal::json::str(entry, "href");
+                        if (file.href.empty())
+                            continue;
+                        if (const auto meta = tidal::json::field(entry, "meta"))
+                            file.width = static_cast<int>(tidal::json::integer(*meta, "width"));
+                        files.push_back(std::move(file));
+                    }
+                }
+            }
+            const std::string thumb = tidal::cover_url(files, 640);
+            if (thumb.empty())
+                return;
+            window_->global<Player>().set_cover(covers_.get(thumb));
+            covers_.when_ready(thumb,
+                               [this, generation](slint::Image image)
+                               {
+                                   if (generation_ == generation)
+                                       window_->global<Player>().set_cover(image);
+                               });
+        },
+        [](tidal::Error) {});
+}
+
+void PlayerController::on_video_manifest(const std::string &video_id, std::string body,
+                                         std::uint64_t generation)
+{
+    if (generation_ != generation || video_id != current_video_id_ || !video_active_)
+        return;
+
+    const auto manifest = tidal::parse_video_manifest(body);
+    if (!manifest) {
+        end_video("This video can't be played right now");
+        return;
+    }
+    if (manifest->encrypted) {
+        end_video("This video is protected and can't be played");
+        return;
+    }
+
+    const std::string master_url = manifest->url;
+    client_.get_raw(
+        tidal::Route{"", master_url, "*/*", false}, {},
+        [this, generation, video_id, master_url](std::string master)
+        {
+            if (generation_ != generation || video_id != current_video_id_ || !video_active_)
+                return;
+            const auto variant = tidal::pick_hls_variant(master);
+            std::string stream_url = master_url;
+            if (variant) {
+                stream_url = variant->starts_with("https://") || variant->starts_with("http://")
+                                 ? *variant
+                                 : tidal::resolve_media_url(master_url, *variant)
+                                       .value_or(*variant);
+            }
+            if (!video_engine_.load(stream_url)) {
+                end_video(video_engine_.error());
+                return;
+            }
+            video_engine_.set_volume(muted_ ? 0 : volume_);
+            video_frame_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(33),
+                                     [this] { apply_video_frame(); });
+        },
+        [this, generation](tidal::Error)
+        {
+            if (generation_ == generation)
+                end_video("Couldn't reach the video stream");
+        });
+}
+
+void PlayerController::apply_video_frame()
+{
+    if (!video_active_)
+        return;
+
+    const bool on_video_page = window_->global<Navigation>().get_page() == NavPage::Video;
+    if (!on_video_page) {
+        const auto now = std::chrono::steady_clock::now();
+        if (now - last_pip_frame_ < k_pip_frame_interval)
+            return;
+        last_pip_frame_ = now;
+    }
+
+    std::uint32_t display_width = k_pip_display_width;
+    std::uint32_t display_height = k_pip_display_height;
+    if (on_video_page) {
+        const auto &player = window_->global<Player>();
+        const float scale = window_->window().scale_factor();
+        const auto area_width =
+            static_cast<std::uint32_t>(std::lround(player.get_video_area_width() * scale));
+        const auto area_height =
+            static_cast<std::uint32_t>(std::lround(player.get_video_area_height() * scale));
+        if (area_width > 0 && area_height > 0) {
+            display_width = area_width;
+            display_height = area_height;
+        } else {
+            const auto window_size = window_->window().size();
+            display_width = window_size.width;
+            display_height = window_size.height;
+        }
+    }
+
+    auto frame = video_engine_.render_frame(display_width, display_height);
+    if (!frame || frame->rgba_size == 0)
+        return;
+
+    auto &player = window_->global<Player>();
+    slint::SharedPixelBuffer<slint::Rgba8Pixel> buffer(
+        frame->width, frame->height,
+        reinterpret_cast<const slint::Rgba8Pixel *>(frame->rgba));
+    player.set_video_frame(slint::Image(std::move(buffer)));
+    if (player.get_quality_label().empty())
+        player.set_quality_label(
+            slint::SharedString{video_quality_label(frame->source_height)});
+}
+
+std::string PlayerController::video_quality_label(std::uint32_t height) const
+{
+    if (height >= 2160)
+        return "4K";
+    if (height >= 1440)
+        return "1440p";
+    if (height >= 1080)
+        return "1080p";
+    if (height >= 720)
+        return "720p";
+    return std::to_string(height) + "p";
+}
+
+void PlayerController::end_video(const std::string &error_message)
+{
+    video_engine_.pause();
+    video_active_ = false;
+    video_frame_timer_.stop();
+    auto &player = window_->global<Player>();
+    player.set_is_video(false);
+    player.set_video_chrome_hidden(false);
+    player.set_video_frame(slint::Image());
+    player.set_is_playing(false);
+    player.set_progress(0);
+    player.set_quality_label(slint::SharedString{});
+    if (!error_message.empty()) {
+        player.set_video_error(slint::SharedString{error_message});
+        window_->global<Notifier>().invoke_show(slint::SharedString{error_message});
+    }
+}
+
 void PlayerController::sign_out_reset()
 {
     ++generation_;
     engine_.stop();
+    end_video({});
+    window_->global<Player>().set_video_error(slint::SharedString{});
+    current_video_id_.clear();
     history_.clear();
     sync_history_model();
     queue_clear();

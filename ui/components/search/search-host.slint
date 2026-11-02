@@ -46,8 +46,9 @@ export component SearchHost inherits Rectangle {
         keynav = false;
         SearchView.query = bar.text;
         SearchView.visible = true;
-        if SearchView.hits.length == 0 && SearchView.suggestions.length == 0 {
-            root.arm-debounce();
+        if SearchView.results-query != bar.text {
+            SearchView.active-index = -1;
+            root.search-requested(bar.text);
         }
     }
 

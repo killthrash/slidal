@@ -126,6 +126,20 @@ MediaCard playlist_card(simdjson::dom::element resource, const IncludedMap &incl
     return card;
 }
 
+MediaCard video_card(simdjson::dom::element resource, const IncludedMap &included)
+{
+    MediaCard card;
+    card.id   = json::str(resource, "id");
+    card.kind = MediaCardKind::video;
+    if (const auto attributes = json::field(resource, "attributes"))
+        card.title = json::str(*attributes, "title");
+    card.cover = artwork_files(resource, "thumbnailArt", included);
+    card.subtitle = "Video";
+    if (card.title.empty())
+        card.title = "Untitled Video";
+    return card;
+}
+
 MediaCard track_card(simdjson::dom::element resource, const IncludedMap &included)
 {
     MediaCard card;
@@ -769,6 +783,8 @@ std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element
             result.direct_hits.push_back(artist_card(*hit, included));
         else if (type == "playlists")
             result.direct_hits.push_back(playlist_card(*hit, included));
+        else if (type == "videos")
+            result.direct_hits.push_back(video_card(*hit, included));
         else if (type == "tracks") {
             result.direct_hits.push_back(track_card(*hit, included));
             result.direct_tracks.push_back(Track::from_v2(*hit, included));
@@ -833,6 +849,7 @@ std::optional<SearchResults> parse_search_results(simdjson::dom::element root)
     result.albums    = collect("albums", &album_card);
     result.artists   = collect("artists", &artist_card);
     result.playlists = collect("playlists", &playlist_card);
+    result.videos    = collect("videos", &video_card);
 
     if (const auto entries = references("topHits")) {
         for (auto reference : *entries) {

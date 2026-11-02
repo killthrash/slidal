@@ -9,6 +9,7 @@ export global SearchResultsView {
     in-out property <[MediaCardRef]> albums;
     in-out property <[MediaCardRef]> artists;
     in-out property <[MediaCardRef]> playlists;
+    in-out property <[MediaCardRef]> videos;
     in-out property <bool> loading: false;
     in-out property <string> error;
 
@@ -20,6 +21,7 @@ export global SearchResultsView {
         albums = [];
         artists = [];
         playlists = [];
+        videos = [];
         loading = false;
         error = "";
     }

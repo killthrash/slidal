@@ -86,6 +86,13 @@ export component SearchResultsPage inherits PageSurface {
             }
         }
 
+        if root.loaded && SearchResultsView.videos.length > 0 : Rectangle { height: Theme.spacing-lg; }
+        if root.loaded && SearchResultsView.videos.length > 0 : CardShelf {
+            title: "Videos";
+            items: SearchResultsView.videos;
+            activated(index) => { Navigation.open-card(SearchResultsView.videos[index].kind, SearchResultsView.videos[index].id); }
+        }
+
         if root.loaded && SearchResultsView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
         if root.loaded && SearchResultsView.albums.length > 0 : CardShelf {
             title: "Albums";

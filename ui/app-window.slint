@@ -28,6 +28,7 @@ import { SearchResultsPage } from "pages/search-results-page.slint";
 import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
+import { VideoPage } from "pages/video-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
 import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
@@ -87,7 +88,11 @@ export component AppWindow inherits Window {
 
 
     private property <length> dock-margin: Theme.spacing-lg;
-    private property <length> page-bottom-inset: dock.height + 2 * root.dock-margin;
+    private property <bool> video-mode: Navigation.page == NavPage.video;
+    private property <length> page-bottom-inset: root.video-mode
+        ? 0px
+        : dock.height + 2 * root.dock-margin;
+    private property <bool> lyrics-shown: Lyrics.visible && !Player.is-video;
     private property <length> sidebar-eff: SidebarState.user-collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
     // Resize-driven lyrics mode flips must land at their final geometry on the
     // same frame; the spring transition is for discrete open/close only.
@@ -117,10 +122,13 @@ export component AppWindow inherits Window {
     }
 
     function update-lyrics-mode(continuous: bool) {
-        LyricsMode.update(root.width, root.sidebar-eff, Lyrics.visible, continuous);
+        LyricsMode.update(root.width, root.sidebar-eff, root.lyrics-shown, continuous);
     }
 
     function toggle-lyrics() {
+        if (Player.is-video) {
+            return;
+        }
         Lyrics.visible = !Lyrics.visible;
         Lyrics.toggled();
         self.update-lyrics-mode(false);
@@ -215,14 +223,14 @@ export component AppWindow inherits Window {
                     y: 0;
                     height: 100%;
                     width: shell-row.width - sidebar.width;
-                    visible: !Lyrics.visible || lyrics-panel.x > sidebar.width;
+                    visible: !root.lyrics-shown || lyrics-panel.x > sidebar.width;
                     background: Theme.page-bg;
                     border-top-left-radius: Theme.radius-xl;
                     clip: true;
                     accessible-role: main;
 
                     states [
-                        docked-lyrics when Lyrics.visible && LyricsMode.docked: {
+                        docked-lyrics when root.lyrics-shown && LyricsMode.docked: {
                             width: shell-row.width - sidebar.width - Theme.lyrics-panel-width;
                             in-out {
                                 animate width {
@@ -394,6 +402,10 @@ export component AppWindow inherits Window {
                         page: NavPage.settings;
                     }
 
+                    video-page := VideoPage {
+                        page: NavPage.video;
+                    }
+
                 }
 
                 lyrics-panel-backing := Rectangle {
@@ -402,7 +414,7 @@ export component AppWindow inherits Window {
                     x: lyrics-panel.x;
                     width: lyrics-panel.width;
                     background: Theme.page-bg;
-                    visible: Lyrics.visible && LyricsMode.docked;
+                    visible: root.lyrics-shown && LyricsMode.docked;
                 }
 
                 lyrics-panel := LyricsPanel {
@@ -414,7 +426,7 @@ export component AppWindow inherits Window {
                     bottom-inset: root.page-bottom-inset;
 
                     states [
-                        docked-open when Lyrics.visible && LyricsMode.docked: {
+                        docked-open when root.lyrics-shown && LyricsMode.docked: {
                             x: shell-row.width - Theme.lyrics-panel-width;
                             width: Theme.lyrics-panel-width;
                             in {
@@ -424,7 +436,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        floating-open when Lyrics.visible: {
+                        floating-open when root.lyrics-shown: {
                             x: sidebar.width;
                             width: shell-row.width - sidebar.width;
                             in {
@@ -434,7 +446,7 @@ export component AppWindow inherits Window {
                                 }
                             }
                         }
-                        hidden when !Lyrics.visible: {
+                        hidden when !root.lyrics-shown: {
                             x: shell-row.width;
                             width: 0px;
                             in {
@@ -451,7 +463,12 @@ export component AppWindow inherits Window {
 
                 dock := PlayerDock {
                     x: pages-host.x + (pages-host.width - self.width) / 2;
-                    y: shell-row.height - self.height - root.dock-margin;
+                    y: root.video-mode && Player.video-chrome-hidden
+                        ? shell-row.height + 40px
+                        : shell-row.height - self.height - root.dock-margin;
+                    opacity: root.video-mode && Player.video-chrome-hidden ? 0.0 : 1.0;
+                    animate y { duration: Theme.duration-normal; enabled: root.video-mode; }
+                    animate opacity { duration: Theme.duration-fast; }
                     available-width: pages-host.width;
 
                     open-artist(artist) => { Navigation.open-artist(artist.id); }

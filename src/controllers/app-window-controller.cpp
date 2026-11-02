@@ -206,6 +206,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
         case MediaKind::Playlist: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
         case MediaKind::Folder: open_entry({NavEntry::Folder, std::string{id}}, true); break;
+        case MediaKind::Video: play_video_and_open(std::string{id}); break;
         case MediaKind::Track:
         case MediaKind::None: break;
         }
@@ -227,6 +228,10 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         open_entry({NavEntry::Folder, std::string{id}}, true, NavTransition::Refresh);
     });
     nav.on_playlist_deleted([this](const slint::SharedString &id) { forget_playlist(id); });
+    nav.on_open_video([this] { open_entry({NavEntry::Video, player_.current_video_id()}, true); });
+    window_->global<Player>().on_play_video([this](const slint::SharedString &id) {
+        play_video_and_open(std::string{id});
+    });
     window_->on_reload_playlist(
         [this]
         {
@@ -246,6 +251,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             if (const auto track = search_.hit_track(id))
                 player_.play_track(*track);
             break;
+        case MediaKind::Video: play_video_and_open(std::string{id}); break;
         case MediaKind::Folder:
         case MediaKind::None: break;
         }
@@ -506,6 +512,12 @@ void AppWindowController::dismiss_search()
     window_->global<SearchView>().set_visible(false);
 }
 
+void AppWindowController::play_video_and_open(std::string id)
+{
+    player_.play_video(id);
+    open_entry({NavEntry::Video, std::move(id)}, true);
+}
+
 void AppWindowController::open_entry(const NavEntry &entry, bool push,
                                      std::optional<NavTransition> forced_transition)
 {
@@ -589,6 +601,9 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
         break;
     case NavEntry::Settings:
         settings_.open();
+        break;
+    case NavEntry::Video:
+        player_.show_video_page(entry.str_param);
         break;
     }
 
