@@ -1,4 +1,5 @@
 #include "core/hash.h"
+#include "core/audio/stream_source.h"
 #include "core/tidal/auth.h"
 #include "core/tidal/collaboration.h"
 #include "core/tidal/models.h"
@@ -28,6 +29,7 @@
 
 #include <cstdio>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -1174,6 +1176,96 @@ int probe_playback_parse(const std::string &path)
         std::printf("[%zu] %llums %s\n", index, static_cast<unsigned long long>(start),
                     resolved->dash_segments[index].c_str());
     }
+    return 0;
+}
+
+int probe_stream_check(const std::string &track_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::string body =
+        fetch(tokens, routes::playback_info(track_id, "HI_RES_LOSSLESS"),
+              {{"audioquality", "HI_RES_LOSSLESS"},
+               {"playbackmode", "STREAM"},
+               {"assetpresentation", "FULL"}});
+    if (body.empty())
+        return 1;
+
+    const auto resolved = parse_playback_info(body);
+    if (!resolved) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+    if (resolved->is_dash()) {
+        std::printf("track resolves to DASH; pick one with a single-file manifest\n");
+        return 1;
+    }
+
+    slidal::audio::HttpStream stream(resolved->url, resolved->key, resolved->iv,
+                                     resolved->encrypted);
+    std::array<unsigned char, 4> magic{};
+    if (stream.read_at(0, magic.data(), magic.size()) != magic.size()
+        || std::memcmp(magic.data(), "fLaC", magic.size()) != 0) {
+        std::printf("header read failed (failed=%d error='%s')\n", stream.failed() ? 1 : 0,
+                    stream.error().c_str());
+        return 1;
+    }
+
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    const std::uint64_t fetched = stream.fetched_bytes();
+    const std::uint64_t total = stream.total_size();
+    std::printf("idle read-ahead: fetched=%llu total=%llu\n",
+                static_cast<unsigned long long>(fetched),
+                static_cast<unsigned long long>(total));
+    constexpr std::uint64_t k_max_idle_fetch = 12ull * 1024 * 1024;
+    if (total == 0 || fetched > k_max_idle_fetch) {
+        std::printf("read-ahead cap not enforced\n");
+        return 1;
+    }
+
+    std::vector<unsigned char> chunk(64 * 1024);
+    std::uint64_t offset = 0;
+    while (offset < total) {
+        const std::uint64_t want = std::min<std::uint64_t>(chunk.size(), total - offset);
+        const std::size_t got =
+            stream.read_at(offset, chunk.data(), static_cast<std::size_t>(want));
+        if (got == 0) {
+            std::printf("read stalled at %llu/%llu (failed=%d error='%s')\n",
+                        static_cast<unsigned long long>(offset),
+                        static_cast<unsigned long long>(total), stream.failed() ? 1 : 0,
+                        stream.error().c_str());
+            return 1;
+        }
+        offset += got;
+    }
+
+    if (stream.read_at(total, chunk.data(), 1) != 0) {
+        std::printf("read past end returned data\n");
+        return 1;
+    }
+
+    stream.reposition(total / 2);
+    if (stream.read_at(total / 2, chunk.data(), 4096) != 4096) {
+        std::printf("mid-file read failed (failed=%d error='%s')\n", stream.failed() ? 1 : 0,
+                    stream.error().c_str());
+        return 1;
+    }
+
+    stream.reposition(0);
+    if (stream.read_at(0, magic.data(), magic.size()) != magic.size()
+        || std::memcmp(magic.data(), "fLaC", magic.size()) != 0) {
+        std::printf("rewind read failed (failed=%d error='%s')\n", stream.failed() ? 1 : 0,
+                    stream.error().c_str());
+        return 1;
+    }
+
+    std::printf("stream-check: OK total=%llu fetched=%llu\n",
+                static_cast<unsigned long long>(total),
+                static_cast<unsigned long long>(stream.fetched_bytes()));
     return 0;
 }
 
@@ -3103,6 +3195,9 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "playback-parse")
         return probe_playback_parse(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "stream-check")
+        return probe_stream_check(argv[2]);
 
     if (argc > 2 && std::string{argv[1]} == "lyrics-v2-raw")
         return probe_lyrics_v2_raw(argv[2]);

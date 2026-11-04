@@ -4,6 +4,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -19,7 +20,12 @@ public:
 
     void stop();
 
-    [[nodiscard]] std::uint64_t total_size() const { return total_size_; }
+    [[nodiscard]] std::uint64_t total_size() const
+    {
+        std::lock_guard lock(mutex_);
+        return total_size_;
+    }
+    [[nodiscard]] std::uint64_t fetched_bytes() const;
     [[nodiscard]] bool failed() const;
     [[nodiscard]] std::string error() const;
 
@@ -27,16 +33,18 @@ public:
     void reposition(std::uint64_t offset);
 
 private:
+    struct Decryptor;
+
     void run();
     void ensure_window(std::uint64_t offset);
     void evict_behind();
-    std::vector<unsigned char> decrypt_chunk(std::uint64_t offset, const unsigned char *cipher,
-                                             std::size_t bytes) const;
+    bool decrypt_chunk(std::uint64_t offset, const unsigned char *cipher, std::size_t bytes);
 
     std::string url_;
-    std::array<unsigned char, 16> key_;
     std::array<unsigned char, 16> iv_;
     bool encrypted_;
+    std::unique_ptr<Decryptor> decryptor_;
+    std::vector<unsigned char> plain_;
 
     mutable std::mutex mutex_;
     std::condition_variable cv_;

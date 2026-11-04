@@ -192,7 +192,7 @@ if (WIN32)
     add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:slidal> $<TARGET_FILE_DIR:slidal> COMMAND_EXPAND_LISTS)
 endif()
 
-add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/url_policy.cpp src/core/tidal/json_api.cpp src/core/tidal/collaboration.cpp src/core/tidal/playback.cpp src/core/video/frame_swizzle.cpp src/core/video/video_engine.cpp src/core/app_paths.cpp src/core/image/image_store.cpp src/core/text_collation_win.cpp)
+add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/url_policy.cpp src/core/tidal/json_api.cpp src/core/tidal/collaboration.cpp src/core/tidal/playback.cpp src/core/audio/stream_source.cpp src/core/video/frame_swizzle.cpp src/core/video/video_engine.cpp src/core/app_paths.cpp src/core/image/image_store.cpp src/core/text_collation_win.cpp)
 target_compile_definitions(api_probe PRIVATE NOMINMAX)
 target_compile_options(api_probe PRIVATE /utf-8 /permissive-)
 target_include_directories(api_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
