@@ -18,7 +18,7 @@ export component LibraryMenu inherits PopupPanel {
         panel-touch.has-hover
         || playlists-item.has-hover
         || albums-item.has-hover || tracks-item.has-hover
-        || profiles-item.has-hover;
+        || profiles-item.has-hover || videos-item.has-hover;
     private property <bool> want-open: root.activator-hovered || root.hovered || root.pinned;
     private property <bool> held-open: false;
     private property <bool> dismissed: false;
@@ -133,6 +133,16 @@ export component LibraryMenu inherits PopupPanel {
                 clicked => {
                     root.dismiss();
                     root.selected(LibrarySection.profiles);
+                }
+            }
+
+            videos-item := MenuItem {
+                text: "Videos";
+                icon-commands: Icons.video;
+                icon-viewbox: 640;
+                clicked => {
+                    root.dismiss();
+                    root.selected(LibrarySection.videos);
                 }
             }
         }

@@ -423,7 +423,8 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
                                    std::shared_ptr<std::vector<Song>> accumulated)
 {
     tidal::Params params = {
-        {"include", "items, items.artists, items.albums, items.albums.coverArt"},
+        {"include",
+         "items, items.artists, items.albums, items.albums.coverArt, items.thumbnailArt"},
     };
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
@@ -437,8 +438,10 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
 
             const std::size_t first_row = model->row_count();
             for (const auto &track : page.tracks) {
-                Song song = to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
-                                                                  std::to_string(track.id)));
+                const tidal::fav_kind fav = track.is_video ? tidal::fav_kind::video
+                                                           : tidal::fav_kind::track;
+                Song song = to_song(track,
+                                    favorites_.is_favorite(fav, std::to_string(track.id)));
                 song.order = static_cast<int>(model->row_count());
                 model->push_back(song);
                 accumulated->push_back(std::move(song));
@@ -549,6 +552,12 @@ void LibraryController::set_track_favorite(int track_id, bool favorite)
 {
     if (playlist_songs_)
         apply_track_favorite(*playlist_songs_, track_id, favorite);
+}
+
+void LibraryController::set_video_favorite(int track_id, bool favorite)
+{
+    if (playlist_songs_)
+        apply_track_favorite(*playlist_songs_, track_id, favorite, true);
 }
 
 void LibraryController::set_playlist_favorite(const std::string &playlist_id, bool favorite)

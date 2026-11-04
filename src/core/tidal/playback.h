@@ -33,7 +33,8 @@ struct ResolvedVideoManifest {
 
 [[nodiscard]] std::optional<ResolvedVideoManifest> parse_video_manifest(const std::string &body);
 
-[[nodiscard]] std::optional<std::string> pick_hls_variant(const std::string &playlist);
+[[nodiscard]] std::optional<std::string> pick_hls_variant(
+    const std::string &playlist, std::optional<long> target_bandwidth = {});
 
 [[nodiscard]] std::optional<ResolvedTrack> parse_playback_info(const std::string &body);
 

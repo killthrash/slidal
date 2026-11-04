@@ -340,6 +340,28 @@ Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &include
     return track;
 }
 
+Track Track::video_from_v2(simdjson::dom::element resource, const IncludedMap &included)
+{
+    Track track;
+    track.is_video = true;
+    track.id       = numeric_id(json::str(resource, "id"));
+    track.artists  = parse_artists(resource, included);
+
+    if (const auto attributes = json::field(resource, "attributes")) {
+        track.title       = json::str(*attributes, "title");
+        track.version     = json::str(*attributes, "version");
+        track.duration    = iso_duration_seconds(json::str(*attributes, "duration"));
+        track.is_explicit = json::boolean(*attributes, "explicit");
+    }
+
+    track.cover = artwork_files(resource, "thumbnailArt", included);
+
+    if (track.title.empty())
+        track.title = "Unknown Video";
+
+    return track;
+}
+
 Album Album::from_v2(simdjson::dom::element resource, const IncludedMap &included)
 {
     Album album;
@@ -448,7 +470,9 @@ std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element roo
             const std::string type = json::str(entry, "type");
             const std::string id   = json::str(entry, "id");
             const auto resource    = resolve(included, type, id);
-            Track track          = Track::from_v2(resource ? *resource : entry, included);
+            Track track =
+                type == "videos" ? Track::video_from_v2(resource ? *resource : entry, included)
+                                 : Track::from_v2(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta")) {
                 track.added_at     = iso_timestamp_seconds(json::str(*meta, "addedAt"));
                 track.item_id      = json::str(*meta, "itemId");
@@ -707,6 +731,27 @@ std::optional<MediaCardPage> parse_collection_artists(simdjson::dom::element roo
         for (auto entry : *data) {
             const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
             MediaCard card     = artist_card(resource ? *resource : entry, included);
+            if (const auto meta = json::field(entry, "meta"))
+                card.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
+            page.cards.push_back(std::move(card));
+        }
+    }
+    page.next_cursor = next_page_cursor(root);
+    return page;
+}
+
+std::optional<MediaCardPage> parse_collection_videos(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    MediaCardPage page;
+    const IncludedMap included = build_included_map(root);
+    if (const auto data = json::array(root, "data")) {
+        page.cards.reserve((*data).size());
+        for (auto entry : *data) {
+            const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
+            MediaCard card     = video_card(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta"))
                 card.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
             page.cards.push_back(std::move(card));

@@ -124,8 +124,8 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
     window_->global<FolderEditor>().on_confirmed([this] { confirm_folder_editor(); });
     window_->global<ConfirmDialog>().on_confirmed([this] { handle_confirm(); });
     window_->global<PlaylistPicker>().on_open_requested(
-        [this](int track_id, const slint::SharedString &title)
-        { open_playlist_picker(track_id, std::string{title}); });
+        [this](int track_id, const slint::SharedString &title, bool is_video)
+        { open_playlist_picker(track_id, std::string{title}, is_video); });
     window_->global<PlaylistPicker>().on_choose(
         [this](const slint::SharedString &playlist_id)
         { choose_playlist(std::string{playlist_id}); });
@@ -420,10 +420,11 @@ void PlaylistController::add_to_folder(std::string playlist_id, std::string fold
         [this](tidal::Error error) { notify_failure(error, "Could not move playlist"); });
 }
 
-void PlaylistController::open_playlist_picker(int track_id, std::string title)
+void PlaylistController::open_playlist_picker(int track_id, std::string title, bool is_video)
 {
     auto &picker = window_->global<PlaylistPicker>();
     picker.set_track_id(track_id);
+    picker.set_is_video(is_video);
     picker.set_track_title(slint::SharedString{title});
     picker.set_filter(slint::SharedString{});
     picker_model_ = std::make_shared<slint::VectorModel<PlaylistRef>>();
@@ -488,15 +489,17 @@ void PlaylistController::fetch_picker_page(std::uint64_t generation, std::string
 
 void PlaylistController::choose_playlist(std::string playlist_id)
 {
-    const int track_id = window_->global<PlaylistPicker>().get_track_id();
+    auto &picker = window_->global<PlaylistPicker>();
+    const int track_id = picker.get_track_id();
+    const bool is_video = picker.get_is_video();
     if (track_id <= 0 || playlist_id.empty())
         return;
 
-    add_track_to_playlist(std::move(playlist_id), track_id, false);
+    add_track_to_playlist(std::move(playlist_id), track_id, false, is_video);
 }
 
 void PlaylistController::add_track_to_playlist(std::string playlist_id, int track_id,
-                                               bool allow_duplicates)
+                                               bool allow_duplicates, bool is_video)
 {
     const auto body = tidal::json::emit([&](tidal::json::Writer &writer) {
         if (!allow_duplicates)
@@ -505,7 +508,7 @@ void PlaylistController::add_track_to_playlist(std::string playlist_id, int trac
             });
         writer.arr("data", [&](tidal::json::Writer &data) {
             data.obj_item([&](tidal::json::Writer &entry) {
-                entry.kv("type", "tracks");
+                entry.kv("type", is_video ? "videos" : "tracks");
                 entry.kv("id", std::to_string(track_id));
             });
         });
@@ -521,6 +524,7 @@ void PlaylistController::add_track_to_playlist(std::string playlist_id, int trac
             if (result.already_present) {
                 duplicate_playlist_id_ = playlist_id;
                 duplicate_track_id_    = window_->global<PlaylistPicker>().get_track_id();
+                duplicate_is_video_    = window_->global<PlaylistPicker>().get_is_video();
                 auto &confirm          = window_->global<ConfirmDialog>();
                 confirm.set_action(ConfirmAction::AddDuplicate);
                 confirm.set_title("Already in playlist");
@@ -550,7 +554,7 @@ void PlaylistController::confirm_duplicate_add()
 
     const std::string playlist_id = std::move(duplicate_playlist_id_);
     const int track_id            = std::exchange(duplicate_track_id_, 0);
-    add_track_to_playlist(playlist_id, track_id, true);
+    add_track_to_playlist(playlist_id, track_id, true, duplicate_is_video_);
 }
 
 void PlaylistController::handle_confirm()

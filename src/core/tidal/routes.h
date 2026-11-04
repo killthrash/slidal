@@ -45,6 +45,11 @@ inline Route user_tracks()
     return {openapi_base, "userCollectionTracks/me/relationships/items", jsonapi_accept, true};
 }
 
+inline Route user_videos()
+{
+    return {openapi_base, "userCollectionVideos/me/relationships/items", jsonapi_accept, true};
+}
+
 inline Route user_albums()
 {
     return {openapi_base, "userCollectionAlbums/me/relationships/items", jsonapi_accept, true};

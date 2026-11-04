@@ -321,7 +321,11 @@ export component PlaylistPage inherits PageSurface {
             }
 
             toggle-favorite(index) => {
-                Library.toggle-track-favorite(PlaylistView.songs[index].track.id);
+                if (PlaylistView.songs[index].track.is-video) {
+                    Library.toggle-video-favorite(PlaylistView.songs[index].track.id);
+                } else {
+                    Library.toggle-track-favorite(PlaylistView.songs[index].track.id);
+                }
             }
 
             open-artist(artist) => {

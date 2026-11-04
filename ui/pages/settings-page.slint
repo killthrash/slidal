@@ -5,7 +5,7 @@ import { CalmDark } from "../themes/calm-dark.slint";
 import { NeutralDark } from "../themes/neutral-dark.slint";
 import { MistLight } from "../themes/mist-light.slint";
 import { Icons } from "../icons.slint";
-import { StreamingQuality } from "../enums/index.slint";
+import { StreamingQuality, VideoQuality } from "../enums/index.slint";
 import { Layout, SettingsView } from "../states/index.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
@@ -76,6 +76,51 @@ export component SettingsPage inherits PageSurface {
 
             Text {
                 text: "Quality changes apply from the next track.";
+                font-size: Theme.small-size;
+                color: Theme.text-tertiary;
+                overflow: elide;
+            }
+
+            Rectangle { height: Theme.spacing-xl; }
+
+            SectionHeader { title: "Video"; }
+
+            Rectangle { height: Theme.spacing-md; }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsOption {
+                    title: "Best quality";
+                    description: "Up to 1080p · uses the most data";
+                    icon: Icons.quality-video-best;
+                    selected: SettingsView.video-quality == VideoQuality.best;
+                    chosen => { SettingsView.video-quality-changed(VideoQuality.best); }
+                }
+
+                SettingsOption {
+                    title: "Medium";
+                    description: "Around 720p";
+                    icon: Icons.quality-video-hd;
+                    icon-viewbox: 24;
+                    selected: SettingsView.video-quality == VideoQuality.medium;
+                    chosen => { SettingsView.video-quality-changed(VideoQuality.medium); }
+                }
+
+                SettingsOption {
+                    title: "Data saver";
+                    description: "Around 480p · uses the least data";
+                    icon: Icons.quality-video-sd;
+                    icon-viewbox: 24;
+                    selected: SettingsView.video-quality == VideoQuality.data-saver;
+                    chosen => { SettingsView.video-quality-changed(VideoQuality.data-saver); }
+                }
+            }
+
+            Rectangle { height: Theme.spacing-md; }
+
+            Text {
+                text: "Videos play at the closest available quality to your choice, from the next video.";
                 font-size: Theme.small-size;
                 color: Theme.text-tertiary;
                 overflow: elide;

@@ -1,6 +1,7 @@
 #include "core/hash.h"
 #include "core/audio/stream_source.h"
 #include "core/tidal/auth.h"
+#include "core/tidal/client.h"
 #include "core/tidal/collaboration.h"
 #include "core/tidal/models.h"
 #include "core/tidal/playback.h"
@@ -30,6 +31,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <array>
+#include <map>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -202,6 +204,116 @@ int probe_playlists()
                         static_cast<long long>(folder.added_at),
                         static_cast<long long>(folder.last_modified_at), folder.number_of_items);
     }
+    return 0;
+}
+
+int probe_playlist_videos(const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const Params params = {
+        {"include", "items, items.artists, items.albums, items.albums.coverArt, items.thumbnailArt"},
+    };
+    int page = 0;
+    std::map<std::string, int> type_counts;
+    std::string cursor;
+    std::string first_video;
+    for (;;) {
+        Params page_params = params;
+        if (!cursor.empty())
+            page_params.emplace_back("page[cursor]", cursor);
+        const std::string body = fetch(tokens, routes::playlist_items(playlist_id), page_params);
+        if (body.empty())
+            return 1;
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+            std::printf("parse failed on page %d\n", page);
+            return 1;
+        }
+        ++page;
+        if (const auto data = json::array(root, "data")) {
+            for (auto entry : *data) {
+                const std::string type = json::str(entry, "type");
+                ++type_counts[type];
+                if (type == "videos" && first_video.empty()) {
+                    const IncludedMap included = build_included_map(root);
+                    const auto resource = resolve(included, "videos", json::str(entry, "id"));
+                    std::printf("--- video entry (page %d) ---\n%s\n", page,
+                                resource ? "resolved in included" : "NOT in included");
+                    const auto meta = json::field(entry, "meta");
+                    std::printf("meta: %s\n",
+                                meta ? "present" : "MISSING");
+                    std::printf("entry id=%s\n", json::str(entry, "id").c_str());
+                    first_video = json::str(entry, "id");
+                }
+            }
+        }
+        cursor = next_page_cursor(root);
+        if (cursor.empty())
+            break;
+    }
+    std::printf("pages=%d\n", page);
+    for (const auto &[type, count] : type_counts)
+        std::printf("  %s: %d\n", type.c_str(), count);
+    return 0;
+}
+
+int probe_playlist_items_parse(const std::string &playlist_id)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const Params params = {
+        {"include", "items, items.artists, items.albums, items.albums.coverArt, items.thumbnailArt"},
+    };
+    std::string cursor;
+    int videos = 0;
+    int tracks = 0;
+    for (;;) {
+        Params page_params = params;
+        if (!cursor.empty())
+            page_params.emplace_back("page[cursor]", cursor);
+        const std::string body = fetch(tokens, routes::playlist_items(playlist_id), page_params);
+        if (body.empty())
+            return 1;
+        simdjson::dom::parser parser;
+        simdjson::dom::element root;
+        if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+            std::printf("parse failed\n");
+            return 1;
+        }
+        const auto parsed = parse_playlist_items(root);
+        if (!parsed) {
+            std::printf("parse_playlist_items failed\n");
+            return 1;
+        }
+        for (const auto &track : parsed->tracks) {
+            if (track.is_video) {
+                ++videos;
+                std::printf("video id=%d title='%s %s' dur=%ds cover=%d artists=%zu "
+                            "album='%s' item='%s'\n",
+                            track.id, track.title.c_str(), track.version.c_str(),
+                            track.duration, static_cast<int>(track.cover.size()),
+                            track.artists.size(), track.album.c_str(), track.item_id.c_str());
+                const std::string url = cover_url(track.cover, k_probe_row_size);
+                std::printf("  cover_url=%s\n", url.c_str());
+            } else {
+                ++tracks;
+            }
+        }
+        cursor = parsed->next_cursor;
+        if (cursor.empty())
+            break;
+    }
+    std::printf("parsed tracks=%d videos=%d\n", tracks, videos);
     return 0;
 }
 
@@ -2343,6 +2455,93 @@ int probe_video_engine(const std::string &video_id, std::uint32_t display_width,
     return frames >= 30 ? 0 : 1;
 }
 
+int probe_video_stall(const std::string &video_id, std::uint32_t display_width,
+                      std::uint32_t display_height)
+{
+    TokenStore tokens;
+    if (!tokens.load() || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const auto manifest = probe_video_manifests(tokens, video_id);
+    if (!manifest || manifest->link.empty()) {
+        std::printf("no usable manifest link\n");
+        return 1;
+    }
+    if (!manifest->drm_system.empty()) {
+        std::printf("drm=%s present; stall probe only covers clear content\n",
+                    manifest->drm_system.c_str());
+        return 1;
+    }
+
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    const bool com_opened = SUCCEEDED(com);
+    if (FAILED(com)) {
+        std::printf("CoInitializeEx failed 0x%08lX\n", static_cast<unsigned long>(com));
+        return 1;
+    }
+
+    int verdict = 0;
+    {
+        slidal::video::VideoEngine engine;
+        if (!engine.load(manifest->link)) {
+            std::printf("engine load failed: %s\n", engine.error().c_str());
+            if (com_opened)
+                CoUninitialize();
+            return 1;
+        }
+
+        auto poll = [&](int ms, int phase, int count)
+        {
+            const auto start = std::chrono::steady_clock::now();
+            int frames = 0;
+            double max_call_ms = 0;
+            for (int tick = 0; tick < count; ++tick) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(ms));
+                const auto t0 = std::chrono::steady_clock::now();
+                auto frame = engine.render_frame(display_width, display_height);
+                const auto t1 = std::chrono::steady_clock::now();
+                const double call_ms =
+                    std::chrono::duration<double, std::milli>(t1 - t0).count();
+                max_call_ms = std::max(max_call_ms, call_ms);
+                if (frame && frame->rgba_size > 0) {
+                    ++frames;
+                    const auto since_start =
+                        std::chrono::duration<double, std::milli>(t1 - start).count();
+                    std::printf("phase=%d t=%7.1fms call=%6.2fms frame=%ux%u pos=%llums\n",
+                                phase, since_start, call_ms, frame->width, frame->height,
+                                engine.position_ms());
+                }
+            }
+            std::printf("phase=%d done: frames=%d/%d max_call=%.2fms pos=%llums\n\n",
+                        phase, frames, count, max_call_ms, engine.position_ms());
+        };
+
+        std::printf("== phase 1: steady 33ms polling ==\n");
+        poll(33, 1, 90);
+
+        std::printf("== phase 2: freeze 4s (modal drag simulation, no polls) ==\n");
+        std::this_thread::sleep_for(std::chrono::milliseconds(4000));
+
+        std::printf("== phase 3: resume 33ms polling ==\n");
+        poll(33, 3, 240);
+
+        std::printf("== phase 4: freeze again 3s ==\n");
+        std::this_thread::sleep_for(std::chrono::milliseconds(3000));
+
+        std::printf("== phase 5: 1Hz slow consumer (drag with sluggish dispatch) ==\n");
+        poll(1000, 5, 5);
+
+        std::printf("== phase 6: resume 33ms polling ==\n");
+        poll(33, 6, 240);
+    }
+
+    if (com_opened)
+        CoUninitialize();
+    return verdict;
+}
+
 int probe_dynamic_pages_raw(const std::string &page_type, const std::string &subject_id,
                             const std::string &include, const std::string &refresh_seed)
 {
@@ -3247,6 +3446,12 @@ int main(int argc, char **argv)
     if (argc > 2 && std::string{argv[1]} == "playlist-items-check")
         return probe_playlist_items_check(argv[2], argc > 3 ? argv[3] : "");
 
+    if (argc > 2 && std::string{argv[1]} == "playlist-videos")
+        return probe_playlist_videos(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "playlist-items-parse")
+        return probe_playlist_items_parse(argv[2]);
+
     if (argc > 2 && std::string{argv[1]} == "folder-create")
         return probe_folder_create(argv[2]);
 
@@ -3292,6 +3497,14 @@ int main(int argc, char **argv)
         const std::uint32_t height =
             argc > 4 ? static_cast<std::uint32_t>(std::atoi(argv[4])) : 320;
         return probe_video_engine(argv[2], width, height);
+    }
+
+    if (argc > 2 && std::string{argv[1]} == "video-stall") {
+        const std::uint32_t width =
+            argc > 3 ? static_cast<std::uint32_t>(std::atoi(argv[3])) : 568;
+        const std::uint32_t height =
+            argc > 4 ? static_cast<std::uint32_t>(std::atoi(argv[4])) : 320;
+        return probe_video_stall(argv[2], width, height);
     }
 
     if (argc > 2 && std::string{argv[1]} == "video-desktop-raw")

@@ -11,9 +11,11 @@
 #include <wrl/client.h>
 
 #include <atomic>
+#include <chrono>
 #include <algorithm>
 #include <cmath>
 #include <mutex>
+#include <thread>
 #include <utility>
 
 namespace slidal::video {
@@ -21,6 +23,8 @@ namespace slidal::video {
 namespace {
 
 using Microsoft::WRL::ComPtr;
+
+constexpr auto k_pull_interval = std::chrono::milliseconds(8);
 
 class EngineNotify : public IMFMediaEngineNotify {
 public:
@@ -82,22 +86,6 @@ private:
     std::function<void(std::string)> on_error_;
 };
 
-VideoEngine::Frame build_frame(const D3D11_MAPPED_SUBRESOURCE &mapped, unsigned char *pixels,
-                               std::size_t size, UINT width, UINT height, UINT source_width,
-                               UINT source_height)
-{
-    VideoEngine::Frame frame;
-    frame.width = width;
-    frame.height = height;
-    frame.source_width = source_width;
-    frame.source_height = source_height;
-    frame.rgba = pixels;
-    frame.rgba_size = size;
-    swizzle_rows(static_cast<const unsigned char *>(mapped.pData), mapped.RowPitch, pixels,
-                 width, height);
-    return frame;
-}
-
 } // namespace
 
 struct VideoEngine::Impl {
@@ -110,18 +98,26 @@ struct VideoEngine::Impl {
     UINT frame_width{0};
     UINT frame_height{0};
     bool pending{false};
-    UINT pending_width{0};
-    UINT pending_height{0};
-    UINT pending_source_width{0};
-    UINT pending_source_height{0};
-    std::unique_ptr<unsigned char[]> pixels;
-    std::size_t pixels_capacity{0};
     std::atomic<State> state{State::stopped};
     std::atomic<bool> failed{false};
     std::mutex error_mutex;
     std::string error;
     std::function<void()> on_ended;
     UINT reset_token{0};
+
+    std::mutex control_mutex;
+    std::uint32_t desired_width{0};
+    std::uint32_t desired_height{0};
+    bool reset_requested{false};
+    std::uint64_t sequence{0};
+    std::uint64_t delivered_sequence{0};
+    std::shared_ptr<std::vector<unsigned char>> published;
+    std::uint32_t pub_width{0};
+    std::uint32_t pub_height{0};
+    std::uint32_t pub_source_width{0};
+    std::uint32_t pub_source_height{0};
+    std::vector<std::shared_ptr<std::vector<unsigned char>>> pool;
+    std::jthread worker;
 
     void set_error(std::string message)
     {
@@ -130,6 +126,150 @@ struct VideoEngine::Impl {
             error = std::move(message);
         }
         failed = true;
+    }
+
+    void request_pipeline_reset()
+    {
+        std::lock_guard lock(control_mutex);
+        reset_requested = true;
+    }
+
+    // Buffers may only be taken out of the pool while their sole owner is the pool
+    // itself, so a buffer being swizzled by the worker or held by the UI is never
+    // handed out again.
+    [[nodiscard]] std::shared_ptr<std::vector<unsigned char>> acquire_buffer(std::size_t size)
+    {
+        {
+            std::lock_guard lock(control_mutex);
+            for (std::size_t i = 0; i < pool.size(); ++i) {
+                if (pool[i].use_count() != 1)
+                    continue;
+                auto buffer = std::move(pool[i]);
+                pool.erase(pool.begin() + static_cast<std::ptrdiff_t>(i));
+                if (buffer->size() == size)
+                    return buffer;
+                break;
+            }
+        }
+        return std::make_shared<std::vector<unsigned char>>(size);
+    }
+
+    void run_worker()
+    {
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const std::stop_token stop = worker.get_stop_token();
+        while (!stop.stop_requested()) {
+            const auto next = std::chrono::steady_clock::now() + k_pull_interval;
+            pull_step();
+            std::this_thread::sleep_until(next);
+        }
+        if (SUCCEEDED(com))
+            CoUninitialize();
+    }
+
+    void pull_step()
+    {
+        if (!engine || failed)
+            return;
+
+        std::uint32_t display_width = 0;
+        std::uint32_t display_height = 0;
+        bool reset = false;
+        {
+            std::lock_guard lock(control_mutex);
+            reset = std::exchange(reset_requested, false);
+            display_width = desired_width;
+            display_height = desired_height;
+        }
+        if (reset) {
+            target.Reset();
+            staging.Reset();
+            frame_width = 0;
+            frame_height = 0;
+            pending = false;
+            std::lock_guard lock(control_mutex);
+            published.reset();
+            ++sequence;
+        }
+
+        DWORD width = 0;
+        DWORD height = 0;
+        engine->GetNativeVideoSize(&width, &height);
+        if (width == 0 || height == 0)
+            return;
+
+        const auto target_size = output_size(width, height, display_width, display_height);
+        const UINT output_width = target_size.first;
+        const UINT output_height = target_size.second;
+
+        if (pending) {
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            const HRESULT hr = context->Map(staging.Get(), 0, D3D11_MAP_READ,
+                                            D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
+            if (hr == DXGI_ERROR_WAS_STILL_DRAWING)
+                return;
+            pending = false;
+            if (SUCCEEDED(hr)) {
+                publish_frame(mapped, frame_width, frame_height, width, height);
+                context->Unmap(staging.Get(), 0);
+            }
+        }
+
+        if (!target || output_width != frame_width || output_height != frame_height) {
+            D3D11_TEXTURE2D_DESC desc{};
+            desc.Width = output_width;
+            desc.Height = output_height;
+            desc.MipLevels = 1;
+            desc.ArraySize = 1;
+            desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            desc.SampleDesc.Count = 1;
+            desc.Usage = D3D11_USAGE_DEFAULT;
+            desc.BindFlags = D3D11_BIND_RENDER_TARGET;
+            if (FAILED(device->CreateTexture2D(&desc, nullptr, &target)))
+                return;
+            desc.Usage = D3D11_USAGE_STAGING;
+            desc.BindFlags = 0;
+            desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+            if (FAILED(device->CreateTexture2D(&desc, nullptr, &staging))) {
+                target.Reset();
+                return;
+            }
+            frame_width = output_width;
+            frame_height = output_height;
+        }
+
+        LONGLONG pts = 0;
+        if (engine->OnVideoStreamTick(&pts) == S_OK) {
+            const RECT dst{0, 0, static_cast<LONG>(output_width),
+                           static_cast<LONG>(output_height)};
+            const MFARGB border{0, 0, 0, 255};
+            if (SUCCEEDED(
+                    engine->TransferVideoFrame(target.Get(), nullptr, &dst, &border))) {
+                context->CopyResource(staging.Get(), target.Get());
+                context->Flush();
+                pending = true;
+            }
+        }
+    }
+
+    void publish_frame(const D3D11_MAPPED_SUBRESOURCE &mapped, UINT width, UINT height,
+                       UINT source_width, UINT source_height)
+    {
+        const std::size_t frame_size =
+            static_cast<std::size_t>(width) * height * 4;
+        auto buffer = acquire_buffer(frame_size);
+        swizzle_rows(static_cast<const unsigned char *>(mapped.pData), mapped.RowPitch,
+                     buffer->data(), width, height);
+
+        std::lock_guard lock(control_mutex);
+        if (published && published.use_count() == 1 && pool.size() < 3)
+            pool.push_back(std::move(published));
+        published = std::move(buffer);
+        pub_width = width;
+        pub_height = height;
+        pub_source_width = source_width;
+        pub_source_height = source_height;
+        ++sequence;
     }
 };
 
@@ -140,6 +280,10 @@ VideoEngine::VideoEngine()
 
 VideoEngine::~VideoEngine()
 {
+    if (impl_->worker.joinable()) {
+        impl_->worker.request_stop();
+        impl_->worker.join();
+    }
     const bool mf_started = impl_->engine != nullptr;
     if (impl_->engine)
         impl_->engine->Shutdown();
@@ -157,15 +301,7 @@ bool VideoEngine::load(const std::string &url)
         std::lock_guard lock(impl_->error_mutex);
         impl_->error.clear();
     }
-    impl_->target.Reset();
-    impl_->staging.Reset();
-    impl_->frame_width = 0;
-    impl_->frame_height = 0;
-    impl_->pending = false;
-    impl_->pending_width = 0;
-    impl_->pending_height = 0;
-    impl_->pending_source_width = 0;
-    impl_->pending_source_height = 0;
+    impl_->request_pipeline_reset();
 
     if (!impl_->engine) {
         HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
@@ -232,6 +368,8 @@ bool VideoEngine::load(const std::string &url)
 
     impl_->engine->Play();
     impl_->state = State::playing;
+    if (!impl_->worker.joinable())
+        impl_->worker = std::jthread([impl = impl_.get()] { impl->run_worker(); });
     return true;
 }
 
@@ -308,77 +446,21 @@ std::optional<VideoEngine::Frame> VideoEngine::render_frame(std::uint32_t displa
     if (!impl_->engine || impl_->failed)
         return std::nullopt;
 
-    DWORD width = 0;
-    DWORD height = 0;
-    impl_->engine->GetNativeVideoSize(&width, &height);
-    if (width == 0 || height == 0)
+    std::lock_guard lock(impl_->control_mutex);
+    impl_->desired_width = display_width;
+    impl_->desired_height = display_height;
+    if (!impl_->published || impl_->sequence == impl_->delivered_sequence)
         return std::nullopt;
+    impl_->delivered_sequence = impl_->sequence;
 
-    const auto target_size = output_size(width, height, display_width, display_height);
-    const UINT output_width = target_size.first;
-    const UINT output_height = target_size.second;
-
-    std::optional<Frame> frame;
-    if (impl_->pending) {
-        D3D11_MAPPED_SUBRESOURCE mapped{};
-        HRESULT hr = impl_->context->Map(impl_->staging.Get(), 0, D3D11_MAP_READ,
-                                         D3D11_MAP_FLAG_DO_NOT_WAIT, &mapped);
-        if (hr == DXGI_ERROR_WAS_STILL_DRAWING)
-            hr = impl_->context->Map(impl_->staging.Get(), 0, D3D11_MAP_READ, 0, &mapped);
-        impl_->pending = false;
-        if (SUCCEEDED(hr)) {
-            const std::size_t frame_size =
-                static_cast<std::size_t>(impl_->pending_width) * impl_->pending_height * 4;
-            if (impl_->pixels_capacity < frame_size) {
-                impl_->pixels = std::make_unique_for_overwrite<unsigned char[]>(frame_size);
-                impl_->pixels_capacity = frame_size;
-            }
-            frame = build_frame(mapped, impl_->pixels.get(), frame_size, impl_->pending_width,
-                                impl_->pending_height, impl_->pending_source_width,
-                                impl_->pending_source_height);
-            impl_->context->Unmap(impl_->staging.Get(), 0);
-        }
-    }
-
-    if (!impl_->target || output_width != impl_->frame_width
-        || output_height != impl_->frame_height) {
-        D3D11_TEXTURE2D_DESC desc{};
-        desc.Width = output_width;
-        desc.Height = output_height;
-        desc.MipLevels = 1;
-        desc.ArraySize = 1;
-        desc.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-        desc.SampleDesc.Count = 1;
-        desc.Usage = D3D11_USAGE_DEFAULT;
-        desc.BindFlags = D3D11_BIND_RENDER_TARGET;
-        if (FAILED(impl_->device->CreateTexture2D(&desc, nullptr, &impl_->target)))
-            return frame;
-        desc.Usage = D3D11_USAGE_STAGING;
-        desc.BindFlags = 0;
-        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-        if (FAILED(impl_->device->CreateTexture2D(&desc, nullptr, &impl_->staging))) {
-            impl_->target.Reset();
-            return frame;
-        }
-        impl_->frame_width = output_width;
-        impl_->frame_height = output_height;
-    }
-
-    LONGLONG pts = 0;
-    if (impl_->engine->OnVideoStreamTick(&pts) == S_OK) {
-        const RECT dst{0, 0, static_cast<LONG>(output_width), static_cast<LONG>(output_height)};
-        const MFARGB border{0, 0, 0, 255};
-        if (SUCCEEDED(
-                impl_->engine->TransferVideoFrame(impl_->target.Get(), nullptr, &dst, &border))) {
-            impl_->context->CopyResource(impl_->staging.Get(), impl_->target.Get());
-            impl_->context->Flush();
-            impl_->pending = true;
-            impl_->pending_width = output_width;
-            impl_->pending_height = output_height;
-            impl_->pending_source_width = width;
-            impl_->pending_source_height = height;
-        }
-    }
+    Frame frame;
+    frame.width = impl_->pub_width;
+    frame.height = impl_->pub_height;
+    frame.source_width = impl_->pub_source_width;
+    frame.source_height = impl_->pub_source_height;
+    frame.data = impl_->published;
+    frame.rgba = frame.data->data();
+    frame.rgba_size = frame.data->size();
     return frame;
 }
 

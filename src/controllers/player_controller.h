@@ -32,9 +32,10 @@ public:
 
     void play_track(const tidal::Track &track);
     void play_video(std::string video_id);
+    void play_video_solo(std::string video_id);
     void show_video_page(const std::string &video_id);
     [[nodiscard]] const std::string &current_video_id() const { return current_video_id_; }
-    void set_track_favorite(int track_id, bool favorite);
+    void set_track_favorite(int track_id, bool favorite, bool is_video = false);
     void refresh_favorite();
     void set_position_sink(std::function<void(std::int64_t)> sink);
     void set_track_sink(std::function<void(int)> sink);
@@ -83,8 +84,9 @@ private:
     void tick();
     void fetch_video_info(const std::string &video_id, std::uint64_t generation, bool autoplay);
     void on_video_manifest(const std::string &video_id, std::string body, std::uint64_t generation);
-    void tick_video();
     void end_video(const std::string &error_message);
+    void finish_video();
+    void fail_video(const std::string &error_message);
     void apply_video_frame();
     [[nodiscard]] std::string video_quality_label(std::uint32_t height) const;
 

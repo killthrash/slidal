@@ -32,9 +32,9 @@ import { VideoPage } from "pages/video-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
 import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
-import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
+import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -57,6 +57,10 @@ export component AppWindow inherits Window {
         { field: CollectionSort.release-date, label: "Release date" },
     ];
     private property <[SortOption]> profile-sort-options: [
+        { field: CollectionSort.date-added, label: "Date added" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+    ];
+    private property <[SortOption]> videos-sort-options: [
         { field: CollectionSort.date-added, label: "Date added" },
         { field: CollectionSort.alphabetical, label: "Alphabetical" },
     ];
@@ -344,6 +348,24 @@ export component AppWindow inherits Window {
                         sort-requested(field) => { LibraryProfilesView.sort-requested(field); }
                     }
 
+                    library-videos-page := LibraryCollectionPage {
+                        page: NavPage.library-videos;
+                        page-title: "Videos";
+                        empty-text: "No videos saved yet.";
+                        filter-placeholder: "Search in videos…";
+                        cards: LibraryVideosView.cards;
+                        filter-text <=> LibraryVideosView.filter;
+                        is-loading: LibraryVideosView.loading;
+                        load-error: LibraryVideosView.error;
+                        sort-options: root.videos-sort-options;
+                        sort-field: LibraryVideosView.sort-field;
+                        sort-ascending: LibraryVideosView.sort-ascending;
+                        sort-disabled: LibraryVideosView.loading;
+
+                        filter-changed(text) => { LibraryVideosView.filter-changed(text); }
+                        sort-requested(field) => { LibraryVideosView.sort-requested(field); }
+                    }
+
                     library-playlists-page := LibraryCollectionPage {
                         page: NavPage.library-playlists;
                         page-title: "Playlists";
@@ -467,8 +489,8 @@ export component AppWindow inherits Window {
                         ? shell-row.height + 40px
                         : shell-row.height - self.height - root.dock-margin;
                     opacity: root.video-mode && Player.video-chrome-hidden ? 0.0 : 1.0;
-                    animate y { duration: Theme.duration-normal; enabled: root.video-mode; }
-                    animate opacity { duration: Theme.duration-fast; }
+                    animate y { duration: Theme.duration-normal; enabled: root.video-mode && !root.live-resize; }
+                    animate opacity { duration: Theme.duration-fast; enabled: !root.live-resize; }
                     available-width: pages-host.width;
 
                     open-artist(artist) => { Navigation.open-artist(artist.id); }

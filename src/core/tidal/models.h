@@ -86,6 +86,7 @@ struct Track {
     bool is_dolby_atmos{false};
     std::string isrc;
     bool is_uploaded{false};
+    bool is_video{false};
     int track_number{0};
     int disc_number{1};
     bool disc_start{false};
@@ -94,6 +95,8 @@ struct Track {
 
     [[nodiscard]] static Track from_v2(simdjson::dom::element resource,
                                        const IncludedMap &included);
+    [[nodiscard]] static Track video_from_v2(simdjson::dom::element resource,
+                                             const IncludedMap &included);
 };
 
 struct Album {
@@ -259,6 +262,8 @@ parse_collaborators(simdjson::dom::element root);
 [[nodiscard]] std::optional<MediaCardPage> parse_collection_albums(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<MediaCardPage> parse_collection_artists(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<MediaCardPage> parse_collection_videos(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<std::vector<MediaCard>> parse_similar_artists(simdjson::dom::element root);
 

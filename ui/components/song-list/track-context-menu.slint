@@ -20,7 +20,7 @@ export component TrackContextMenu inherits PopupWindow {
 
     width: Theme.menu-width;
     height: menu-layout.preferred-height;
-    forward-focus: play-next-item;
+    forward-focus: add-to-playlist-item;
     x: root.anchor-x;
     y: root.open-up
         ? root.anchor-y - menu-layout.preferred-height - Theme.spacing-xs
@@ -52,11 +52,11 @@ export component TrackContextMenu inherits PopupWindow {
                 }
             }
 
-            MenuItem {
+            add-to-playlist-item := MenuItem {
                 text: "Add to playlist";
                 icon-commands: Icons.plus;
                 clicked => {
-                    PlaylistPicker.open(root.song.track.id, root.song.track.title);
+                    PlaylistPicker.open(root.song.track.id, root.song.track.title, root.song.track.is-video);
                     root.close();
                 }
             }
@@ -65,7 +65,7 @@ export component TrackContextMenu inherits PopupWindow {
                 text: "Copy link";
                 icon-commands: Icons.share;
                 clicked => {
-                    Player.share-track(root.song.track.id);
+                    Player.share-track(root.song.track.id, root.song.track.is-video);
                     root.close();
                 }
             }
@@ -79,7 +79,7 @@ export component TrackContextMenu inherits PopupWindow {
                 }
             }
 
-            MenuItem {
+            if root.song.track.album-id > 0 : MenuItem {
                 text: "Go to album";
                 icon-commands: Icons.albums;
                 icon-viewbox: 640;

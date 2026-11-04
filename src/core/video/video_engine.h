@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace slidal::video {
 
@@ -36,9 +37,10 @@ public:
         std::uint32_t height{0};
         std::uint32_t source_width{0};
         std::uint32_t source_height{0};
-        // Pointer into engine-owned storage; valid until the next render_frame call.
+        // Points into data; data keeps the buffer alive as long as the Frame does.
         const unsigned char *rgba{nullptr};
         std::size_t rgba_size{0};
+        std::shared_ptr<const std::vector<unsigned char>> data;
     };
 
     enum class State { stopped, paused, playing };
@@ -60,6 +62,10 @@ public:
     [[nodiscard]] State state() const;
     [[nodiscard]] bool failed() const;
     [[nodiscard]] std::string error() const;
+    // Adopts the display size for the internal render thread and returns the newest
+    // frame since the previous call, if one is ready. The engine pulls, transfers and
+    // readbacks frames on its own thread, so this never blocks on the GPU and stays
+    // cheap enough for an event-loop timer even while the loop is contended.
     [[nodiscard]] std::optional<Frame> render_frame(std::uint32_t display_width = 0,
                                                     std::uint32_t display_height = 0);
     void set_on_ended(std::function<void()> on_ended);

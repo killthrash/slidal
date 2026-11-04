@@ -18,6 +18,7 @@ public:
 
     void open();
     void set_quality(StreamingQuality quality);
+    void set_video_quality(VideoQuality quality);
     void set_theme_kind(ThemeKind kind);
     void restore_theme();
 

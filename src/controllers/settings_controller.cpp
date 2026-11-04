@@ -30,6 +30,26 @@ StreamingQuality to_ui_quality(tidal::StreamingQuality quality)
     return StreamingQuality::HiResLossless;
 }
 
+VideoQualityTier to_core_video_quality(VideoQuality quality)
+{
+    switch (quality) {
+    case VideoQuality::Best: return VideoQualityTier::best;
+    case VideoQuality::Medium: return VideoQualityTier::medium;
+    case VideoQuality::DataSaver: return VideoQualityTier::data_saver;
+    }
+    return VideoQualityTier::best;
+}
+
+VideoQuality to_ui_video_quality(VideoQualityTier quality)
+{
+    switch (quality) {
+    case VideoQualityTier::best: return VideoQuality::Best;
+    case VideoQualityTier::medium: return VideoQuality::Medium;
+    case VideoQualityTier::data_saver: return VideoQuality::DataSaver;
+    }
+    return VideoQuality::Best;
+}
+
 ThemeId to_theme_id(ThemeKind kind)
 {
     switch (kind) {
@@ -72,6 +92,12 @@ void SettingsController::set_quality(StreamingQuality quality)
     player_.apply_quality_change();
 }
 
+void SettingsController::set_video_quality(VideoQuality quality)
+{
+    settings_.set_video_quality(to_core_video_quality(quality));
+    publish();
+}
+
 void SettingsController::set_theme_kind(ThemeKind kind)
 {
     settings_.set_theme_kind(to_theme_id(kind));
@@ -86,6 +112,8 @@ void SettingsController::publish()
 {
     window_->global<SettingsView>().set_quality(
         to_ui_quality(settings_.get().streaming_quality));
+    window_->global<SettingsView>().set_video_quality(
+        to_ui_video_quality(settings_.get().video_quality));
 }
 
 } // namespace slidal

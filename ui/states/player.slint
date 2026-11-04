@@ -29,7 +29,6 @@ export global Player {
 
     callback play-context([Song], int, PlayContext);
     callback play-context-shuffled([Song], int, PlayContext);
-    callback play-video(string);
     callback toggle-play;
     callback previous;
     callback next;
@@ -38,7 +37,7 @@ export global Player {
     callback toggle-mute;
     callback seek(float);
     callback volume-changed(int);
-    callback share-track(int);
+    callback share-track(int, bool);
     callback play-next(Song);
     callback add-to-queue(Song);
     callback add-songs-to-queue([Song]);

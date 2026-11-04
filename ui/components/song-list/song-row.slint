@@ -64,6 +64,7 @@ export component SongRow inherits Clickable {
     accessible-label:
         root.number + ". " + root.title-text
             + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name)
+            + (root.song.track.is-video ? ", video" : "")
             + ", " + Format.track-duration(root.song.track.duration);
     accessible-action-default => { root.play(); }
 
@@ -147,6 +148,13 @@ export component SongRow inherits Clickable {
                 accessible-role: none;
             }
 
+            if root.song.track.is-video : Badge {
+                icon-commands: Icons.video;
+                icon-viewbox-w: 640;
+                icon-viewbox-h: 640;
+                badge-color: Theme.text-tertiary;
+            }
+
             if root.song.track.is-explicit : Badge {
                 text: "E";
             }
@@ -180,7 +188,11 @@ export component SongRow inherits Clickable {
             preferred-width: 0px;
             min-width: 0px;
             text: root.song.track.album;
-            clicked => { root.open-album(); }
+            clicked => {
+                if (root.song.track.album-id > 0) {
+                    root.open-album();
+                }
+            }
         }
 
         if root.show-date-added : Text {

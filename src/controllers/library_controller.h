@@ -33,6 +33,7 @@ public:
     void remove_song(const std::string &playlist_id, const std::string &item_id);
     void reload_items(const std::string &playlist_id);
     void set_track_favorite(int track_id, bool favorite);
+    void set_video_favorite(int track_id, bool favorite);
     void set_playlist_favorite(const std::string &playlist_id, bool favorite);
     void refresh_favorites();
     void sort_tracks(SongSort column, bool ascending);

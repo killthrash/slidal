@@ -229,9 +229,6 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     });
     nav.on_playlist_deleted([this](const slint::SharedString &id) { forget_playlist(id); });
     nav.on_open_video([this] { open_entry({NavEntry::Video, player_.current_video_id()}, true); });
-    window_->global<Player>().on_play_video([this](const slint::SharedString &id) {
-        play_video_and_open(std::string{id});
-    });
     window_->on_reload_playlist(
         [this]
         {
@@ -274,6 +271,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     library_view.on_toggle_track_favorite([this](int track_id) {
         favorites_.toggle(tidal::fav_kind::track, std::to_string(track_id), favorite_done());
     });
+    library_view.on_toggle_video_favorite([this](int track_id) {
+        favorites_.toggle(tidal::fav_kind::video, std::to_string(track_id), favorite_done());
+    });
     library_view.on_toggle_album_favorite([this] {
         favorites_.toggle(tidal::fav_kind::album,
                           std::string{window_->global<AlbumView>().get_album_id()},
@@ -308,6 +308,14 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 library_.set_track_favorite(*track_id, favorite);
                 library_pages_.set_track_favorite(*track_id, favorite);
                 player_.set_track_favorite(*track_id, favorite);
+                break;
+            }
+            case tidal::fav_kind::video: {
+                const auto track_id = parse_track_id(id);
+                if (!track_id)
+                    return;
+                library_.set_video_favorite(*track_id, favorite);
+                player_.set_track_favorite(*track_id, favorite, true);
                 break;
             }
             case tidal::fav_kind::album:
@@ -348,6 +356,10 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const slint::SharedString &text) {
             library_pages_.set_filter(LibraryPagesController::ViewKind::folder, std::string{text});
         });
+    window_->global<LibraryVideosView>().on_filter_changed(
+        [this](const slint::SharedString &text) {
+            library_pages_.set_filter(LibraryPagesController::ViewKind::videos, std::string{text});
+        });
 
     window_->global<LibraryAlbumsView>().on_sort_requested(
         [this](CollectionSort field) {
@@ -365,6 +377,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](CollectionSort field) {
             library_pages_.set_sort(LibraryPagesController::ViewKind::folder, field);
         });
+    window_->global<LibraryVideosView>().on_sort_requested(
+        [this](CollectionSort field) {
+            library_pages_.set_sort(LibraryPagesController::ViewKind::videos, field);
+        });
+
+    window_->global<SettingsView>().on_video_quality_changed(
+        [this](VideoQuality quality) { settings_.set_video_quality(quality); });
 
     window_->global<SettingsView>().on_quality_changed(
         [this](StreamingQuality quality) { settings_.set_quality(quality); });
@@ -514,7 +533,7 @@ void AppWindowController::dismiss_search()
 
 void AppWindowController::play_video_and_open(std::string id)
 {
-    player_.play_video(id);
+    player_.play_video_solo(id);
     open_entry({NavEntry::Video, std::move(id)}, true);
 }
 

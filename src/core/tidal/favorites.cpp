@@ -14,6 +14,7 @@ std::string_view type_for(fav_kind kind)
 {
     switch (kind) {
     case fav_kind::track: return "tracks";
+    case fav_kind::video: return "videos";
     case fav_kind::album: return "albums";
     case fav_kind::artist: return "artists";
     case fav_kind::playlist: return "playlists";
@@ -25,6 +26,7 @@ Route route_for(fav_kind kind)
 {
     switch (kind) {
     case fav_kind::track: return routes::user_tracks();
+    case fav_kind::video: return routes::user_videos();
     case fav_kind::album: return routes::user_albums();
     case fav_kind::artist: return routes::user_artists();
     case fav_kind::playlist: return routes::user_playlists();
@@ -51,12 +53,13 @@ void FavoritesService::hydrate()
     {
         std::lock_guard lock(mutex_);
         track_ids_.clear();
+        video_ids_.clear();
         album_ids_.clear();
         artist_ids_.clear();
         playlist_ids_.clear();
         pending_pages_ = std::deque<std::pair<fav_kind, std::string>>{
-            {fav_kind::track, {}}, {fav_kind::album, {}}, {fav_kind::artist, {}},
-            {fav_kind::playlist, {}}};
+            {fav_kind::track, {}}, {fav_kind::video, {}}, {fav_kind::album, {}},
+            {fav_kind::artist, {}}, {fav_kind::playlist, {}}};
         hydrating_ = false;
         ++hydrate_generation_;
     }
@@ -67,6 +70,7 @@ void FavoritesService::clear()
 {
     std::lock_guard lock(mutex_);
     track_ids_.clear();
+    video_ids_.clear();
     album_ids_.clear();
     artist_ids_.clear();
     playlist_ids_.clear();
@@ -143,6 +147,7 @@ std::unordered_set<std::string> &FavoritesService::set_for(fav_kind kind)
 {
     switch (kind) {
     case fav_kind::track: return track_ids_;
+    case fav_kind::video: return video_ids_;
     case fav_kind::album: return album_ids_;
     case fav_kind::artist: return artist_ids_;
     case fav_kind::playlist: return playlist_ids_;
@@ -154,6 +159,7 @@ const std::unordered_set<std::string> &FavoritesService::set_for(fav_kind kind) 
 {
     switch (kind) {
     case fav_kind::track: return track_ids_;
+    case fav_kind::video: return video_ids_;
     case fav_kind::album: return album_ids_;
     case fav_kind::artist: return artist_ids_;
     case fav_kind::playlist: return playlist_ids_;

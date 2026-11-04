@@ -28,6 +28,24 @@ std::string_view theme_id_name(ThemeId id)
     return "amber-dark";
 }
 
+std::string_view video_quality_name(VideoQualityTier quality)
+{
+    switch (quality) {
+    case VideoQualityTier::best: return "best";
+    case VideoQualityTier::medium: return "medium";
+    case VideoQualityTier::data_saver: return "data-saver";
+    }
+    return "best";
+}
+
+std::optional<VideoQualityTier> parse_video_quality(std::string_view name)
+{
+    if (name == "best") return VideoQualityTier::best;
+    if (name == "medium") return VideoQualityTier::medium;
+    if (name == "data-saver") return VideoQualityTier::data_saver;
+    return std::nullopt;
+}
+
 std::optional<ThemeId> parse_theme_id(std::string_view name)
 {
     if (name == "amber-dark") return ThemeId::amber_dark;
@@ -77,6 +95,10 @@ void SettingsStore::load()
     if (const auto parsed = tidal::parse_quality(quality))
         settings_.streaming_quality = *parsed;
 
+    const auto video_quality = tidal::json::str(root, "video_quality");
+    if (const auto parsed = parse_video_quality(video_quality))
+        settings_.video_quality = *parsed;
+
     const auto volume = tidal::json::integer(root, "volume", -1);
     if (volume >= 0 && volume <= 100)
         settings_.volume = static_cast<int>(volume);
@@ -98,6 +120,7 @@ void SettingsStore::save() const
     const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
         w.kv("version", k_version);
         w.kv("streaming_quality", tidal::quality_name(settings_.streaming_quality));
+        w.kv("video_quality", video_quality_name(settings_.video_quality));
         w.kv("volume", settings_.volume);
         w.kv("theme_kind", theme_id_name(settings_.theme_kind));
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
@@ -121,6 +144,14 @@ void SettingsStore::set_streaming_quality(tidal::StreamingQuality quality)
     if (quality == settings_.streaming_quality)
         return;
     settings_.streaming_quality = quality;
+    save();
+}
+
+void SettingsStore::set_video_quality(VideoQualityTier quality)
+{
+    if (quality == settings_.video_quality)
+        return;
+    settings_.video_quality = quality;
     save();
 }
 

@@ -9,6 +9,8 @@
 #include <format>
 
 #include <charconv>
+#include <cstdlib>
+#include <vector>
 #include <cstdio>
 #include <sstream>
 
@@ -219,7 +221,8 @@ std::optional<ResolvedVideoManifest> parse_video_manifest(const std::string &bod
     return manifest;
 }
 
-std::optional<std::string> pick_hls_variant(const std::string &playlist)
+std::optional<std::string> pick_hls_variant(
+    const std::string &playlist, std::optional<long> target_bandwidth)
 {
     if (playlist.find("#EXT-X-STREAM-INF") == std::string::npos)
         return std::nullopt;
@@ -241,13 +244,12 @@ std::optional<std::string> pick_hls_variant(const std::string &playlist)
         return -1;
     };
 
-    std::optional<std::string> best;
-    long best_bandwidth = -1;
+    std::vector<std::pair<long, std::string>> variants;
     long pending_bandwidth = -1;
     std::istringstream stream(playlist);
     std::string line;
     while (std::getline(stream, line)) {
-        while (!line.empty() && (line.back() == '' || line.back() == ' '))
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
             line.pop_back();
         if (line.empty())
             continue;
@@ -257,13 +259,24 @@ std::optional<std::string> pick_hls_variant(const std::string &playlist)
         }
         if (line.starts_with('#'))
             continue;
-        if (pending_bandwidth > best_bandwidth) {
-            best_bandwidth = pending_bandwidth;
-            best = line;
-        }
+        if (pending_bandwidth >= 0)
+            variants.emplace_back(pending_bandwidth, line);
         pending_bandwidth = -1;
     }
-    return best;
+    if (variants.empty())
+        return std::nullopt;
+
+    const auto *best = &variants.front();
+    for (const auto &variant : variants) {
+        if (target_bandwidth) {
+            if (std::labs(variant.first - *target_bandwidth)
+                < std::labs(best->first - *target_bandwidth))
+                best = &variant;
+        } else if (variant.first > best->first) {
+            best = &variant;
+        }
+    }
+    return best->second;
 }
 
 std::optional<ResolvedTrack> parse_playback_info(const std::string &body)

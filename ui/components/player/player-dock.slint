@@ -109,7 +109,7 @@ export component PlayerDock inherits Rectangle {
                     width: 100%;
                     height: 100%;
                     pointer-event(event) => {
-                        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track && !Player.is-video) {
+                        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track) {
                             root.menu-x = Math.max(0px, Math.min(
                                 info-touch.absolute-position.x + info-touch.mouse-x - root.absolute-position.x,
                                 root.width - root.menu-width));
@@ -162,12 +162,18 @@ export component PlayerDock inherits Rectangle {
                         }
                     }
 
-                    if !Player.is-video : favorite-button := IconButton {
+                    if Player.has-track : favorite-button := IconButton {
                         compact: true;
                         icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
                         label: Player.is-favorite ? "Remove from favorites" : "Add to favorites";
                         is-active: Player.is-favorite;
-                        clicked => { Library.toggle-track-favorite(Player.current-track.id); }
+                        clicked => {
+                            if (Player.current-track.is-video) {
+                                Library.toggle-video-favorite(Player.current-track.id);
+                            } else {
+                                Library.toggle-track-favorite(Player.current-track.id);
+                            }
+                        }
                     }
                 }
             }
@@ -213,7 +219,7 @@ export component PlayerDock inherits Rectangle {
                 label: "Copy link to track";
                 clicked => {
                     if (Player.has-track) {
-                        Player.share-track(Player.current-track.id);
+                        Player.share-track(Player.current-track.id, Player.current-track.is-video);
                     }
                 }
             }

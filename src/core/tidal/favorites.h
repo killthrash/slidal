@@ -14,7 +14,7 @@
 
 namespace slidal::tidal {
 
-enum class fav_kind { track, album, artist, playlist };
+enum class fav_kind { track, video, album, artist, playlist };
 
 class FavoritesService {
 public:
@@ -48,6 +48,7 @@ private:
     TidalClient &client_;
     mutable std::mutex mutex_;
     std::unordered_set<std::string> track_ids_;
+    std::unordered_set<std::string> video_ids_;
     std::unordered_set<std::string> album_ids_;
     std::unordered_set<std::string> artist_ids_;
     std::unordered_set<std::string> playlist_ids_;

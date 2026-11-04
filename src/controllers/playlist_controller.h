@@ -26,7 +26,7 @@ public:
     void move_to_folder(std::string playlist_id, std::string folder_id);
     void remove_from_folder(std::string playlist_id, std::string folder_id);
     void clear();
-    void open_playlist_picker(int track_id, std::string title);
+    void open_playlist_picker(int track_id, std::string title, bool is_video);
     void choose_playlist(std::string playlist_id);
     void remove_track(int track_id, std::string item_id);
 
@@ -37,7 +37,8 @@ private:
     void open_join_dialog();
     void join_with_code(std::string code);
     void fetch_picker_page(std::uint64_t generation, std::string cursor);
-    void add_track_to_playlist(std::string playlist_id, int track_id, bool allow_duplicates);
+    void add_track_to_playlist(std::string playlist_id, int track_id, bool allow_duplicates,
+                               bool is_video);
     void confirm_duplicate_add();
     void handle_confirm();
     void confirm_editor();
@@ -78,6 +79,7 @@ private:
     std::shared_ptr<slint::VectorModel<PlaylistRef>> picker_model_;
     std::string duplicate_playlist_id_;
     int duplicate_track_id_{0};
+    bool duplicate_is_video_{false};
     tidal::PlaylistShare invite_share_;
     std::string invite_playlist_id_;
 };

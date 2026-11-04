@@ -75,7 +75,8 @@ export component Sidebar inherits Rectangle {
             title: "Library";
             rail-enabled: false;
             is-selected: Navigation.page == NavPage.library-tracks || Navigation.page == NavPage.library-albums
-                            || Navigation.page == NavPage.library-profiles || Navigation.page == NavPage.library-playlists;
+                            || Navigation.page == NavPage.library-profiles || Navigation.page == NavPage.library-playlists
+                            || Navigation.page == NavPage.library-videos;
             icon-commands: Icons.library;
             compact: root.collapsed;
             show-chevron: !root.collapsed;

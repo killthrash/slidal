@@ -120,7 +120,7 @@ export component QueuePanelView inherits PopupPanel {
                             vertical-alignment: center;
                         }
 
-                        Text {
+                        if Player.queue-context.title != "" : Text {
                             text: "from";
                             y: (parent.height - self.height) / 2;
                             font-size: Theme.small-size;
@@ -128,7 +128,7 @@ export component QueuePanelView inherits PopupPanel {
                             vertical-alignment: center;
                         }
 
-                        ContextLink {
+                        if Player.queue-context.title != "" : ContextLink {
                             y: (parent.height - self.height) / 2;
                             open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                         }

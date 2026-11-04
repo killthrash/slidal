@@ -23,7 +23,7 @@ namespace slidal {
 
 class LibraryPagesController {
 public:
-    enum class ViewKind : std::size_t { albums, profiles, playlists, folder };
+    enum class ViewKind : std::size_t { albums, profiles, playlists, folder, videos };
 
     LibraryPagesController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                            CoverLoader &covers, std::shared_ptr<const TextCollator> collator,
@@ -86,7 +86,7 @@ private:
     CoverLoader &covers_;
     std::shared_ptr<const TextCollator> collator_;
     slint::ComponentHandle<AppWindow> window_;
-    std::array<CardView, 4> views_;
+    std::array<CardView, 5> views_;
     std::string folder_id_;
     std::uint64_t tracks_generation_{0};
     std::shared_ptr<SongSortState> tracks_sort_;

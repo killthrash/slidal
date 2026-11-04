@@ -82,6 +82,8 @@ void with_card_global(slint::ComponentHandle<AppWindow> &window,
         fn(window->global<LibraryProfilesView>());
     else if (kind == LibraryPagesController::ViewKind::folder)
         fn(window->global<LibraryFolderView>());
+    else if (kind == LibraryPagesController::ViewKind::videos)
+        fn(window->global<LibraryVideosView>());
     else
         fn(window->global<LibraryPlaylistsView>());
 }
@@ -108,6 +110,7 @@ void LibraryPagesController::open(LibrarySection section)
     case LibrarySection::Albums: open_card_view(ViewKind::albums, NavPage::LibraryAlbums); break;
     case LibrarySection::Profiles: open_card_view(ViewKind::profiles, NavPage::LibraryProfiles); break;
     case LibrarySection::Playlists: open_playlists(); break;
+    case LibrarySection::Videos: open_card_view(ViewKind::videos, NavPage::LibraryVideos); break;
     }
 }
 
@@ -231,19 +234,37 @@ void LibraryPagesController::open_card_view(ViewKind kind, NavPage page)
 void LibraryPagesController::fetch_cards_page(
     ViewKind kind, std::string cursor, std::shared_ptr<std::vector<tidal::MediaCard>> accumulated)
 {
-    const bool albums = kind == ViewKind::albums;
-    tidal::Params params = {
-        {"include", albums ? "items, items.coverArt, items.artists" : "items, items.profileArt"},
-    };
+    tidal::Route route;
+    tidal::Params params;
+    std::optional<tidal::MediaCardPage> (*parse)(simdjson::dom::element);
+
+    switch (kind) {
+    case ViewKind::albums:
+        route = tidal::routes::user_albums();
+        params = {{"include", "items, items.coverArt, items.artists"}};
+        parse   = &tidal::parse_collection_albums;
+        break;
+    case ViewKind::videos:
+        route = tidal::routes::user_videos();
+        params = {{"include", "items, items.thumbnailArt"}};
+        parse   = &tidal::parse_collection_videos;
+        break;
+    case ViewKind::profiles:
+        route = tidal::routes::user_artists();
+        params = {{"include", "items, items.profileArt"}};
+        parse   = &tidal::parse_collection_artists;
+        break;
+    case ViewKind::playlists:
+    case ViewKind::folder:
+        return;
+    }
+
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
 
     const std::uint64_t generation = view_for(kind).generation;
-    auto parse = albums ? &tidal::parse_collection_albums : &tidal::parse_collection_artists;
 
-    client_.get_json<tidal::MediaCardPage>(
-        albums ? tidal::routes::user_albums() : tidal::routes::user_artists(), std::move(params),
-        parse,
+    client_.get_json<tidal::MediaCardPage>(std::move(route), std::move(params), parse,
         [this, kind, generation, accumulated](tidal::MediaCardPage page)
         {
             if (generation != view_for(kind).generation)
