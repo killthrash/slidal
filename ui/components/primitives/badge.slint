@@ -9,14 +9,18 @@ export component Badge inherits Rectangle {
     in property <length> badge-height: Theme.icon-sm;
     in property <bool> bordered: true;
     in property <color> badge-color: Theme.text-tertiary;
+    in property <bool> auto-width: false;
 
-    width: root.badge-width;
+    width: root.auto-width && root.text != ""
+        ? badge-text.preferred-width + 2 * Theme.spacing-xs
+        : root.badge-width;
     height: root.badge-height;
     border-width: root.bordered ? 1px : 0px;
     border-color: Theme.border;
     border-radius: Theme.radius-s;
 
-    if root.text != "" : Text {
+    badge-text := Text {
+        visible: root.text != "";
         width: 100%;
         height: 100%;
         text: root.text;

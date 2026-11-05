@@ -5,7 +5,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstddef>
+#include <cstdio>
+#include <format>
 #include <iterator>
 #include <memory>
 #include <unordered_set>
@@ -52,6 +55,28 @@ std::string title_base_raw(std::string_view title)
 std::string title_base(std::string_view title)
 {
     return normalized(title_base_raw(title));
+}
+
+std::string unreleased_label(const std::string &release_date)
+{
+    if (release_date.size() != 10)
+        return {};
+    int year  = 0;
+    int month = 0;
+    int day   = 0;
+    if (std::sscanf(release_date.c_str(), "%d-%d-%d", &year, &month, &day) != 3)
+        return {};
+    const std::chrono::year_month_day released{
+        std::chrono::year{year}, std::chrono::month{static_cast<unsigned>(month)},
+        std::chrono::day{static_cast<unsigned>(day)}};
+    if (!released.ok())
+        return {};
+    const std::chrono::year_month_day today{std::chrono::floor<std::chrono::days>(
+        local_time_or_utc(std::chrono::floor<std::chrono::seconds>(
+            std::chrono::system_clock::now())))};
+    if (released <= today)
+        return {};
+    return "Out " + format_ymd(released);
 }
 
 } // namespace
@@ -120,6 +145,7 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
     view.set_duration_seconds(total_duration);
     view.set_disc_count(detail.album.number_of_volumes);
     view.set_release_date(slint::SharedString{detail.album.release_date});
+    view.set_unreleased_label(slint::SharedString{unreleased_label(detail.album.release_date)});
     view.set_copyright(slint::SharedString{detail.album.copyright});
     view.set_label(slint::SharedString{detail.label});
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::album, detail.album.id));

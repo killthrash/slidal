@@ -1,4 +1,5 @@
 import { Theme } from "../../theme.slint";
+import { Badge } from "../primitives/badge.slint";
 import { CoverArt } from "cover-art.slint";
 
 export component DetailHeader inherits HorizontalLayout {
@@ -6,6 +7,7 @@ export component DetailHeader inherits HorizontalLayout {
     in property <bool> round: false;
     in property <string> icon: "";
     in property <string> eyebrow: "";
+    in property <string> eyebrow-badge: "";
     in property <string> title;
 
     spacing: Theme.spacing-lg;
@@ -25,12 +27,24 @@ export component DetailHeader inherits HorizontalLayout {
         spacing: Theme.spacing-sm;
         alignment: center;
 
-        if root.eyebrow != "" : Text {
-            text: root.eyebrow;
-            font-size: Theme.caption-size;
-            font-weight: Theme.font-weight-semibold;
-            color: Theme.text-tertiary;
-            accessible-role: none;
+        if root.eyebrow != "" || root.eyebrow-badge != "" : HorizontalLayout {
+            alignment: start;
+            spacing: Theme.spacing-xs;
+
+            if root.eyebrow != "" : Text {
+                text: root.eyebrow;
+                font-size: Theme.caption-size;
+                font-weight: Theme.font-weight-semibold;
+                color: Theme.text-tertiary;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+
+            if root.eyebrow-badge != "" : Badge {
+                text: root.eyebrow-badge;
+                auto-width: true;
+                badge-color: Theme.text-secondary;
+            }
         }
 
         Text {

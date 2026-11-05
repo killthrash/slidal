@@ -49,11 +49,15 @@ local_time_or_utc(std::chrono::sys_seconds instant)
     }
 }
 
+inline std::string format_ymd(const std::chrono::year_month_day &date)
+{
+    return std::format("{:%b} {}, {:%Y}", date, static_cast<unsigned>(date.day()), date);
+}
+
 inline std::string format_added_date(std::int64_t unix_seconds)
 {
     const auto local = local_time_or_utc(std::chrono::sys_seconds{std::chrono::seconds{unix_seconds}});
-    const std::chrono::year_month_day date{std::chrono::floor<std::chrono::days>(local)};
-    return std::format("{:%b} {}, {:%Y}", date, static_cast<unsigned>(date.day()), date);
+    return format_ymd(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(local)});
 }
 
 inline Song to_song(const tidal::Track &track, bool favorited = false)
