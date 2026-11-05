@@ -5,6 +5,7 @@
 #include "controllers/cover_loader.h"
 #include "core/audio/audio_engine.h"
 #include "core/dispatch.h"
+#include "core/media/media_controls.h"
 #include "core/settings/settings_store.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
@@ -81,6 +82,11 @@ private:
     void on_engine_error(std::string message);
     void handle_playback_failure(std::string reason, bool skip);
     void apply_track(const Track &track, std::uint64_t generation);
+    void ensure_media_controls();
+    void update_media_metadata(const Track &track);
+    void push_media_metadata(std::vector<std::byte> thumbnail);
+    void push_media_position();
+    void update_media_status();
     void on_finished();
     void on_advanced();
     void tick();
@@ -123,6 +129,9 @@ private:
     std::function<void(std::int64_t)> position_sink_;
     std::function<void(int)> track_sink_;
     std::function<void(const std::string &)> video_page_sink_;
+    std::unique_ptr<media::MediaControls> media_controls_;
+    media::MediaMetadata media_metadata_;
+    std::optional<media::PlaybackStatus> media_status_;
     int consecutive_failures_{0};
     std::optional<std::size_t> prefetched_index_;
     bool prefetch_in_flight_{false};

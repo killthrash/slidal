@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <fstream>
 #include <numeric>
 #include <string>
 #include <unordered_map>
@@ -101,6 +102,33 @@ std::string title_line(const Track &track)
     if (!version.empty())
         title += " (" + version + ")";
     return title;
+}
+
+std::string artist_line(const Track &track)
+{
+    std::string result;
+    for (int i = 0; i < static_cast<int>(track.artists->row_count()); ++i) {
+        if (const auto artist = track.artists->row_data(static_cast<std::size_t>(i))) {
+            if (!result.empty())
+                result += ", ";
+            result += std::string{artist->name};
+        }
+    }
+    return result;
+}
+
+std::vector<std::byte> file_bytes(const std::string &path)
+{
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    const std::streamsize size = static_cast<std::streamsize>(file.tellg());
+    if (size <= 0)
+        return {};
+    file.seekg(0, std::ios::beg);
+    std::vector<std::byte> bytes(static_cast<std::size_t>(size));
+    file.read(reinterpret_cast<char *>(bytes.data()), size);
+    if (!file)
+        return {};
+    return bytes;
 }
 
 Track ui_track(const tidal::Track &track)
@@ -210,12 +238,14 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                     clamped * static_cast<float>(video_engine_.duration_ms())));
                 window_->global<Player>().set_progress(clamped);
                 tick();
+                push_media_position();
                 return;
             }
             engine_.seek_ms(static_cast<std::uint64_t>(
                 clamped * static_cast<float>(engine_.duration_ms())));
             window_->global<Player>().set_progress(clamped);
             tick();
+            push_media_position();
         });
     player.on_volume_changed(
         [this](int volume)
@@ -832,6 +862,7 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
     player.set_error(slint::SharedString{});
     player.set_progress(0);
     pending_quality_label_.clear();
+    update_media_metadata(track);
 
     const std::string url{track.cover_url};
     if (url.empty()) {
@@ -847,6 +878,138 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
                            if (generation_ == generation)
                                window_->global<Player>().set_cover(image);
                        });
+    covers_.when_path_ready(url,
+                            [this, generation](const std::string &path)
+                            {
+                                if (generation_ == generation)
+                                    push_media_metadata(file_bytes(path));
+                            });
+}
+
+void PlayerController::ensure_media_controls()
+{
+    if (media_controls_)
+        return;
+    if (!window_->window().win32_hwnd())
+        return;
+
+    media::MediaControlsSink sink;
+    sink.play = [this]
+    {
+        dispatch_to_ui(
+            [this]
+            {
+                if (video_active_) {
+                    if (video_engine_.state() != video::VideoEngine::State::playing)
+                        video_engine_.play();
+                    return;
+                }
+                if (engine_.state() != audio::AudioEngine::State::playing)
+                    engine_.play();
+            });
+    };
+    sink.pause = [this]
+    {
+        dispatch_to_ui(
+            [this]
+            {
+                if (video_active_) {
+                    if (video_engine_.state() == video::VideoEngine::State::playing)
+                        video_engine_.pause();
+                    return;
+                }
+                if (engine_.state() == audio::AudioEngine::State::playing)
+                    engine_.pause();
+            });
+    };
+    sink.toggle = [this]
+    {
+        dispatch_to_ui(
+            [this]
+            {
+                if (video_active_) {
+                    if (video_engine_.state() == video::VideoEngine::State::playing)
+                        video_engine_.pause();
+                    else
+                        video_engine_.play();
+                    return;
+                }
+                if (engine_.state() == audio::AudioEngine::State::playing)
+                    engine_.pause();
+                else
+                    engine_.play();
+            });
+    };
+    sink.next = [this] { dispatch_to_ui([this] { if (!video_active_) skip_forward(); }); };
+    sink.previous = [this] { dispatch_to_ui([this] { if (!video_active_) go_back(); }); };
+    sink.seek_ms = [this](std::int64_t position)
+    {
+        dispatch_to_ui(
+            [this, position]
+            {
+                if (video_active_)
+                    video_engine_.seek_ms(static_cast<std::uint64_t>(position));
+                else
+                    engine_.seek_ms(static_cast<std::uint64_t>(position));
+                tick();
+                push_media_position();
+            });
+    };
+
+    media_controls_ = media::MediaControls::create(window_->window().win32_hwnd(), sink);
+}
+
+void PlayerController::update_media_metadata(const Track &track)
+{
+    ensure_media_controls();
+    media_metadata_.title = title_line(track);
+    media_metadata_.artist = artist_line(track);
+    media_metadata_.album = std::string{track.album};
+    media_metadata_.duration_ms = static_cast<std::uint64_t>(track.duration) * 1000;
+    media_metadata_.thumbnail.clear();
+    if (media_controls_)
+        media_controls_->set_metadata(media_metadata_);
+    media_status_.reset();
+    update_media_status();
+}
+
+void PlayerController::push_media_metadata(std::vector<std::byte> thumbnail)
+{
+    if (!media_controls_)
+        return;
+    media_metadata_.thumbnail = std::move(thumbnail);
+    media_controls_->set_metadata(media_metadata_);
+}
+
+void PlayerController::push_media_position()
+{
+    if (!media_controls_)
+        return;
+    const std::uint64_t duration =
+        video_active_ ? video_engine_.duration_ms() : engine_.duration_ms();
+    const std::uint64_t position =
+        video_active_ ? video_engine_.position_ms() : engine_.position_ms();
+    media_controls_->set_position(position, duration);
+}
+
+void PlayerController::update_media_status()
+{
+    if (!media_controls_)
+        return;
+    const media::PlaybackStatus status =
+        video_active_ ? (video_engine_.state() == video::VideoEngine::State::playing
+                             ? media::PlaybackStatus::playing
+                             : media::PlaybackStatus::paused)
+                      : (engine_.state() == audio::AudioEngine::State::playing
+                             ? media::PlaybackStatus::playing
+                             : engine_.state() == audio::AudioEngine::State::stopped
+                                   ? media::PlaybackStatus::stopped
+                                   : media::PlaybackStatus::paused);
+    if (media_status_ == status)
+        return;
+    media_status_ = status;
+    media_controls_->set_status(status);
+    push_media_position();
 }
 
 void PlayerController::on_finished()
@@ -918,6 +1081,7 @@ void PlayerController::tick()
                                              0.0f, 1.0f)
                                 : 0.0f);
         player.set_is_playing(video_engine_.state() == video::VideoEngine::State::playing);
+        update_media_status();
         return;
     }
     if (engine_.state() == audio::AudioEngine::State::playing
@@ -931,6 +1095,7 @@ void PlayerController::tick()
                                          0.0f, 1.0f)
                             : 0.0f);
     player.set_is_playing(engine_.state() == audio::AudioEngine::State::playing);
+    update_media_status();
 
     if (position_sink_)
         position_sink_(static_cast<std::int64_t>(position));
@@ -1153,6 +1318,12 @@ void PlayerController::fetch_video_info(const std::string &video_id, std::uint64
                                    if (generation_ == generation)
                                        window_->global<Player>().set_cover(image);
                                });
+            covers_.when_path_ready(thumb,
+                                    [this, generation](const std::string &path)
+                                    {
+                                        if (generation_ == generation)
+                                            push_media_metadata(file_bytes(path));
+                                    });
         },
         [](tidal::Error) {});
 }
@@ -1321,6 +1492,13 @@ void PlayerController::sign_out_reset()
     player.set_is_favorite(false);
     player.set_progress(0);
     player.set_error(slint::SharedString{});
+
+    if (media_controls_) {
+        media_controls_->set_status(media::PlaybackStatus::stopped);
+        media_metadata_ = {};
+        media_controls_->set_metadata(media_metadata_);
+    }
+    media_status_.reset();
 }
 
 void PlayerController::refresh_favorite()

@@ -187,8 +187,8 @@ target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer cpr::cpr ada si
 
 # On Windows, copy the Slint DLL next to the application binary so that it's found.
 if (WIN32)
-    target_sources(slidal PRIVATE src/core/text_collation_win.cpp src/core/file_picker_win.cpp)
-    target_link_libraries(slidal PRIVATE comctl32 shell32)
+    target_sources(slidal PRIVATE src/core/text_collation_win.cpp src/core/file_picker_win.cpp src/core/media/media_controls_win.cpp)
+    target_link_libraries(slidal PRIVATE comctl32 shell32 windowsapp)
     add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:slidal> $<TARGET_FILE_DIR:slidal> COMMAND_EXPAND_LISTS)
 endif()
 
