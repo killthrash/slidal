@@ -63,6 +63,9 @@ bool AudioEngine::init_device()
 
 void AudioEngine::ensure_device_running(std::stop_token stop)
 {
+    if (suspended_.load(std::memory_order_relaxed))
+        return;
+
     if (ma_device_get_state(&device_) == ma_device_state_started)
         return;
 
@@ -199,6 +202,27 @@ void AudioEngine::seek_ms(std::uint64_t milliseconds)
         commands_.push_back(Command{Command::Kind::seek, nullptr, false, milliseconds});
     }
     command_cv_.notify_one();
+}
+
+void AudioEngine::suspend()
+{
+    std::shared_ptr<std::promise<void>> done;
+    {
+        std::lock_guard lock(command_mutex_);
+        if (stopped_.load(std::memory_order_relaxed)
+            || suspended_.exchange(true, std::memory_order_relaxed))
+            return;
+        done = std::make_shared<std::promise<void>>();
+        commands_.push_back(Command{Command::Kind::suspend, nullptr, false, 0, done});
+    }
+    command_cv_.notify_all();
+    done->get_future().get();
+}
+
+void AudioEngine::resume()
+{
+    if (suspended_.exchange(false, std::memory_order_relaxed))
+        command_cv_.notify_all();
 }
 
 void AudioEngine::set_volume(float volume)
@@ -394,16 +418,20 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
         if (command.play) {
             const std::uint64_t target_gen = rb_.generation();
             while (rb_.observed_generation() < target_gen
-                   && !stopped_.load(std::memory_order_relaxed))
+                   && !stopped_.load(std::memory_order_relaxed)
+                   && !suspended_.load(std::memory_order_relaxed)
+                   && ma_device_get_state(&device_) == ma_device_state_started)
                 std::this_thread::sleep_for(std::chrono::microseconds(100));
             constexpr std::size_t k_start_buffer_frames = 9600;
             prebuffering_ = true;
             while (!decode_done_ && !failed_
                    && !stopped_.load(std::memory_order_relaxed)
+                   && !suspended_.load(std::memory_order_relaxed)
                    && rb_.available_read() < k_start_buffer_frames)
                 decode_chunk();
             prebuffering_ = false;
-            if (!failed_ && !stopped_.load(std::memory_order_relaxed))
+            if (!failed_ && !stopped_.load(std::memory_order_relaxed)
+                && !suspended_.load(std::memory_order_relaxed))
                 state_.store(State::playing, std::memory_order_relaxed);
         }
         return;
@@ -430,6 +458,13 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
         state_.store(State::stopped, std::memory_order_relaxed);
         flush_ring();
         consumed_.store(0, std::memory_order_relaxed);
+        return;
+    }
+    case Command::Kind::suspend: {
+        if (ma_device_get_state(&device_) != ma_device_state_uninitialized)
+            ma_device_uninit(&device_);
+        if (command.done)
+            command.done->set_value();
         return;
     }
     case Command::Kind::seek: {
@@ -635,7 +670,12 @@ void AudioEngine::run(std::stop_token stop)
                 return rb_.available_read() + out_capacity <= ring_capacity_;
             });
             if (stopped_.load(std::memory_order_relaxed) || stop.stop_requested())
+            {
+                for (auto &queued : commands_)
+                    if (queued.done)
+                        queued.done->set_value();
                 return;
+            }
             if (!commands_.empty()) {
                 command = std::move(commands_.front());
                 commands_.pop_front();
@@ -646,7 +686,10 @@ void AudioEngine::run(std::stop_token stop)
         }
 
         if (has_command)
+        {
+            ensure_device_running(stop);
             execute(std::move(command), on_error);
+        }
 
         decode_chunk();
         begin_splice();

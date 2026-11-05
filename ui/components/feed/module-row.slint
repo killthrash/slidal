@@ -36,6 +36,7 @@ export component ModuleRow inherits Clickable {
     border-color: root.has-focus ? Theme.accent-dim : transparent;
     border-radius: Theme.radius-m;
     background: root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
+    animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
     accessible-label: root.item.kind == MediaKind.track

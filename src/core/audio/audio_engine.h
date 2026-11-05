@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <deque>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <stop_token>
@@ -35,6 +36,8 @@ public:
     void stop();
     void seek_ms(std::uint64_t milliseconds);
     void set_volume(float volume);
+    void suspend();
+    void resume();
 
     [[nodiscard]] std::uint64_t position_ms() const;
     [[nodiscard]] std::uint64_t duration_ms() const
@@ -50,10 +53,11 @@ public:
 
 private:
     struct Command {
-        enum class Kind { load, play, pause, stop, seek } kind;
+        enum class Kind { load, play, pause, stop, seek, suspend } kind;
         std::unique_ptr<AudioDecoder> decoder;
         bool play{false};
         std::uint64_t target_ms{0};
+        std::shared_ptr<std::promise<void>> done;
     };
 
     static void render_trampoline(ma_device *device, void *output, const void *input,
@@ -95,6 +99,7 @@ private:
     std::condition_variable_any command_cv_;
     std::deque<Command> commands_;
     std::atomic<bool> stopped_{false};
+    std::atomic<bool> suspended_{false};
 
     std::unique_ptr<AudioDecoder> decoder_;
     std::unique_ptr<AudioDecoder> pending_next_;

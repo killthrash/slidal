@@ -39,15 +39,17 @@ public:
     void refresh_favorite();
     void set_position_sink(std::function<void(std::int64_t)> sink);
     void set_track_sink(std::function<void(int)> sink);
+    void set_video_page_sink(std::function<void(const std::string &)> sink);
     void apply_quality_change();
     void sign_out_reset();
 
 private:
     void play_context(std::shared_ptr<slint::Model<Song>> songs, int index, bool shuffled_request,
                       const PlayContext &context);
-    void play_queue_index(int position);
+    void play_queue_index(int position, bool open_video_page = true);
     void play_history(int position);
     void start_track(const Track &track);
+    void notify_video_page(const Track &track);
     void begin_track_from_queue_front();
     void refill_context();
     void remove_context_track(int track_id);
@@ -120,6 +122,7 @@ private:
     std::uint64_t playing_generation_{0};
     std::function<void(std::int64_t)> position_sink_;
     std::function<void(int)> track_sink_;
+    std::function<void(const std::string &)> video_page_sink_;
     int consecutive_failures_{0};
     std::optional<std::size_t> prefetched_index_;
     bool prefetch_in_flight_{false};

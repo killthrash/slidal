@@ -373,6 +373,7 @@ void PlayerController::play_context(std::shared_ptr<slint::Model<Song>> songs, i
     rebuild_queue_model();
     player.set_queue_context(context);
     start_track(tracks[start_index]);
+    notify_video_page(tracks[start_index]);
 }
 
 void PlayerController::play_track(const tidal::Track &track)
@@ -390,7 +391,7 @@ void PlayerController::play_track(const tidal::Track &track)
     start_track(ui_track(track));
 }
 
-void PlayerController::play_queue_index(int position)
+void PlayerController::play_queue_index(int position, bool open_video_page)
 {
     if (position < 0 || static_cast<std::size_t>(position) >= queue_.size())
         return;
@@ -408,6 +409,8 @@ void PlayerController::play_queue_index(int position)
     if (has_current())
         push_history(current_track());
     start_track(track);
+    if (open_video_page)
+        notify_video_page(track);
 }
 
 void PlayerController::play_history(int position)
@@ -422,6 +425,7 @@ void PlayerController::play_history(int position)
     if (has_current() && current_track().id != track.id)
         push_history(current_track());
     start_track(track);
+    notify_video_page(track);
 }
 
 void PlayerController::start_track(const Track &track)
@@ -519,7 +523,7 @@ void PlayerController::skip_forward()
         else
             return;
     }
-    play_queue_index(0);
+    play_queue_index(0, false);
 }
 
 void PlayerController::queue_remove(int position)
@@ -746,6 +750,7 @@ void PlayerController::on_playback_info(std::string body, int track_id,
     playing_generation_ = generation;
     pending_quality_label_.clear();
     window_->global<Player>().set_quality_label(slint::SharedString{label});
+    engine_.resume();
     engine_.load(std::move(decoder), true);
 }
 
@@ -954,6 +959,17 @@ void PlayerController::set_track_sink(std::function<void(int)> sink)
     track_sink_ = std::move(sink);
 }
 
+void PlayerController::set_video_page_sink(std::function<void(const std::string &)> sink)
+{
+    video_page_sink_ = std::move(sink);
+}
+
+void PlayerController::notify_video_page(const Track &track)
+{
+    if (track.is_video && video_page_sink_)
+        video_page_sink_(std::to_string(track.id));
+}
+
 void PlayerController::set_track_favorite(int track_id, bool favorite, bool is_video)
 {
     const auto &current = window_->global<Player>().get_current_track();
@@ -991,6 +1007,7 @@ void PlayerController::play_video(std::string video_id)
     playing_generation_ = generation_;
     invalidate_prefetch();
     engine_.stop();
+    engine_.suspend();
     video_frame_timer_.stop();
     video_engine_.pause();
     last_pip_frame_ = {};

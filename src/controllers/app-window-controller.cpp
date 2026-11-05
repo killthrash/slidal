@@ -177,6 +177,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
 {
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
     player_.set_track_sink([this](int track_id) { lyrics_.on_track_changed(track_id); });
+    player_.set_video_page_sink(
+        [this](const std::string &id) { open_entry({NavEntry::Video, id}, true); });
 
     window_->on_open_login([this]() { sign_in(); });
     window_->on_open_profile([this]() { open_profile(); });
