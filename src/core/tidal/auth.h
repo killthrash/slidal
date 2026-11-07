@@ -38,7 +38,14 @@ struct Tokens {
                                                   std::string_view redirect_uri,
                                                   std::string_view scope);
 
-[[nodiscard]] std::optional<Tokens> refresh_access_token(std::string_view refresh_token,
-                                                         std::string_view client_id);
+enum class TokenRequestStatus { ok, revoked, transport, failed };
+
+struct TokenRefreshResult {
+    std::optional<Tokens> tokens;
+    TokenRequestStatus status{TokenRequestStatus::transport};
+};
+
+[[nodiscard]] TokenRefreshResult refresh_access_token(std::string_view refresh_token,
+                                                      std::string_view client_id);
 
 } // namespace slidal::tidal

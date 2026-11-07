@@ -23,6 +23,7 @@ public:
     DynamicFeedLoader(tidal::TidalClient &client, CoverLoader &covers, std::string page_type);
 
     void load(ModulesReady on_ready, Failed on_error);
+    void clear();
 
 private:
     struct Load {
@@ -37,13 +38,14 @@ private:
     void fetch_missing_items(const std::shared_ptr<Load> &load);
     void settle(const std::shared_ptr<Load> &load);
     [[nodiscard]] std::shared_ptr<slint::VectorModel<HomeModuleRef>>
-    build_modules(const std::vector<tidal::DynamicModule> &modules, std::uint64_t generation);
+    build_modules(const Load &load);
 
     tidal::TidalClient &client_;
     CoverLoader &covers_;
     std::string page_type_;
     std::string refresh_seed_;
     std::uint64_t generation_{0};
+    std::shared_ptr<slint::Model<HomeModuleRef>> cached_;
 };
 
 } // namespace slidal

@@ -5,11 +5,13 @@
 #include <cpr/cpr.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstring>
-#include <stdexcept>
 
 namespace slidal::audio {
+
+using namespace std::chrono_literals;
 
 namespace {
 
@@ -17,7 +19,8 @@ constexpr std::uint64_t k_chunk_bytes = 1024 * 1024;
 // ponytail: fixed 8 MiB look-ahead; raise if long-range scrubs feel network-bound.
 constexpr std::uint64_t k_read_ahead_bytes = 8ull * 1024 * 1024;
 constexpr std::uint64_t k_retain_bytes = 1024 * 1024;
-constexpr int k_max_fetch_attempts = 5;
+constexpr int k_max_fetch_attempts = 3;
+constexpr auto k_read_wait = 500ms;
 constexpr std::string_view k_range_user_agent = "TIDAL_NATIVE_PLAYER/WIN/3.1.4.221";
 
 void advance_counter(std::array<unsigned char, 16> &counter, std::uint64_t blocks)
@@ -126,6 +129,7 @@ void HttpStream::stop()
         std::lock_guard lock(mutex_);
         stopped_ = true;
     }
+    abort_.store(true, std::memory_order_relaxed);
     cv_.notify_all();
 }
 
@@ -193,7 +197,7 @@ std::size_t HttpStream::read_at(std::uint64_t offset, unsigned char *destination
         ensure_window(offset);
         read_frontier_ = std::max(read_frontier_, offset);
         cv_.notify_all();
-        cv_.wait(lock);
+        cv_.wait_for(lock, k_read_wait);
     }
 
     const std::size_t start = static_cast<std::size_t>(offset - buffer_begin_);
@@ -237,8 +241,12 @@ void HttpStream::run()
     session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::disabled}});
     session.SetHeader(cpr::Header{{"User-Agent", std::string{k_range_user_agent}}});
     session.SetUrl(cpr::Url{url_});
-    session.SetTimeout(cpr::Timeout{60000});
+    session.SetTimeout(cpr::Timeout{20000});
     session.SetConnectTimeout(cpr::ConnectTimeout{15000});
+    session.SetProgressCallback(cpr::ProgressCallback{
+        [this](cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t,
+               intptr_t)
+        { return !abort_.load(std::memory_order_relaxed); }});
 
     const auto can_fetch = [this]
     {
@@ -263,13 +271,16 @@ void HttpStream::run()
 
         cpr::Response response;
         for (int attempt = 0; attempt < k_max_fetch_attempts; ++attempt) {
+            if (abort_.load(std::memory_order_relaxed))
+                break;
             session.SetHeader(cpr::Header{
                 {"User-Agent", std::string{k_range_user_agent}},
                 {"Range", "bytes=" + std::to_string(start) + "-" + std::to_string(end - 1)}});
             response = session.Get();
             if (response.error.code == cpr::ErrorCode::OK)
                 break;
-            if (attempt + 1 < k_max_fetch_attempts)
+            if (attempt + 1 < k_max_fetch_attempts
+                && !abort_.load(std::memory_order_relaxed))
                 std::this_thread::sleep_for(std::chrono::milliseconds(250 * (attempt + 1)));
         }
 

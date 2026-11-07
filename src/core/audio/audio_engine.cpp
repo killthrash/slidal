@@ -6,7 +6,6 @@
 #include <chrono>
 #include <cstring>
 #include <future>
-#include <stdexcept>
 #include <thread>
 #include <utility>
 
@@ -15,31 +14,30 @@ namespace slidal::audio {
 using namespace std::chrono_literals;
 
 AudioEngine::AudioEngine(Dispatcher dispatch)
-    : dispatch_(std::move(dispatch))
+    : dispatch_(std::move(dispatch)), device_{}
 {
     if (!rb_.init(ma_format_f32, static_cast<ma_uint32>(output_channels_),
-                  static_cast<ma_uint32>(ring_capacity_)))
-        throw std::runtime_error("Ring buffer initialization failed");
+                  static_cast<ma_uint32>(ring_capacity_))) {
+        device_error_ = "Audio ring buffer initialization failed";
+        return;
+    }
 
+    init_ok_.store(true, std::memory_order_relaxed);
     prepare_ = std::jthread([this](std::stop_token stop) { prepare_loop(std::move(stop)); });
-
-    std::promise<bool> ready;
     worker_ = std::jthread(
-        [this, &ready](std::stop_token stop)
+        [this](std::stop_token stop)
         {
-            if (!init_device()) {
-                ready.set_value(false);
-                return;
-            }
-            ready.set_value(true);
             run(std::move(stop));
             if (ma_device_get_state(&device_) == ma_device_state_started)
                 ma_device_stop(&device_);
             ma_device_uninit(&device_);
         });
+}
 
-    if (!ready.get_future().get())
-        throw std::runtime_error("Audio device initialization failed");
+std::string AudioEngine::device_error()
+{
+    std::lock_guard lock(command_mutex_);
+    return device_error_;
 }
 
 bool AudioEngine::init_device()
@@ -50,6 +48,11 @@ bool AudioEngine::init_device()
     config.sampleRate = static_cast<ma_uint32>(output_rate_);
     config.dataCallback = render_trampoline;
     config.pUserData = this;
+    // ponytail: miniaudio's auto-reroute stops/reinits the device from the OS notification
+    // thread and deadlocked against our uninit (dump: OnDeviceStateChanged -> ma_device_stop
+    // vs ensure_device_running -> ma_device_uninit). All device recovery and default-device
+    // following goes through DefaultDeviceMonitor -> invalidate_device() -> the engine worker.
+    config.wasapi.noAutoStreamRouting = MA_TRUE;
 
     if (ma_device_init(nullptr, &config, &device_) != MA_SUCCESS)
         return false;
@@ -73,8 +76,24 @@ void AudioEngine::ensure_device_running(std::stop_token stop)
         ma_device_uninit(&device_);
 
     while (!stopped_.load(std::memory_order_relaxed) && !stop.stop_requested()) {
-        if (init_device())
+        if (init_device()) {
+            std::lock_guard lock(command_mutex_);
+            device_error_.clear();
+            device_error_reported_.store(false, std::memory_order_relaxed);
             return;
+        }
+        std::function<void(std::string)> on_error;
+        {
+            std::lock_guard lock(command_mutex_);
+            device_error_ = "No audio output device available";
+            if (!device_error_reported_.load(std::memory_order_relaxed)) {
+                on_error = on_error_;
+                if (on_error)
+                    device_error_reported_.store(true, std::memory_order_relaxed);
+            }
+        }
+        if (on_error && dispatch_)
+            dispatch_([on_error] { on_error("No audio output device available"); });
         std::unique_lock lock(command_mutex_);
         command_cv_.wait_for(lock, stop, 200ms, [&]
         {
@@ -213,7 +232,7 @@ void AudioEngine::suspend()
             || suspended_.exchange(true, std::memory_order_relaxed))
             return;
         done = std::make_shared<std::promise<void>>();
-        commands_.push_back(Command{Command::Kind::suspend, nullptr, false, 0, done});
+        commands_.push_back(Command{Command::Kind::suspend, nullptr, false, 0, {}, done});
     }
     command_cv_.notify_all();
     done->get_future().get();
@@ -225,11 +244,24 @@ void AudioEngine::resume()
         command_cv_.notify_all();
 }
 
+void AudioEngine::invalidate_device()
+{
+    {
+        std::lock_guard lock(command_mutex_);
+        commands_.push_back(Command{Command::Kind::rebuild, nullptr, false, 0});
+    }
+    command_cv_.notify_one();
+}
+
 void AudioEngine::set_volume(float volume)
 {
     const float clamped = std::clamp(volume, 0.0f, 1.0f);
     volume_.store(clamped, std::memory_order_relaxed);
-    ma_device_set_master_volume(&device_, clamped);
+    {
+        std::lock_guard lock(command_mutex_);
+        commands_.push_back(Command{Command::Kind::set_volume, nullptr, false, 0, clamped});
+    }
+    command_cv_.notify_one();
 }
 
 void AudioEngine::render_trampoline(ma_device *device, void *output, const void *input,
@@ -287,6 +319,8 @@ bool AudioEngine::configure_converter(std::uint64_t input_rate, std::uint64_t in
                                       static_cast<ma_uint32>(output_rate_));
     if (ma_data_converter_init(&config, nullptr, &converter_) != MA_SUCCESS)
         return false;
+    converter_rate_ = input_rate;
+    converter_channels_ = input_channels;
     converter_active_ = true;
     return true;
 }
@@ -310,9 +344,6 @@ void AudioEngine::decode_chunk()
         return;
 
     constexpr std::size_t k_chunk = 2048;
-    const std::size_t out_capacity = output_scratch_.size() / output_channels_;
-    if (rb_.available_read() + out_capacity > ring_capacity_)
-        return;
 
     AudioDecoder *active = nullptr;
     {
@@ -321,6 +352,41 @@ void AudioEngine::decode_chunk()
                                                            : decoder_.get();
     }
     if (!active)
+        return;
+
+    const std::uint64_t active_rate = static_cast<std::uint64_t>(active->sample_rate());
+    const std::uint64_t active_channels = static_cast<std::uint64_t>(active->channels());
+    if ((active_rate != converter_rate_ || active_channels != converter_channels_)
+        && !configure_converter(active_rate, active_channels)) {
+        {
+            std::lock_guard lock(command_mutex_);
+            if (splicing_.load(std::memory_order_relaxed)) {
+                next_decoder_.reset();
+                next_ready_ = false;
+                splicing_ = false;
+                pending_boundary_ = 0;
+            }
+        }
+        flush_ring();
+        consumed_.store(0, std::memory_order_relaxed);
+        active_start_.store(0, std::memory_order_relaxed);
+        state_.store(State::stopped, std::memory_order_relaxed);
+        failed_ = true;
+        finished_posted_ = true;
+        if (!stopped_.load(std::memory_order_relaxed)) {
+            std::function<void(std::string)> on_error;
+            {
+                std::lock_guard lock(command_mutex_);
+                on_error = on_error_;
+            }
+            if (on_error && dispatch_)
+                dispatch_([on_error] { on_error("Could not configure audio conversion"); });
+        }
+        return;
+    }
+
+    const std::size_t out_capacity = output_scratch_.size() / output_channels_;
+    if (rb_.available_read() + out_capacity > ring_capacity_)
         return;
 
     const std::uint64_t read = active->read_f32(input_scratch_.data(), k_chunk);
@@ -460,11 +526,18 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
         consumed_.store(0, std::memory_order_relaxed);
         return;
     }
-    case Command::Kind::suspend: {
+    case Command::Kind::suspend:
+    case Command::Kind::rebuild: {
         if (ma_device_get_state(&device_) != ma_device_state_uninitialized)
             ma_device_uninit(&device_);
         if (command.done)
             command.done->set_value();
+        return;
+    }
+    case Command::Kind::set_volume: {
+        std::lock_guard lock(command_mutex_);
+        if (ma_device_get_state(&device_) == ma_device_state_started)
+            ma_device_set_master_volume(&device_, volume_.load(std::memory_order_relaxed));
         return;
     }
     case Command::Kind::seek: {
@@ -636,8 +709,11 @@ void AudioEngine::prepare_loop(std::stop_token stop)
         {
             std::lock_guard lock(command_mutex_);
             preparing_ = nullptr;
-            if (opened && generation == prepare_generation_
-                && !next_ready_.load(std::memory_order_relaxed)) {
+            if (opened && generation == prepare_generation_) {
+                if (next_decoder_) {
+                    next_decoder_->cancel();
+                    retired_.push_back(std::move(next_decoder_));
+                }
                 next_decoder_ = std::move(decoder);
                 next_ready_ = true;
             } else if (decoder) {

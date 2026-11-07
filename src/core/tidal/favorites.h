@@ -2,6 +2,7 @@
 
 #include "client.h"
 
+#include <array>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -20,12 +21,14 @@ class FavoritesService {
 public:
     using ChangeListener = std::function<void(fav_kind kind, const std::string &id, bool favorite)>;
     using HydratedListener = std::function<void(fav_kind kind)>;
+    using HydrateFailureListener = std::function<void(const Error &)>;
     using DoneListener = std::function<void(std::optional<Error>)>;
 
     explicit FavoritesService(TidalClient &client);
 
     void set_on_change(ChangeListener listener);
     void set_on_hydrated(HydratedListener listener);
+    void set_on_hydrate_failed(HydrateFailureListener listener);
 
     void hydrate();
     void clear();
@@ -58,6 +61,8 @@ private:
     std::set<std::pair<fav_kind, std::string>> in_flight_;
     ChangeListener on_change_;
     HydratedListener on_hydrated_;
+    HydrateFailureListener on_hydrate_failed_;
+    std::array<std::uint8_t, 5> kind_retries_{};
 };
 
 } // namespace slidal::tidal

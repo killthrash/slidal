@@ -107,6 +107,18 @@ void ArtistController::open(std::string_view artist_id)
         });
 }
 
+void ArtistController::clear()
+{
+    ++generation_;
+    ++top_tracks_generation_;
+    auto &view = window_->global<ArtistView>();
+    view.invoke_clear();
+    view.set_loading(false);
+    view.set_error(slint::SharedString{});
+    view.set_artist_id(slint::SharedString{});
+    view.set_share_url(slint::SharedString{});
+}
+
 void ArtistController::apply_detail(tidal::ArtistDetail detail, std::uint64_t generation)
 {
     auto &view = window_->global<ArtistView>();

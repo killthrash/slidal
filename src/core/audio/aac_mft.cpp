@@ -269,6 +269,8 @@ bool AacMft::drain_output()
         return false;
     }
     if (hr == MF_E_TRANSFORM_STREAM_CHANGE) {
+        fifo_.clear();
+        fifo_pos_ = 0;
         if (!configure_output())
             return false;
         return true;

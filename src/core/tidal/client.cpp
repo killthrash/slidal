@@ -5,11 +5,29 @@
 
 #include <cpr/cpr.h>
 
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <thread>
+
 namespace slidal::tidal {
 
 namespace {
 
 constexpr unsigned k_client_workers = 4;
+
+std::int64_t retry_after_seconds(const cpr::Header &headers)
+{
+    const auto entry = headers.find("Retry-After");
+    if (entry == headers.end())
+        return 2;
+    std::int64_t value = 0;
+    const auto parsed = std::from_chars(entry->second.data(),
+                                        entry->second.data() + entry->second.size(), value);
+    if (parsed.ec != std::errc{})
+        return 2;
+    return std::clamp<std::int64_t>(value, 1, 5);
+}
 
 } // namespace
 
@@ -54,7 +72,7 @@ void TidalClient::run()
         {
             std::unique_lock lock(mutex_);
             cv_.wait(lock, [this] { return stopped_ || !tasks_.empty(); });
-            if (tasks_.empty())
+            if (stopped_ || tasks_.empty())
                 return;
             task = std::move(tasks_.front());
             tasks_.pop_front();
@@ -68,13 +86,30 @@ void TidalClient::post(std::function<void()> fn)
     dispatch_(std::move(fn));
 }
 
-void TidalClient::authenticate(std::function<void(bool)> on_done)
+void TidalClient::authenticate(std::function<void(bool, std::string)> on_done)
 {
     submit(
         [this, on_done = std::move(on_done)](cpr::Session &)
         {
-            const bool ok = tokens_.load() && tokens_.ensure_fresh();
-            post([on_done, ok] { on_done(ok); });
+            bool ok = false;
+            std::string error;
+            const KeychainResult loaded = tokens_.load();
+            if (loaded == KeychainResult::error) {
+                error = "Could not read the saved sign-in";
+            } else if (loaded == KeychainResult::loaded) {
+                switch (tokens_.refresh()) {
+                case RefreshResult::ok:
+                    ok = true;
+                    break;
+                case RefreshResult::revoked:
+                    error = "Your session expired. Sign in again.";
+                    break;
+                case RefreshResult::failed:
+                    error = "Could not reach TIDAL. Check your connection and restart.";
+                    break;
+                }
+            }
+            post([on_done, ok, error] { on_done(ok, std::move(error)); });
         });
 }
 
@@ -129,8 +164,12 @@ TidalClient::Fetched TidalClient::fetch(cpr::Session &session, const Route &rout
     };
 
     cpr::Response response = request();
-    if (response.status_code == 401 && authenticated && tokens_.refresh())
+    if (response.status_code == 401 && authenticated && tokens_.refresh() == RefreshResult::ok)
         response = request();
+    if (response.status_code == 429) {
+        std::this_thread::sleep_for(std::chrono::seconds(retry_after_seconds(response.header)));
+        response = request();
+    }
 
     Fetched fetched;
     fetched.status = response.status_code;

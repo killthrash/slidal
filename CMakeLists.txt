@@ -147,9 +147,6 @@ add_executable(slidal
     src/core/image/image_store.cpp
     src/controllers/cover_loader.cpp
     src/controllers/dynamic_feed_loader.cpp
-    src/controllers/home_controller.cpp
-    src/controllers/explore_controller.cpp
-    src/controllers/uploads_controller.cpp
     src/controllers/library_controller.cpp
     src/controllers/library_pages_controller.cpp
     src/controllers/album_controller.cpp
@@ -181,14 +178,14 @@ target_precompile_headers(slidal PRIVATE
     <simdjson.h>)
 
 target_compile_definitions(slidal PRIVATE NOMINMAX)
-target_compile_options(slidal PRIVATE /utf-8 /permissive-)
+target_compile_options(slidal PRIVATE /utf-8 /permissive- /MP)
 target_include_directories(slidal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer cpr::cpr ada simdjson::simdjson keychain mbedtls pugixml::pugixml ole32 mfplat mfuuid d3d11 dxgi)
 
 # On Windows, copy the Slint DLL next to the application binary so that it's found.
 if (WIN32)
-    target_sources(slidal PRIVATE src/core/text_collation_win.cpp src/core/file_picker_win.cpp src/core/media/media_controls_win.cpp)
-    target_link_libraries(slidal PRIVATE comctl32 shell32 windowsapp)
+    target_sources(slidal PRIVATE src/core/text_collation_win.cpp src/core/file_picker_win.cpp src/core/media/media_controls_win.cpp src/core/power/power_monitor_win.cpp src/core/audio/default_device_monitor_win.cpp)
+    target_link_libraries(slidal PRIVATE comctl32 shell32 windowsapp powrprof)
     add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:slidal> $<TARGET_FILE_DIR:slidal> COMMAND_EXPAND_LISTS)
 endif()
 

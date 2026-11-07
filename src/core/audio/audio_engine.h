@@ -28,6 +28,9 @@ public:
     explicit AudioEngine(Dispatcher dispatch);
     ~AudioEngine();
 
+    [[nodiscard]] bool ready() const { return init_ok_.load(std::memory_order_relaxed); }
+    [[nodiscard]] std::string device_error();
+
     void load(std::unique_ptr<AudioDecoder> decoder, bool play);
     void load_next(std::unique_ptr<AudioDecoder> decoder);
     void abandon_next();
@@ -38,6 +41,7 @@ public:
     void set_volume(float volume);
     void suspend();
     void resume();
+    void invalidate_device();
 
     [[nodiscard]] std::uint64_t position_ms() const;
     [[nodiscard]] std::uint64_t duration_ms() const
@@ -53,10 +57,11 @@ public:
 
 private:
     struct Command {
-        enum class Kind { load, play, pause, stop, seek, suspend } kind;
+        enum class Kind { load, play, pause, stop, seek, suspend, set_volume, rebuild } kind;
         std::unique_ptr<AudioDecoder> decoder;
         bool play{false};
         std::uint64_t target_ms{0};
+        float volume{0};
         std::shared_ptr<std::promise<void>> done;
     };
 
@@ -70,6 +75,8 @@ private:
     void decode_chunk();
     bool decode_ready() const;
     bool configure_converter(std::uint64_t input_rate, std::uint64_t input_channels);
+    std::uint64_t converter_rate_{0};
+    std::uint64_t converter_channels_{0};
     void flush_ring();
     void push_frames(const float *frames, std::size_t count);
     void prepare_loop(std::stop_token stop);
@@ -125,6 +132,9 @@ private:
     std::atomic<std::uint64_t> consumed_{0};
     std::atomic<std::uint64_t> duration_ms_{0};
     std::atomic<float> volume_{1.0f};
+    std::atomic<bool> init_ok_{false};
+    std::atomic<bool> device_error_reported_{false};
+    std::string device_error_;
     std::atomic<State> state_{State::stopped};
     std::jthread worker_;
 };

@@ -175,7 +175,7 @@ bool revoke_share(const TokenStore &tokens, std::string_view id)
 int probe_playlists()
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -210,7 +210,7 @@ int probe_playlists()
 int probe_playlist_videos(const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -266,7 +266,7 @@ int probe_playlist_videos(const std::string &playlist_id)
 int probe_playlist_items_parse(const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -320,7 +320,7 @@ int probe_playlist_items_parse(const std::string &playlist_id)
 int probe_collection_sort_check()
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -379,7 +379,7 @@ int probe_collection_sort_check()
 int probe_artist_raw(const std::string &artist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -393,7 +393,7 @@ int probe_artist_raw(const std::string &artist_id)
 int probe_user_playlists_raw()
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -409,7 +409,7 @@ int probe_user_playlists_raw()
 int probe_folder_raw(const std::string &folder_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -421,10 +421,167 @@ int probe_folder_raw(const std::string &folder_id)
     return 0;
 }
 
+long timed_get(cpr::Session &session, const std::string &url, const cpr::Parameters &params,
+               const TokenStore &tokens, std::string &body)
+{
+    session.RemoveContent();
+    session.SetUrl(cpr::Url{url});
+    session.SetHeader(cpr::Header{{"Accept", std::string{routes::jsonapi_accept}},
+                                  {"User-Agent", "slidal-probe/1.0"},
+                                  {"Authorization", "Bearer " + tokens.access_token()}});
+    session.SetParameters(params);
+    session.SetTimeout(cpr::Timeout{30000});
+
+    const auto start = std::chrono::steady_clock::now();
+    const cpr::Response response = session.Get();
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - start);
+    body = std::move(response.text);
+    if (response.status_code != 200)
+        std::printf("  HTTP %ld: %s\n", response.status_code, body.substr(0, 300).c_str());
+    return static_cast<long>(elapsed.count());
+}
+
+int probe_search_timing(const std::string &query)
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    struct Variant {
+        const char *label;
+        std::string path;
+        std::vector<std::pair<std::string, std::string>> params;
+    };
+
+    const std::string suggestions_url = std::string{routes::openapi_base} + "searchSuggestions";
+    const std::string results_url     = std::string{routes::openapi_base} + "searchResults";
+
+    std::vector<Variant> variants = {
+        {"sugg full (app)",
+         suggestions_url,
+         {{"filter[query]", query},
+          {"collapseBy", "query"},
+          {"include",
+           "directHits,directHits.coverArt,directHits.profileArt,directHits.artists,"
+           "directHits.albums,directHits.albums.coverArt,directHits.videos,"
+           "directHits.videos.thumbnailArt"}}},
+        {"sugg covers only",
+         suggestions_url,
+         {{"filter[query]", query},
+          {"collapseBy", "query"},
+          {"include",
+           "directHits,directHits.coverArt,directHits.profileArt,"
+           "directHits.videos.thumbnailArt"}}},
+        {"sugg names only",
+         suggestions_url,
+         {{"filter[query]", query},
+          {"collapseBy", "query"},
+          {"include", "directHits,directHits.artists,directHits.albums,directHits.albums.coverArt"}}},
+        {"sugg bare directHits",
+         suggestions_url,
+         {{"filter[query]", query}, {"collapseBy", "query"}, {"include", "directHits"}}},
+        {"results main (app)",
+         results_url,
+         {{"filter[query]", query},
+          {"include",
+           "topHits,topHits.coverArt,topHits.profileArt,"
+           "tracks,tracks.artists,tracks.albums,tracks.albums.coverArt,"
+           "albums,albums.coverArt,albums.artists"}}},
+        {"results main minus topHits",
+         results_url,
+         {{"filter[query]", query},
+          {"include",
+           "tracks,tracks.artists,tracks.albums,tracks.albums.coverArt,"
+           "albums,albums.coverArt,albums.artists"}}},
+        {"results main minus albums.artists",
+         results_url,
+         {{"filter[query]", query},
+          {"include",
+           "topHits,topHits.coverArt,topHits.profileArt,"
+           "tracks,tracks.artists,tracks.albums,tracks.albums.coverArt,"
+           "albums,albums.coverArt"}}},
+        {"results tracks only",
+         results_url,
+         {{"filter[query]", query},
+          {"include", "tracks,tracks.artists,tracks.albums,tracks.albums.coverArt"}}},
+        {"results shelves (app)",
+         results_url,
+         {{"filter[query]", query},
+          {"include",
+           "artists,artists.profileArt,playlists,playlists.coverArt,videos,videos.thumbnailArt"}}},
+    };
+
+    cpr::Session session;
+    session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::gzip}});
+
+    for (int round = 1; round <= 2; ++round) {
+        for (const auto &variant : variants) {
+            cpr::Parameters params;
+            for (const auto &[key, value] : variant.params)
+                params.Add(cpr::Parameter{key, value});
+
+            std::string body;
+            const long ms = timed_get(session, variant.path, params, tokens, body);
+            std::printf("round %d  %-28s %6ld ms  %8zu bytes\n", round, variant.label, ms,
+                        body.size());
+        }
+    }
+
+    const std::string v1_token = tokens.access_token();
+    for (const std::string_view base : {"https://api.tidal.com/v1/search",
+                                        "https://api.tidal.com/v1/search/inline"}) {
+        cpr::Session v1_session;
+        v1_session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::gzip}});
+        v1_session.SetHeader(cpr::Header{{"Accept", "application/json"},
+                                         {"User-Agent", "slidal-probe/1.0"},
+                                         {"Authorization", "Bearer " + v1_token}});
+        v1_session.SetUrl(cpr::Url{std::string{base}});
+        v1_session.SetParameters(cpr::Parameters{{cpr::Parameter{"query", query},
+                                                 cpr::Parameter{"limit", "50"},
+                                                 cpr::Parameter{"countryCode", "US"}}});
+        v1_session.SetTimeout(cpr::Timeout{30000});
+
+        const auto start = std::chrono::steady_clock::now();
+        const cpr::Response response = v1_session.Get();
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - start);
+        std::printf("v1 search %-32s %6ld ms  HTTP %ld  %8zu bytes  top-artists=%s\n", base.data(),
+                    static_cast<long>(elapsed.count()), response.status_code, response.text.size(),
+                    response.text.find("\"artists\"") != std::string::npos ? "yes" : "no");
+    }
+    return 0;
+}
+
+int probe_v1_search_raw(const std::string &query)
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    cpr::Session session;
+    session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::gzip}});
+    session.SetHeader(cpr::Header{{"Accept", "application/json"},
+                                  {"User-Agent", "slidal-probe/1.0"},
+                                  {"Authorization", "Bearer " + tokens.access_token()}});
+    session.SetUrl(cpr::Url{"https://api.tidal.com/v1/search"});
+    session.SetParameters(cpr::Parameters{{cpr::Parameter{"query", query},
+                                           cpr::Parameter{"limit", "50"},
+                                           cpr::Parameter{"countryCode", "US"}}});
+    session.SetTimeout(cpr::Timeout{30000});
+    const cpr::Response response = session.Get();
+    std::printf("HTTP %ld\n%s\n", response.status_code, response.text.c_str());
+    return 0;
+}
+
 int probe_raw_path(const std::string &path)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -438,7 +595,7 @@ int probe_raw_path(const std::string &path)
 int probe_collaborators(const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -463,7 +620,7 @@ int probe_collaborators(const std::string &playlist_id)
 int probe_share_create(const std::string &playlist_id, int days)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -484,7 +641,7 @@ int probe_share_create(const std::string &playlist_id, int days)
 int probe_share_resolve(const std::string &code)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -506,7 +663,7 @@ int probe_share_resolve(const std::string &code)
 int probe_share_delete(const std::string &share_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -517,7 +674,7 @@ int probe_share_delete(const std::string &share_id)
 int probe_saved_share_create(const std::string &share_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -550,7 +707,7 @@ int probe_saved_share_create(const std::string &share_id)
 int probe_collaboration_check(const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -607,7 +764,7 @@ int probe_collaboration_check(const std::string &playlist_id)
 int probe_playlist_items_check(const std::string &playlist_id, std::string track_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -918,7 +1075,7 @@ std::string user_collection_id(const TokenStore &tokens)
 int probe_folder_create(const std::string &name)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -955,7 +1112,7 @@ int probe_folder_create(const std::string &name)
 int probe_folder_delete(const std::string &folder_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -971,7 +1128,7 @@ int probe_folder_delete(const std::string &folder_id)
 int probe_folder_add(const std::string &folder_id, const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -992,7 +1149,7 @@ int probe_folder_add(const std::string &folder_id, const std::string &playlist_i
 int probe_playlist_create(const std::string &name)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1013,7 +1170,7 @@ int probe_playlist_create(const std::string &name)
 int probe_playlist_delete(const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1046,7 +1203,7 @@ int probe_playlist_cover(const std::string &playlist_id, const std::string &path
     std::printf("file=%zu md5=%s\n", bytes.size(), hash->c_str());
 
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1131,7 +1288,7 @@ int probe_playlist_cover(const std::string &playlist_id, const std::string &path
 int probe_folder_remove(const std::string &folder_id, const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1152,7 +1309,7 @@ int probe_folder_remove(const std::string &folder_id, const std::string &playlis
 int probe_playlist_raw(const std::string &playlist_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1166,7 +1323,7 @@ int probe_playlist_raw(const std::string &playlist_id)
 int probe_me_user_raw()
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1179,7 +1336,7 @@ int probe_me_user_raw()
 int probe_lyrics_v2_raw(const std::string &track_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1193,7 +1350,7 @@ int probe_lyrics_v2_raw(const std::string &track_id)
 int probe_lyrics_parse(const std::string &track_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1221,7 +1378,7 @@ int probe_lyrics_parse(const std::string &track_id)
 int probe_playback_raw(const std::string &track_id, const std::string &quality)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1294,7 +1451,7 @@ int probe_playback_parse(const std::string &path)
 int probe_stream_check(const std::string &track_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1553,7 +1710,7 @@ std::string video_title(const TokenStore &tokens, const std::string &video_id)
 int probe_video_poc(const std::string &video_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1776,7 +1933,7 @@ int probe_video_poc(const std::string &video_id)
 int probe_video_save(const std::string &video_id, const std::string &output_path)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -1938,7 +2095,7 @@ std::string dash_protection_schemes(const std::string &mpd)
 int probe_video_scan(int max_videos, const std::vector<std::string> &queries)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2188,7 +2345,7 @@ int probe_wic_selftest()
 int probe_video_mf(const std::string &video_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2393,7 +2550,7 @@ int probe_video_engine(const std::string &video_id, std::uint32_t display_width,
                        std::uint32_t display_height)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2459,7 +2616,7 @@ int probe_video_stall(const std::string &video_id, std::uint32_t display_width,
                       std::uint32_t display_height)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2546,7 +2703,7 @@ int probe_dynamic_pages_raw(const std::string &page_type, const std::string &sub
                             const std::string &include, const std::string &refresh_seed)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2571,10 +2728,10 @@ int probe_dynamic_pages_raw(const std::string &page_type, const std::string &sub
     return 0;
 }
 
-int probe_dynamic_module_raw(const std::string &module_id)
+int probe_dynamic_module_raw(const std::string &module_id, const std::string &include)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2585,7 +2742,7 @@ int probe_dynamic_module_raw(const std::string &module_id)
          {"systemType", "DESKTOP"},
          {"clientVersion", std::string{config::client_version}},
          {"locale", "en-US"},
-         {"include", "items"}});
+         {"include", include.empty() ? std::string{"items"} : include}});
     std::printf("%s\n", body.c_str());
     return 0;
 }
@@ -2593,7 +2750,7 @@ int probe_dynamic_module_raw(const std::string &module_id)
 int probe_dynamic_module_items_raw(const std::string &module_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2614,7 +2771,7 @@ int probe_dynamic_module_items_raw(const std::string &module_id)
 int probe_dynamic_page_parse(const std::string &page_type, const std::string &subject_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2684,11 +2841,70 @@ int probe_dynamic_page_parse(const std::string &page_type, const std::string &su
     return 0;
 }
 
+int probe_dynamic_pages_timing()
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const std::vector<std::vector<std::pair<std::string, std::string>>> variants = {
+        {{"include",
+          "modules.items,modules.items.coverArt,modules.items.artists,modules.items.albums,"
+          "modules.items.albums.coverArt,modules.items.profileArt"}},
+        {{"include",
+          "modules.items,modules.items.coverArt,modules.items.artists,modules.items.albums,"
+          "modules.items.albums.coverArt,modules.items.profileArt"},
+         {"fields[albums]", "title"}},
+        {{"include",
+          "modules.items,modules.items.coverArt,modules.items.artists,modules.items.albums,"
+          "modules.items.albums.coverArt,modules.items.profileArt"},
+         {"fields[albums]", "title"},
+         {"fields[artworks]", "files"}},
+        {{"include",
+          "modules.items,modules.items.coverArt,modules.items.artists,modules.items.profileArt"}},
+    };
+
+    cpr::Session session;
+
+    for (const auto &variant : variants) {
+        for (int attempt = 0; attempt < 3; ++attempt) {
+            std::vector<std::pair<std::string, std::string>> params = {
+                {"deviceType", "DESKTOP"},
+                {"systemType", "DESKTOP"},
+                {"clientVersion", std::string{config::client_version}},
+                {"filter[pageType]", "HOME_FREE"},
+                {"locale", "en-US"}};
+            params.insert(params.end(), variant.begin(), variant.end());
+            const std::string label = variant.front().second;
+
+            cpr::Parameters p;
+            for (const auto &[key, value] : params)
+                p.Add({key, value});
+
+            session.SetUrl(cpr::Url{std::string{routes::openapi_base} + "dynamicPages"});
+            session.SetHeader(cpr::Header{{"User-Agent", "slidal-probe/1.0"},
+                                          {"Accept", std::string{routes::jsonapi_accept}},
+                                          {"Authorization", "Bearer " + tokens.access_token()}});
+            session.SetParameters(p);
+
+            const auto t0 = std::chrono::steady_clock::now();
+            const cpr::Response response = session.Get();
+            const auto t1 = std::chrono::steady_clock::now();
+            std::printf("%5lldms  status=%ld bytes=%zu  params=%.45s\n",
+                        std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count(),
+                        response.status_code, response.text.size(), label.c_str());
+        }
+    }
+    return 0;
+}
+
 int probe_dynamic_feed_check(const std::string &page_type, const std::string &subject_id,
                              int runs, bool force_fallback)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -2789,7 +3005,7 @@ int probe_dynamic_feed_check(const std::string &page_type, const std::string &su
 int probe_dynamic_cover_check(const std::string &page_type, const std::string &subject_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -3251,7 +3467,7 @@ int probe_text_selftest()
 int probe_pagination_check()
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -3277,7 +3493,7 @@ int probe_pagination_check()
 int probe_album_check(const std::string &album_id)
 {
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }
@@ -3419,6 +3635,12 @@ int main(int argc, char **argv)
     if (argc > 2 && std::string{argv[1]} == "folder-raw")
         return probe_folder_raw(argv[2]);
 
+    if (argc > 2 && std::string{argv[1]} == "v1-search-raw")
+        return probe_v1_search_raw(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "search-timing")
+        return probe_search_timing(argv[2]);
+
     if (argc > 2 && std::string{argv[1]} == "raw-path")
         return probe_raw_path(argv[2]);
 
@@ -3510,7 +3732,7 @@ int main(int argc, char **argv)
     if (argc > 2 && std::string{argv[1]} == "video-desktop-raw")
     {
         TokenStore tokens;
-        if (!tokens.load() || !tokens.ensure_fresh()) {
+        if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
             std::printf("no valid stored tokens\n");
             return 1;
         }
@@ -3546,6 +3768,9 @@ int main(int argc, char **argv)
                                       argc > 4 ? argv[4] : "modules",
                                       argc > 5 ? argv[5] : "");
 
+    if (argc > 1 && std::string{argv[1]} == "dynamic-pages-timing")
+        return probe_dynamic_pages_timing();
+
     if (argc > 2 && std::string{argv[1]} == "dynamic-page-parse")
         return probe_dynamic_page_parse(argv[2], argc > 3 ? argv[3] : "");
 
@@ -3558,7 +3783,7 @@ int main(int argc, char **argv)
                                         argc > 5 && std::string{argv[5]} == "force");
 
     if (argc > 2 && std::string{argv[1]} == "dynamic-module-raw")
-        return probe_dynamic_module_raw(argv[2]);
+        return probe_dynamic_module_raw(argv[2], argc > 3 ? argv[3] : "");
 
     if (argc > 2 && std::string{argv[1]} == "dynamic-module-items-raw")
         return probe_dynamic_module_items_raw(argv[2]);
@@ -3566,7 +3791,7 @@ int main(int argc, char **argv)
     const std::string album_id = argc > 1 ? argv[1] : "77640617";
 
     TokenStore tokens;
-    if (!tokens.load() || !tokens.ensure_fresh()) {
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
         std::printf("no valid stored tokens\n");
         return 1;
     }

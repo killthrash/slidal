@@ -25,6 +25,7 @@ namespace {
 using Microsoft::WRL::ComPtr;
 
 constexpr auto k_pull_interval = std::chrono::milliseconds(8);
+constexpr std::uint32_t k_max_render_failures = 50;
 
 class EngineNotify : public IMFMediaEngineNotify {
 public:
@@ -98,6 +99,7 @@ struct VideoEngine::Impl {
     UINT frame_width{0};
     UINT frame_height{0};
     bool pending{false};
+    std::uint32_t render_failures{0};
     std::atomic<State> state{State::stopped};
     std::atomic<bool> failed{false};
     std::mutex error_mutex;
@@ -187,6 +189,7 @@ struct VideoEngine::Impl {
             frame_width = 0;
             frame_height = 0;
             pending = false;
+            render_failures = 0;
             std::lock_guard lock(control_mutex);
             published.reset();
             ++sequence;
@@ -212,6 +215,10 @@ struct VideoEngine::Impl {
             if (SUCCEEDED(hr)) {
                 publish_frame(mapped, frame_width, frame_height, width, height);
                 context->Unmap(staging.Get(), 0);
+                render_failures = 0;
+            } else if (++render_failures >= k_max_render_failures) {
+                set_error("Video rendering stalled (graphics device failure)");
+                return;
             }
         }
 
@@ -225,13 +232,18 @@ struct VideoEngine::Impl {
             desc.SampleDesc.Count = 1;
             desc.Usage = D3D11_USAGE_DEFAULT;
             desc.BindFlags = D3D11_BIND_RENDER_TARGET;
-            if (FAILED(device->CreateTexture2D(&desc, nullptr, &target)))
+            if (FAILED(device->CreateTexture2D(&desc, nullptr, &target))) {
+                if (++render_failures >= k_max_render_failures)
+                    set_error("Video rendering stalled (graphics device failure)");
                 return;
+            }
             desc.Usage = D3D11_USAGE_STAGING;
             desc.BindFlags = 0;
             desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
             if (FAILED(device->CreateTexture2D(&desc, nullptr, &staging))) {
                 target.Reset();
+                if (++render_failures >= k_max_render_failures)
+                    set_error("Video rendering stalled (graphics device failure)");
                 return;
             }
             frame_width = output_width;
@@ -338,9 +350,14 @@ bool VideoEngine::load(const std::string &url)
         ComPtr<EngineNotify> notify;
         notify.Attach(new EngineNotify(
             [this] {
+                std::function<void()> ended;
+                {
+                    std::lock_guard lock(impl_->error_mutex);
+                    ended = impl_->on_ended;
+                }
                 impl_->state = State::stopped;
-                if (impl_->on_ended)
-                    impl_->on_ended();
+                if (ended)
+                    ended();
             },
             [this](std::string message) { impl_->set_error(std::move(message)); }));
         attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, notify.Get());
@@ -466,6 +483,7 @@ std::optional<VideoEngine::Frame> VideoEngine::render_frame(std::uint32_t displa
 
 void VideoEngine::set_on_ended(std::function<void()> on_ended)
 {
+    std::lock_guard lock(impl_->error_mutex);
     impl_->on_ended = std::move(on_ended);
 }
 

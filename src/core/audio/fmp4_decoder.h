@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio_decoder.h"
+#include "aac_mft.h"
 #include "fmp4_demux.h"
 
 #include <atomic>
@@ -21,8 +22,8 @@ public:
     ~Fmp4Decoder() override;
 
     bool open() override;
-    [[nodiscard]] int sample_rate() const override { return sample_rate_; }
-    [[nodiscard]] int channels() const override { return channels_; }
+    [[nodiscard]] int sample_rate() const override { return mft_ ? mft_->sample_rate() : sample_rate_; }
+    [[nodiscard]] int channels() const override { return mft_ ? mft_->channels() : channels_; }
     [[nodiscard]] std::uint64_t total_frames() const override { return total_frames_; }
     std::uint64_t read_f32(float *destination, std::uint64_t frames) override;
     bool seek_frame(std::uint64_t frame) override;

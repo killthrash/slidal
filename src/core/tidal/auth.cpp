@@ -48,12 +48,21 @@ std::string base64_url_encode(std::span<const std::uint8_t> bytes)
     return standard;
 }
 
-std::optional<Tokens> request_tokens(std::string body)
+std::optional<Tokens> request_tokens(std::string body, TokenRequestStatus *status = nullptr)
 {
     const cpr::Response response =
         cpr::Post(cpr::Url{std::string{config::token_endpoint}},
                   cpr::Header{{"Content-Type", "application/x-www-form-urlencoded; charset=UTF-8"}},
-                  cpr::Body{std::move(body)});
+                  cpr::Body{std::move(body)},
+                  cpr::Timeout{30000},
+                  cpr::ConnectTimeout{15000});
+
+    if (status)
+        *status = response.status_code == 200 ? TokenRequestStatus::ok
+                 : response.status_code == 400 || response.status_code == 401
+                     ? TokenRequestStatus::revoked
+                 : response.status_code == 0 ? TokenRequestStatus::transport
+                                             : TokenRequestStatus::failed;
 
     if (response.status_code != 200)
         return std::nullopt;
@@ -180,17 +189,19 @@ std::optional<Tokens> exchange_code(std::string_view code, std::string_view veri
     return request_tokens(params.to_string());
 }
 
-std::optional<Tokens> refresh_access_token(std::string_view refresh_token, std::string_view client_id)
+TokenRefreshResult refresh_access_token(std::string_view refresh_token, std::string_view client_id)
 {
     if (refresh_token.empty())
-        return std::nullopt;
+        return {};
 
     ada::url_search_params params;
     params.append("grant_type", "refresh_token");
     params.append("refresh_token", refresh_token);
     params.append("client_id", client_id);
 
-    return request_tokens(params.to_string());
+    TokenRefreshResult result;
+    result.tokens = request_tokens(params.to_string(), &result.status);
+    return result;
 }
 
 } // namespace slidal::tidal

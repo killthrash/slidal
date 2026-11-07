@@ -41,7 +41,7 @@ public:
     TidalClient(const TidalClient &) = delete;
     TidalClient &operator=(const TidalClient &) = delete;
 
-    void authenticate(std::function<void(bool)> on_done);
+    void authenticate(std::function<void(bool, std::string)> on_done);
 
     template<class T, class Parse>
     void get_json(Route route, Params params, Parse parse, std::function<void(T)> on_ok,

@@ -19,11 +19,11 @@ public:
 
     void on_track_changed(int track_id);
     void set_position(std::int64_t position_ms);
+    void reset();
 
 private:
     void fetch(int track_id);
     void apply(tidal::Lyrics lyrics);
-    void reset();
     [[nodiscard]] int current_track_id() const;
 
     tidal::TidalClient &client_;

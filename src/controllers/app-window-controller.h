@@ -5,8 +5,7 @@
 #include "controllers/album_controller.h"
 #include "controllers/artist_controller.h"
 #include "controllers/cover_loader.h"
-#include "controllers/explore_controller.h"
-#include "controllers/home_controller.h"
+#include "controllers/feed_controller.h"
 #include "controllers/library_controller.h"
 #include "controllers/library_pages_controller.h"
 #include "controllers/lyrics_controller.h"
@@ -14,7 +13,6 @@
 #include "controllers/playlist_controller.h"
 #include "controllers/search_controller.h"
 #include "controllers/settings_controller.h"
-#include "controllers/uploads_controller.h"
 #include "core/settings/settings_store.h"
 #include "core/text_collation.h"
 #include "core/tidal/client.h"
@@ -87,11 +85,10 @@ private:
     SearchController search_;
     PlayerController player_;
     LyricsController lyrics_;
-    HomeController home_;
-    ExploreController explore_;
-    UploadsController uploads_;
+    FeedController<HomeView> home_;
+    FeedController<ExploreView> explore_;
+    FeedController<UploadsView> uploads_;
     SettingsController settings_;
-
     std::vector<NavEntry> history_;
     int history_cursor_{-1};
 };

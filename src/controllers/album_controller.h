@@ -22,6 +22,7 @@ public:
                     CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     void open(std::string_view album_id);
+    void clear();
     void set_track_favorite(int track_id, bool favorite);
     void set_album_favorite(const std::string &album_id, bool favorite);
     void refresh_favorites();

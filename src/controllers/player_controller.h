@@ -4,8 +4,10 @@
 
 #include "controllers/cover_loader.h"
 #include "core/audio/audio_engine.h"
+#include "core/audio/default_device_monitor.h"
 #include "core/dispatch.h"
 #include "core/media/media_controls.h"
+#include "core/power/power_monitor.h"
 #include "core/settings/settings_store.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
@@ -107,6 +109,7 @@ private:
     video::VideoEngine video_engine_;
     slint::Timer progress_timer_;
     slint::Timer video_frame_timer_;
+    slint::Timer settings_timer_;
 
     // ponytail: all playback state is session-only PODs; JSON snapshot for
     // resume-after-restart when wanted.
@@ -130,6 +133,8 @@ private:
     std::function<void(int)> track_sink_;
     std::function<void(const std::string &)> video_page_sink_;
     std::unique_ptr<media::MediaControls> media_controls_;
+    std::unique_ptr<power::PowerMonitor> power_monitor_;
+    std::unique_ptr<audio::DefaultDeviceMonitor> default_device_monitor_;
     media::MediaMetadata media_metadata_;
     std::optional<media::PlaybackStatus> media_status_;
     int consecutive_failures_{0};

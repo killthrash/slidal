@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
 
 namespace slidal {
 
@@ -82,6 +83,7 @@ private:
     bool duplicate_is_video_{false};
     tidal::PlaylistShare invite_share_;
     std::string invite_playlist_id_;
+    std::jthread cover_io_;
 };
 
 } // namespace slidal

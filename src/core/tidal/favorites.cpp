@@ -34,6 +34,11 @@ Route route_for(fav_kind kind)
     return routes::user_tracks();
 }
 
+std::size_t kind_index(fav_kind kind)
+{
+    return static_cast<std::size_t>(kind);
+}
+
 } // namespace
 
 FavoritesService::FavoritesService(TidalClient &client) : client_(client) {}
@@ -46,6 +51,11 @@ void FavoritesService::set_on_change(ChangeListener listener)
 void FavoritesService::set_on_hydrated(HydratedListener listener)
 {
     on_hydrated_ = std::move(listener);
+}
+
+void FavoritesService::set_on_hydrate_failed(HydrateFailureListener listener)
+{
+    on_hydrate_failed_ = std::move(listener);
 }
 
 void FavoritesService::hydrate()
@@ -61,6 +71,7 @@ void FavoritesService::hydrate()
             {fav_kind::track, {}}, {fav_kind::video, {}}, {fav_kind::album, {}},
             {fav_kind::artist, {}}, {fav_kind::playlist, {}}};
         hydrating_ = false;
+        kind_retries_.fill(0);
         ++hydrate_generation_;
     }
     pump();
@@ -76,6 +87,7 @@ void FavoritesService::clear()
     playlist_ids_.clear();
     pending_pages_.clear();
     hydrating_ = false;
+    kind_retries_.fill(0);
     ++hydrate_generation_;
     in_flight_.clear();
 }
@@ -207,16 +219,28 @@ void FavoritesService::pump()
                                       on_hydrated_(kind);
                                   pump();
                               },
-                              [this, kind, generation](const Error &)
+                              [this, kind, generation](const Error &error)
                               {
+                                  bool retry = false;
                                   {
                                       std::lock_guard lock(mutex_);
                                       if (generation != hydrate_generation_)
                                           return;
+                                      auto &retries = kind_retries_[kind_index(kind)];
+                                      if (retries == 0) {
+                                          retries = 1;
+                                          retry = true;
+                                      }
                                       hydrating_ = false;
+                                      if (retry)
+                                          pending_pages_.emplace_back(kind, std::string{});
                                   }
-                                  if (on_hydrated_)
-                                      on_hydrated_(kind);
+                                  if (!retry) {
+                                      if (on_hydrate_failed_)
+                                          on_hydrate_failed_(error);
+                                      if (on_hydrated_)
+                                          on_hydrated_(kind);
+                                  }
                                   pump();
                               });
 }

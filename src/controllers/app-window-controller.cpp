@@ -54,16 +54,27 @@ class LoginService
 
     void open(std::string url, std::shared_ptr<tidal::Session> session, std::function<void(bool)> done)
     {
-        start();
+        if (!start()) {
+            done(false);
+            return;
+        }
 
         app_->post(
             [this, url = std::move(url), session = std::move(session), done = std::move(done)]
             {
-                auto window = saucer::window::create(app_).value();
-                window->set_title("Login");
+                auto window = saucer::window::create(app_);
+                if (!window) {
+                    done(false);
+                    return;
+                }
+                (*window)->set_title("Login");
 
-                auto webview = std::move(saucer::smartview::create({.window = window})).value();
-                webview.on<saucer::webview::event::navigate>(
+                auto webview = saucer::smartview::create({.window = *window});
+                if (!webview) {
+                    done(false);
+                    return;
+                }
+                webview->on<saucer::webview::event::navigate>(
                     [this, session, done](const saucer::navigation &navigation) -> saucer::policy
                     {
                         const std::string target = navigation.url().string();
@@ -80,7 +91,7 @@ class LoginService
                         return saucer::policy::block;
                     });
 
-                window->on<saucer::window::event::closed>(
+                (*window)->on<saucer::window::event::closed>(
                     [this, session, done]
                     {
                         if (session->code.empty())
@@ -88,8 +99,8 @@ class LoginService
                         close();
                     });
 
-                window_  = std::move(window);
-                webview_.emplace(std::move(webview));
+                window_  = std::move(*window);
+                webview_.emplace(std::move(*webview));
 
                 webview_->set_url(url);
                 window_->show();
@@ -114,26 +125,37 @@ class LoginService
             thread_.join();
     }
 
-    void start()
+    bool start()
     {
         if (app_)
-            return;
+            return true;
+        if (start_failed_)
+            return false;
 
-        std::promise<void> ready;
+        std::promise<bool> ready;
         auto signal = ready.get_future();
 
         thread_ = std::thread(
             [this, &ready]
             {
-                auto app = std::move(saucer::application::create({.id = "slidal-login",
-                                                                  .quit_on_last_window_closed = false}))
-                               .value();
-                app_ = std::addressof(app);
-                ready.set_value();
+                auto app = saucer::application::create({.id = "slidal-login",
+                                                        .quit_on_last_window_closed = false});
+                if (!app) {
+                    start_error_ = app.error().message();
+                    ready.set_value(false);
+                    return;
+                }
+                app_ = std::addressof(*app);
+                ready.set_value(true);
                 app_->run([](saucer::application *) -> coco::stray { co_return; });
             });
 
-        signal.wait();
+        if (signal.get() == false) {
+            start_failed_ = true;
+            thread_.join();
+            return false;
+        }
+        return true;
     }
 
     void close()
@@ -150,6 +172,8 @@ class LoginService
     std::thread thread_;
     std::shared_ptr<saucer::window> window_;
     std::optional<saucer::smartview> webview_;
+    bool start_failed_{false};
+    std::string start_error_;
 };
 
 } // namespace
@@ -170,15 +194,25 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       search_(client_, favorites_, covers_, window_),
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
       lyrics_(client_, window_),
-      home_(client_, covers_, window_),
-      explore_(client_, covers_, window_),
-      uploads_(client_, covers_, window_),
+      home_(client_, covers_, window_, "HOME_STATIC", NavPage::Home),
+      explore_(client_, covers_, window_, "HOME_FREE", NavPage::Explore),
+      uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Uploads),
       settings_(settings_store_, player_, window_)
 {
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
     player_.set_track_sink([this](int track_id) { lyrics_.on_track_changed(track_id); });
     player_.set_video_page_sink(
         [this](const std::string &id) { open_entry({NavEntry::Video, id}, true); });
+
+    tokens_.set_on_keychain_error(
+        [this](std::string message)
+        {
+            dispatch_to_ui([this, message = std::move(message)]
+                           {
+                               window_->global<Notifier>().invoke_show(
+                                   slint::SharedString{message});
+                           });
+        });
 
     window_->on_open_login([this]() { sign_in(); });
     window_->on_open_profile([this]() { open_profile(); });
@@ -341,6 +375,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             library_pages_.refresh_favorites();
             player_.refresh_favorite();
         });
+    favorites_.set_on_hydrate_failed(
+        [this](const tidal::Error &error) { notify_favorite_error(error); });
 
     window_->global<LibraryAlbumsView>().on_filter_changed(
         [this](const slint::SharedString &text) {
@@ -414,13 +450,15 @@ AppWindowController::~AppWindowController() = default;
 void AppWindowController::restore_session()
 {
     client_.authenticate(
-        [this](bool authenticated)
+        [this](bool authenticated, std::string error)
         {
             window_->set_is_logged_in(authenticated);
             if (authenticated) {
                 library_.refresh();
                 favorites_.hydrate();
                 open_home();
+            } else if (!error.empty()) {
+                window_->global<Notifier>().invoke_show(slint::SharedString{error});
             }
         });
 }
@@ -675,7 +713,16 @@ void AppWindowController::sign_out()
     favorites_.clear();
     player_.sign_out_reset();
     library_.clear();
+    library_pages_.reset_cards(LibraryPagesController::ViewKind::albums);
+    library_pages_.reset_cards(LibraryPagesController::ViewKind::profiles);
+    library_pages_.reset_cards(LibraryPagesController::ViewKind::playlists);
+    library_pages_.reset_cards(LibraryPagesController::ViewKind::folder);
+    library_pages_.reset_cards(LibraryPagesController::ViewKind::videos);
     playlists_.clear();
+    albums_.clear();
+    artists_.clear();
+    search_.clear();
+    lyrics_.reset();
     home_.clear();
     explore_.clear();
     uploads_.clear();

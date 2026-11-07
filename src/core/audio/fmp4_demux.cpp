@@ -34,6 +34,7 @@ constexpr std::uint32_t k_mdat = fourcc("mdat");
 constexpr std::uint32_t k_soun = fourcc("soun");
 
 constexpr std::uint64_t k_max_box_bytes = 8ull * 1024 * 1024;
+constexpr std::uint32_t k_max_au_bytes = 64u * 1024;
 
 std::uint16_t be16(const unsigned char *p)
 {
@@ -462,6 +463,8 @@ bool Fmp4Demux::parse_moof(const std::vector<unsigned char> &body, std::uint64_t
                     per_size ? be32(data + at + (per_duration ? 4 : 0)) : default_size;
                 if (size == 0)
                     return fail("trun sample without size");
+                if (size > k_max_au_bytes)
+                    return fail("trun sample size out of range");
                 aus.push_back(Fmp4AccessUnit{au_offset, size, time});
                 au_offset += size;
                 time += duration;

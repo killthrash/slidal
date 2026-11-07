@@ -56,6 +56,7 @@ private:
     bool fetch_done_{false};
     std::string error_;
     bool stopped_{false};
+    std::atomic<bool> abort_{false};
 
     std::thread thread_;
 };

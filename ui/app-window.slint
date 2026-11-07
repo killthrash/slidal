@@ -178,6 +178,7 @@ export component AppWindow inherits Window {
                         root.sidebar-toggle-requested();
                         root.update-lyrics-mode(false);
                     }
+                    
                     back => { Navigation.back(); }
                     forward => { Navigation.forward(); }
                     minimize => { root.minimized = true; }

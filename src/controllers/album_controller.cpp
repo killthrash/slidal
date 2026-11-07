@@ -125,6 +125,17 @@ void AlbumController::open(std::string_view album_id)
         });
 }
 
+void AlbumController::clear()
+{
+    ++generation_;
+    auto &view = window_->global<AlbumView>();
+    view.invoke_clear();
+    view.set_loading(false);
+    view.set_error(slint::SharedString{});
+    view.set_album_id(slint::SharedString{});
+    view.set_share_url(slint::SharedString{});
+}
+
 void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t generation)
 {
     auto &view = window_->global<AlbumView>();

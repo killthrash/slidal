@@ -174,6 +174,10 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
       window_(std::move(window)), engine_(std::move(dispatch))
 {
     volume_ = settings_.get().volume;
+    power_monitor_ =
+        power::PowerMonitor::create([this] { engine_.invalidate_device(); });
+    default_device_monitor_ =
+        audio::DefaultDeviceMonitor::create([this] { engine_.invalidate_device(); });
 
     auto &player = window_->global<Player>();
     player.set_volume(volume_);
@@ -255,7 +259,8 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                 video_engine_.set_volume(muted_ ? 0 : volume);
             else
                 engine_.set_volume(muted_ ? 0.0f : volume / 100.0f);
-            settings_.set_volume(volume);
+            settings_timer_.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(400),
+                                  [this] { settings_.set_volume(volume_); });
         });
     player.on_share_track(
         [this](int track_id, bool is_video)
@@ -780,6 +785,10 @@ void PlayerController::on_playback_info(std::string body, int track_id,
     playing_generation_ = generation;
     pending_quality_label_.clear();
     window_->global<Player>().set_quality_label(slint::SharedString{label});
+    if (!engine_.ready()) {
+        handle_playback_failure("No audio output device available", false);
+        return;
+    }
     engine_.resume();
     engine_.load(std::move(decoder), true);
 }

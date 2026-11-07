@@ -17,9 +17,11 @@ constexpr std::string_view k_free_page_type = "HOME_FREE";
 constexpr int k_card_cover_size             = 160;
 constexpr int k_row_cover_size              = 80;
 
+// Keep the page include free of modules.items.albums: hydrating album resources
+// costs ~600ms of server time per request. Track covers arrive via per-module
+// fetches for the few modules that contain tracks.
 constexpr std::string_view k_page_include =
-    "modules.items,modules.items.coverArt,modules.items.artists,"
-    "modules.items.albums,modules.items.albums.coverArt,modules.items.profileArt";
+    "modules.items,modules.items.coverArt,modules.items.artists,modules.items.profileArt";
 
 constexpr std::string_view k_module_include =
     "items.coverArt,items.artists,items.albums,items.albums.coverArt,items.profileArt";
@@ -127,12 +129,22 @@ DynamicFeedLoader::DynamicFeedLoader(tidal::TidalClient &client, CoverLoader &co
 
 void DynamicFeedLoader::load(ModulesReady on_ready, Failed on_error)
 {
+    if (cached_) {
+        on_ready(cached_);
+        return;
+    }
+
     auto load  = std::make_shared<Load>();
     load->generation = ++generation_;
     load->on_ready   = std::move(on_ready);
     load->on_error   = std::move(on_error);
 
     fetch_page(load);
+}
+
+void DynamicFeedLoader::clear()
+{
+    cached_.reset();
 }
 
 void DynamicFeedLoader::fetch_page(const std::shared_ptr<Load> &load)
@@ -167,16 +179,21 @@ void DynamicFeedLoader::fetch_missing_items(const std::shared_ptr<Load> &load)
     for (const auto &module : load->modules) {
         const bool rendered = module.layout == tidal::DynamicLayout::grid
             || module.layout == tidal::DynamicLayout::list;
-        if (rendered && module.items.empty())
+        const bool has_tracks =
+            std::any_of(module.items.begin(), module.items.end(),
+                        [](const tidal::DynamicItem &item) { return item.is_track; });
+        if (rendered && (module.items.empty() || has_tracks))
             missing.push_back(module.id);
     }
 
     if (missing.empty()) {
-        load->on_ready(build_modules(load->modules, load->generation));
+        cached_ = build_modules(*load);
+        load->on_ready(cached_);
         return;
     }
 
     load->pending = missing.size();
+    load->on_ready(build_modules(*load));
     for (auto &module_id : missing) {
         tidal::Params params = device_params();
         params.emplace_back("include", std::string{k_module_include});
@@ -210,13 +227,14 @@ void DynamicFeedLoader::settle(const std::shared_ptr<Load> &load)
     if (load->pending > 0)
         return;
 
-    load->on_ready(build_modules(load->modules, load->generation));
+    cached_ = build_modules(*load);
+    load->on_ready(cached_);
 }
 
 std::shared_ptr<slint::VectorModel<HomeModuleRef>>
-DynamicFeedLoader::build_modules(const std::vector<tidal::DynamicModule> &modules,
-                                 std::uint64_t generation)
+DynamicFeedLoader::build_modules(const Load &load)
 {
+    const std::vector<tidal::DynamicModule> &modules = load.modules;
     std::vector<HomeModuleRef> published;
     std::vector<PendingCover> pending;
 
@@ -307,7 +325,7 @@ DynamicFeedLoader::build_modules(const std::vector<tidal::DynamicModule> &module
         }
 
         covers_.when_ready(cover.url,
-                           [this, model, cover, generation](slint::Image image)
+                           [this, model, cover, generation = load.generation](slint::Image image)
                            {
                                if (generation != generation_)
                                    return;

@@ -1,52 +1,61 @@
 import { Theme } from "../../theme.slint";
 
 export component ScrollBar inherits Rectangle {
+    in property <bool> horizontal: false;
     in-out property <length> content-y;
     in property <length> content-height;
     in property <length> viewport-height;
+    in-out property <length> content-x;
+    in property <length> content-width;
+    in property <length> viewport-width;
     in property <bool> always-visible: false;
     in property <bool> edge-aligned: false;
 
-    private property <length> track-x:
-        root.edge-aligned ? root.width - 4px : (root.width - 4px) / 2;
-    private property <length> max-scroll:
-        Math.max(0px, root.content-height - root.viewport-height);
+    private property <length> scroll-offset: root.horizontal ? root.content-x : root.content-y;
+    private property <length> view-size: root.horizontal ? root.viewport-width : root.viewport-height;
+    private property <length> scroll-size:
+        root.horizontal ? root.content-width : root.content-height;
+    private property <length> max-scroll: Math.max(0px, root.scroll-size - root.view-size);
     private property <bool> has-overflow: root.max-scroll > 0px;
-    private property <length> thumb-height:
-        root.content-height <= 0px || root.viewport-height <= 0px
+    private property <length> track-pos: root.horizontal
+        ? (root.height - 4px) / 2
+        : (root.edge-aligned ? root.width - 4px : (root.width - 4px) / 2);
+    private property <length> thumb-size:
+        root.scroll-size <= 0px || root.view-size <= 0px
             ? 0px
             : Math.min(
-                root.viewport-height,
-                Math.max(28px, root.viewport-height * root.viewport-height / root.content-height)
+                root.view-size,
+                Math.max(28px, root.view-size * root.view-size / root.scroll-size)
             );
-    private property <length> thumb-y:
+    private property <length> thumb-pos:
         Math.clamp(
             root.max-scroll <= 0px
                 ? 0px
-                : (-root.content-y / root.max-scroll) * (root.viewport-height - root.thumb-height),
+                : (-root.scroll-offset / root.max-scroll) * (root.view-size - root.thumb-size),
             0px,
-            Math.max(0px, root.viewport-height - root.thumb-height)
+            Math.max(0px, root.view-size - root.thumb-size)
         );
 
     width: 8px;
     visible: root.always-visible || root.has-overflow;
 
     accessible-role: slider;
-    accessible-orientation: vertical;
+    accessible-orientation: root.horizontal ? Orientation.horizontal : Orientation.vertical;
 
     Rectangle {
-        x: root.track-x;
-        width: 4px;
-        height: parent.height;
+        x: root.horizontal ? 0 : root.track-pos;
+        y: root.horizontal ? root.track-pos : 0;
+        width: root.horizontal ? parent.width : 4px;
+        height: root.horizontal ? 4px : parent.height;
         border-radius: Theme.radius-s;
         background: Theme.border-subtle;
     }
 
     Rectangle {
-        x: root.track-x;
-        y: root.thumb-y;
-        width: 4px;
-        height: root.thumb-height;
+        x: root.horizontal ? root.thumb-pos : root.track-pos;
+        y: root.horizontal ? root.track-pos : root.thumb-pos;
+        width: root.horizontal ? root.thumb-size : 4px;
+        height: root.horizontal ? 4px : root.thumb-size;
         border-radius: Theme.radius-s;
         background: scroll-touch.pressed || scroll-touch.has-hover ? Theme.text-secondary : Theme.text-tertiary;
         animate background { duration: Theme.duration-fast; }
@@ -57,14 +66,14 @@ export component ScrollBar inherits Rectangle {
         height: 100%;
         mouse-cursor: root.has-overflow ? pointer : default;
 
-        property <length> drag-start-y: 0px;
-        property <length> drag-start-content-y: 0px;
+        property <length> drag-start-pos: 0px;
+        property <length> drag-start-scroll: 0px;
         property <bool> dragging: false;
 
         changed pressed => {
             if (self.pressed) {
-                self.drag-start-y = self.mouse-y;
-                self.drag-start-content-y = root.content-y;
+                self.drag-start-pos = root.horizontal ? self.mouse-x : self.mouse-y;
+                self.drag-start-scroll = root.scroll-offset;
                 self.dragging = true;
             } else {
                 self.dragging = false;
@@ -72,15 +81,26 @@ export component ScrollBar inherits Rectangle {
         }
 
         moved => {
-            if (self.dragging && root.viewport-height > root.thumb-height) {
-                root.content-y = Math.clamp(
-                    self.drag-start-content-y
-                        - (self.mouse-y - self.drag-start-y)
-                            * root.max-scroll
-                            / (root.viewport-height - root.thumb-height),
-                    -root.max-scroll,
-                    0px
-                );
+            if (self.dragging && root.view-size > root.thumb-size) {
+                if (root.horizontal) {
+                    root.content-x = Math.clamp(
+                        self.drag-start-scroll
+                            - (self.mouse-x - self.drag-start-pos)
+                                * root.max-scroll
+                                / (root.view-size - root.thumb-size),
+                        -root.max-scroll,
+                        0px
+                    );
+                } else {
+                    root.content-y = Math.clamp(
+                        self.drag-start-scroll
+                            - (self.mouse-y - self.drag-start-pos)
+                                * root.max-scroll
+                                / (root.view-size - root.thumb-size),
+                        -root.max-scroll,
+                        0px
+                    );
+                }
             }
         }
     }

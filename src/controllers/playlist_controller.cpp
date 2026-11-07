@@ -28,6 +28,15 @@ namespace slidal {
 namespace {
 
 constexpr int k_picker_cover_size = 80;
+
+void dispatch_to_ui(std::function<void()> fn)
+{
+    try {
+        slint::invoke_from_event_loop(std::move(fn));
+    } catch (...) {
+    }
+}
+
 constexpr std::uintmax_t k_max_cover_bytes = 20000000;
 
 struct CoverFile {
@@ -828,43 +837,54 @@ void PlaylistController::upload_cover(const std::string &playlist_id, const std:
                                       std::function<void()> on_done,
                                       std::function<void(tidal::Error)> on_error)
 {
-    std::string file_error;
-    auto file = read_cover_file(path, file_error);
-    if (!file) {
-        on_error(tidal::Error{0, "file", std::move(file_error)});
-        return;
-    }
+    if (cover_io_.joinable())
+        cover_io_.join();
 
-    const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
-        w.obj("data", [&](tidal::json::Writer &d) {
-            d.kv("type", "artworks");
-            d.obj("attributes", [&](tidal::json::Writer &a) {
-                a.kv("mediaType", "IMAGE");
-                a.obj("sourceFile", [&](tidal::json::Writer &s) {
-                    s.kv("md5Hash", file->md5);
-                    s.kv("size", static_cast<std::int64_t>(file->bytes.size()));
+    cover_io_ = std::jthread(
+        [this, playlist_id, path, on_done = std::move(on_done),
+         on_error = std::move(on_error)]
+        {
+            std::string file_error;
+            auto file = read_cover_file(path, file_error);
+            if (!file) {
+                dispatch_to_ui([on_error, file_error = std::move(file_error)]
+                               { on_error(tidal::Error{0, "file", file_error}); });
+                return;
+            }
+
+            const std::string content_type = cover_content_type(path);
+            const auto bytes =
+                std::make_shared<const std::string>(std::move(file->bytes));
+            const std::string md5 = std::move(file->md5);
+
+            const std::string body = tidal::json::emit([&](tidal::json::Writer &w) {
+                w.obj("data", [&](tidal::json::Writer &d) {
+                    d.kv("type", "artworks");
+                    d.obj("attributes", [&](tidal::json::Writer &a) {
+                        a.kv("mediaType", "IMAGE");
+                        a.obj("sourceFile", [&](tidal::json::Writer &s) {
+                            s.kv("md5Hash", md5);
+                            s.kv("size", static_cast<std::int64_t>(bytes->size()));
+                        });
+                    });
                 });
             });
-        });
-    });
 
-    auto bytes = std::make_shared<std::string>(std::move(file->bytes));
-    const std::string content_type = cover_content_type(path);
-
-    client_.mutate_json<tidal::ArtworkUpload>(
-        tidal::http_method::post, tidal::routes::artwork_create(), {}, body,
-        tidal::parse_artwork_upload,
-        [this, playlist_id, bytes, content_type, on_done, on_error](
-            tidal::ArtworkUpload artwork)
-        {
-            const std::string artwork_id = artwork.id;
-            client_.upload_raw(
-                artwork.href, artwork.method, content_type, artwork.headers, bytes,
-                [this, playlist_id, artwork_id, on_done, on_error]
-                { wait_for_artwork(playlist_id, artwork_id, 15, on_done, on_error); },
+            client_.mutate_json<tidal::ArtworkUpload>(
+                tidal::http_method::post, tidal::routes::artwork_create(), {}, body,
+                tidal::parse_artwork_upload,
+                [this, playlist_id, bytes, content_type, on_done, on_error](
+                    tidal::ArtworkUpload artwork)
+                {
+                    const std::string artwork_id = artwork.id;
+                    client_.upload_raw(
+                        artwork.href, artwork.method, content_type, artwork.headers, bytes,
+                        [this, playlist_id, artwork_id, on_done, on_error]
+                        { wait_for_artwork(playlist_id, artwork_id, 15, on_done, on_error); },
+                        on_error);
+                },
                 on_error);
-        },
-        on_error);
+        });
 }
 
 void PlaylistController::wait_for_artwork(const std::string &playlist_id,

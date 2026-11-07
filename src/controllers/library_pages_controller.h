@@ -73,8 +73,12 @@ private:
     void publish_cards(ViewKind kind);
     void publish_sort_state(ViewKind kind);
     void rebuild_order(ViewKind kind);
-    void reset_cards(ViewKind kind);
     void schedule_cover_patches(ViewKind kind);
+
+public:
+    void reset_cards(ViewKind kind);
+
+private:
 
     [[nodiscard]] CardView &view_for(ViewKind kind)
     {

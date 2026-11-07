@@ -9,5 +9,7 @@ compile_commands.json
 tidal-api-oas.json
 AGENTS.md
 
+CMakePresets.json
+
 *.log
 *.user
