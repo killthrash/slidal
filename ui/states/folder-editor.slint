@@ -1,12 +1,25 @@
 export global FolderEditor {
     in-out property <bool> visible: false;
     in-out property <bool> busy: false;
+    in-out property <bool> is-rename: false;
+    in-out property <string> folder-id;
     in-out property <string> name;
     in-out property <string> error;
     callback confirmed();
 
     public function start-create() {
         name = "";
+        folder-id = "";
+        is-rename = false;
+        error = "";
+        busy = false;
+        visible = true;
+    }
+
+    public function start-rename(id: string, current-name: string) {
+        name = current-name;
+        folder-id = id;
+        is-rename = true;
         error = "";
         busy = false;
         visible = true;

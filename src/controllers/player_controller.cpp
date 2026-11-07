@@ -345,6 +345,12 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                           [this] { tick(); });
 }
 
+void PlayerController::play_songs(std::shared_ptr<slint::Model<Song>> songs, bool shuffled,
+                                  const PlayContext &context)
+{
+    play_context(std::move(songs), 0, shuffled, context);
+}
+
 void PlayerController::play_context(std::shared_ptr<slint::Model<Song>> songs, int index,
                                     bool shuffled_request, const PlayContext &context)
 {

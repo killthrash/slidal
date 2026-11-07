@@ -7,10 +7,13 @@
 
 #include <cstdint>
 #include <functional>
+#include <set>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace slidal {
 
@@ -26,9 +29,12 @@ public:
 
     void move_to_folder(std::string playlist_id, std::string folder_id);
     void remove_from_folder(std::string playlist_id, std::string folder_id);
+    void request_delete_folder(std::string folder_id);
     void clear();
     void open_playlist_picker(int track_id, std::string title, bool is_video);
+    void open_copy_playlist_picker(std::string source_id, std::string title);
     void choose_playlist(std::string playlist_id);
+    void edit_playlist_from_card(std::string playlist_id);
     void remove_track(int track_id, std::string item_id);
 
 private:
@@ -49,8 +55,24 @@ private:
     void seed_edit_cover();
     void create_playlist(std::string name, std::string description, std::string folder_id,
                          bool is_public, std::string cover_path);
-    void edit_playlist(std::string name, std::string description, bool is_public,
-                       std::string cover_path);
+    void edit_playlist(std::string playlist_id, bool was_public, std::string name,
+                       std::string description, bool is_public, std::string cover_path);
+    void begin_picker_session(std::string title);
+    void copy_playlist(std::string source_id, std::string target_id);
+    void plan_playlist_copy(const std::string &target_id,
+                            std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+                            const std::shared_ptr<std::vector<std::pair<std::string, bool>>> &target_refs);
+    void finish_playlist_copy(bool skip_duplicates);
+    void fetch_playlist_refs(const std::string &playlist_id, std::uint64_t generation,
+                             std::string cursor,
+                             std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+                             std::function<void()> on_done);
+    void post_playlist_copy(const std::string &target_id,
+                            std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+                            bool skip_duplicates);
+    void post_playlist_copy_batch(const std::string &target_id,
+                                  std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+                                  bool skip_duplicates, std::size_t begin);
     void upload_cover(const std::string &playlist_id, const std::string &path,
                       std::function<void()> on_done,
                       std::function<void(tidal::Error)> on_error);
@@ -62,6 +84,13 @@ private:
                       std::function<void(tidal::Error)> on_error);
     void finish_create(std::string playlist_id, std::string folder_id);
     void create_folder(std::string name);
+    void rename_folder(std::string folder_id, std::string name);
+    void confirm_folder_delete();
+    void fetch_folder_items(const std::string &folder_id, std::uint64_t generation,
+                            std::string cursor,
+                            std::shared_ptr<tidal::LibrarySnapshot> accumulated);
+    void delete_folder_now(const std::string &folder_id,
+                           std::shared_ptr<tidal::LibrarySnapshot> contents);
     void add_to_folder(std::string playlist_id, std::string folder_id, std::function<void()> on_done);
     void with_collection_id(std::function<void(std::string)> on_ready,
                             std::function<void(tidal::Error)> on_error);
@@ -77,10 +106,13 @@ private:
     CoverLoader &covers_;
     std::string collection_id_;
     std::uint64_t picker_generation_{0};
+    std::uint64_t folder_op_generation_{0};
     std::shared_ptr<slint::VectorModel<PlaylistRef>> picker_model_;
     std::string duplicate_playlist_id_;
     int duplicate_track_id_{0};
     bool duplicate_is_video_{false};
+    std::string pending_copy_target_id_;
+    std::shared_ptr<std::vector<std::pair<std::string, bool>>> pending_copy_refs_;
     tidal::PlaylistShare invite_share_;
     std::string invite_playlist_id_;
     std::jthread cover_io_;

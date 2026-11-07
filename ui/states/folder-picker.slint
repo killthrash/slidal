@@ -1,0 +1,19 @@
+export global FolderPicker {
+    in-out property <bool> visible: false;
+    in-out property <string> playlist-id;
+    in-out property <string> playlist-title;
+    in-out property <string> parent-folder-id;
+    in-out property <bool> can-remove: false;
+    in-out property <string> filter: "";
+    callback choose(string);
+    callback remove();
+
+    public function open(id: string, title: string, removable: bool, current-folder: string) {
+        playlist-id = id;
+        playlist-title = title;
+        can-remove = removable;
+        parent-folder-id = current-folder;
+        filter = "";
+        visible = true;
+    }
+}

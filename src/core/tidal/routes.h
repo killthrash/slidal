@@ -87,6 +87,11 @@ inline Route user_artists()
         return {openapi_base, "userCollectionFolders", jsonapi_accept, true};
     }
 
+    inline Route folder(std::string_view id)
+    {
+        return {openapi_base, "userCollectionFolders/" + std::string{id}, jsonapi_accept, true};
+    }
+
     inline Route user_collection_playlists()
     {
         return {openapi_base, "userCollectionPlaylists/me", jsonapi_accept, true};

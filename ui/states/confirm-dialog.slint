@@ -5,8 +5,11 @@ export global ConfirmDialog {
     in-out property <string> title;
     in-out property <string> message;
     in-out property <string> confirm-label: "Confirm";
+    in-out property <string> skip-label;
     in-out property <bool> destructive: false;
     in-out property <ConfirmAction> action: ConfirmAction.none;
+    in-out property <string> target-id;
     callback confirmed();
+    callback skip-confirmed();
     callback canceled();
 }

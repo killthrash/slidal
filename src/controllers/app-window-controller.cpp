@@ -297,6 +297,39 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
             playlists_.remove_from_folder(std::string{playlist_id}, std::string{folder_id});
         });
+    window_->on_delete_folder(
+        [this](const slint::SharedString &folder_id) {
+            playlists_.request_delete_folder(std::string{folder_id});
+        });
+    window_->on_play_playlist_card(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &title,
+               bool shuffled)
+        {
+            const std::string id{playlist_id};
+            library_.with_songs(id,
+                                [this, id, title = std::string{title}, shuffled](
+                                    std::shared_ptr<slint::Model<Song>> songs)
+                                {
+                                    const PlayContext context{
+                                        PlaybackContext::Playlist, slint::SharedString{id},
+                                        slint::SharedString{title}};
+                                    player_.play_songs(std::move(songs), shuffled, context);
+                                });
+        });
+    window_->on_queue_playlist_card(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &)
+        {
+            library_.with_songs(std::string{playlist_id},
+                                [this](std::shared_ptr<slint::Model<Song>> songs)
+                                {
+                                    window_->global<Player>().invoke_add_songs_to_queue(
+                                        std::move(songs));
+                                });
+        });
+    window_->on_edit_playlist_card(
+        [this](const slint::SharedString &playlist_id) {
+            playlists_.edit_playlist_from_card(std::string{playlist_id});
+        });
     window_->on_remove_track_from_playlist(
         [this](int track_id, const slint::SharedString &item_id) {
             playlists_.remove_track(track_id, std::string{item_id});

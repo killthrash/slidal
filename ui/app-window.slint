@@ -11,6 +11,7 @@ import { TitleBar } from "components/title-bar/title-bar.slint";
 import { PlaylistEditorDialog } from "components/overlays/playlist-editor-dialog.slint";
 import { FolderEditorDialog } from "components/overlays/folder-editor-dialog.slint";
 import { PlaylistPickerDialog } from "components/overlays/playlist-picker-dialog.slint";
+import { FolderPickerDialog } from "components/overlays/folder-picker-dialog.slint";
 import { CollaboratorsDialogView } from "components/overlays/collaborators-dialog.slint";
 import { InviteDialogView } from "components/overlays/invite-dialog.slint";
 import { JoinPlaylistDialogView } from "components/overlays/join-playlist-dialog.slint";
@@ -32,7 +33,7 @@ import { VideoPage } from "pages/video-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
 import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
-import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
+import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, FolderPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
 export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
 
@@ -86,6 +87,10 @@ export component AppWindow inherits Window {
     callback search-hit(MediaKind, string);
     callback move-playlist-to-folder(string, string);
     callback remove-playlist-from-folder(string, string);
+    callback delete-folder(string);
+    callback play-playlist-card(string, string, bool);
+    callback queue-playlist-card(string, string);
+    callback edit-playlist-card(string);
     callback remove-track-from-playlist(int, string);
     callback reload-playlist();
     callback sidebar-toggle-requested();
@@ -221,6 +226,7 @@ export component AppWindow inherits Window {
                         create-menu.dismiss();
                         library-menu.toggle();
                     }
+                    delete-folder(id) => { root.delete-folder(id); }
                 }
 
                 pages-host := Rectangle {
@@ -272,6 +278,7 @@ export component AppWindow inherits Window {
                         }
                         delete-playlist => {
                             ConfirmDialog.action = ConfirmAction.delete-playlist;
+                            ConfirmDialog.target-id = PlaylistView.playlist-id;
                             ConfirmDialog.title = "Delete playlist";
                             ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
                             ConfirmDialog.confirm-label = "Delete";
@@ -390,8 +397,22 @@ export component AppWindow inherits Window {
                         create-playlist => { PlaylistEditor.start-create(); }
                         create-folder => { FolderEditor.start-create(); }
                         join-requested => { JoinPlaylistDialog.open(); }
-                        move-to-folder(index, folder-id) => {
-                            root.move-playlist-to-folder(LibraryPlaylistsView.cards[index].id, folder-id);
+                        rename-folder(id, name) => { FolderEditor.start-rename(id, name); }
+                        delete-folder(id) => { root.delete-folder(id); }
+                        play-card(id, title, shuffled) => {
+                            root.play-playlist-card(id, title, shuffled);
+                        }
+                        queue-card(id, title) => { root.queue-playlist-card(id, title); }
+                        copy-card-link(id) => { root.share-url("https://tidal.com/playlist/" + id); }
+                        edit-card(id) => { root.edit-playlist-card(id); }
+                        delete-card(id) => {
+                            ConfirmDialog.action = ConfirmAction.delete-playlist;
+                            ConfirmDialog.target-id = id;
+                            ConfirmDialog.title = "Delete playlist";
+                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
+                            ConfirmDialog.confirm-label = "Delete";
+                            ConfirmDialog.destructive = true;
+                            ConfirmDialog.visible = true;
                         }
                     }
 
@@ -411,13 +432,28 @@ export component AppWindow inherits Window {
                         show-create-playlist: true;
                         card-menu-enabled: true;
                         in-folder: true;
+                        page-folder-id: LibraryFolderView.folder-id;
 
                         filter-changed(text) => { LibraryFolderView.filter-changed(text); }
                         sort-requested(field) => { LibraryFolderView.sort-requested(field); }
                         create-playlist => { PlaylistEditor.start-create-in-folder(LibraryFolderView.folder-id); }
                         create-folder => { FolderEditor.start-create(); }
-                        remove-from-folder(index) => {
-                            root.remove-playlist-from-folder(LibraryFolderView.cards[index].id, LibraryFolderView.folder-id);
+                        rename-folder(id, name) => { FolderEditor.start-rename(id, name); }
+                        delete-folder(id) => { root.delete-folder(id); }
+                        play-card(id, title, shuffled) => {
+                            root.play-playlist-card(id, title, shuffled);
+                        }
+                        queue-card(id, title) => { root.queue-playlist-card(id, title); }
+                        copy-card-link(id) => { root.share-url("https://tidal.com/playlist/" + id); }
+                        edit-card(id) => { root.edit-playlist-card(id); }
+                        delete-card(id) => {
+                            ConfirmDialog.action = ConfirmAction.delete-playlist;
+                            ConfirmDialog.target-id = id;
+                            ConfirmDialog.title = "Delete playlist";
+                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
+                            ConfirmDialog.confirm-label = "Delete";
+                            ConfirmDialog.destructive = true;
+                            ConfirmDialog.visible = true;
                         }
                     }
 
@@ -559,6 +595,17 @@ export component AppWindow inherits Window {
     folder-editor-dialog := FolderEditorDialog {}
 
     playlist-picker-dialog := PlaylistPickerDialog {}
+
+    folder-picker-dialog := FolderPickerDialog {
+        choose(folder-id) => {
+            FolderPicker.visible = false;
+            root.move-playlist-to-folder(FolderPicker.playlist-id, folder-id);
+        }
+        remove => {
+            FolderPicker.visible = false;
+            root.remove-playlist-from-folder(FolderPicker.playlist-id, FolderPicker.parent-folder-id);
+        }
+    }
 
     collaborators-dialog := CollaboratorsDialogView {}
 

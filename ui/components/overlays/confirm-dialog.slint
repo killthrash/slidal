@@ -34,6 +34,14 @@ export component ConfirmDialogView inherits DialogShell {
                 clicked => { root.dismissed(); }
             }
 
+            if ConfirmDialog.skip-label != "" : ActionButton {
+                label: ConfirmDialog.skip-label;
+                clicked => {
+                    ConfirmDialog.skip-confirmed();
+                    ConfirmDialog.visible = false;
+                }
+            }
+
             ActionButton {
                 label: ConfirmDialog.confirm-label;
                 danger: ConfirmDialog.destructive;

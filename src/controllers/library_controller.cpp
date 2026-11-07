@@ -383,6 +383,61 @@ void LibraryController::reload_items(const std::string &playlist_id)
     fetch_playlist_detail(playlist_id, generation, true);
 }
 
+void LibraryController::with_songs(const std::string &playlist_id,
+                                   std::function<void(std::shared_ptr<slint::Model<Song>>)> on_ready)
+{
+    if (const auto cached = items_cache_.find(playlist_id); cached != items_cache_.end()) {
+        on_ready(songs_model(cached->second));
+        return;
+    }
+
+    const std::uint64_t generation = ++card_songs_generation_;
+    fetch_card_songs(playlist_id, generation, {}, std::make_shared<std::vector<Song>>(),
+                     std::move(on_ready));
+}
+
+void LibraryController::fetch_card_songs(
+    const std::string &playlist_id, std::uint64_t generation, std::string cursor,
+    std::shared_ptr<std::vector<Song>> accumulated,
+    std::function<void(std::shared_ptr<slint::Model<Song>>)> on_ready)
+{
+    tidal::Params params = {
+        {"include", "items, items.artists, items.albums, items.albums.coverArt, items.thumbnailArt"},
+    };
+    if (!cursor.empty())
+        params.emplace_back("page[cursor]", std::move(cursor));
+
+    client_.get_json<tidal::PlaylistItemsPage>(
+        tidal::routes::playlist_items(playlist_id), std::move(params), tidal::parse_playlist_items,
+        [this, playlist_id, generation, accumulated, on_ready](tidal::PlaylistItemsPage page)
+        {
+            if (generation != card_songs_generation_)
+                return;
+
+            for (const auto &track : page.tracks) {
+                const tidal::fav_kind fav = track.is_video ? tidal::fav_kind::video
+                                                           : tidal::fav_kind::track;
+                accumulated->push_back(
+                    to_song(track, favorites_.is_favorite(fav, std::to_string(track.id))));
+            }
+
+            if (!page.tracks.empty() && !page.next_cursor.empty()) {
+                fetch_card_songs(playlist_id, generation, std::move(page.next_cursor),
+                                 accumulated, std::move(on_ready));
+                return;
+            }
+
+            items_cache_.insert_or_assign(playlist_id, *accumulated);
+            on_ready(std::make_shared<slint::VectorModel<Song>>(*accumulated));
+        },
+        [this, on_ready](tidal::Error)
+        {
+            window_->global<Notifier>().invoke_show(
+                slint::SharedString{"Could not load playlist"});
+            on_ready(std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{}));
+        });
+}
+
 void LibraryController::load_items(std::string playlist_id, std::uint64_t generation)
 {
     auto &view = window_->global<PlaylistView>();
@@ -535,6 +590,16 @@ void LibraryController::clear()
     view.invoke_clear();
     view.set_sort_column(SongSort::None);
     view.set_sort_ascending(true);
+}
+
+slint::Image LibraryController::playlist_cover(const std::string &playlist_id) const
+{
+    const auto found = std::find_if(playlists_.begin(), playlists_.end(),
+                                    [&](const tidal::Playlist &playlist)
+                                    { return playlist.id == playlist_id; });
+    if (found == playlists_.end())
+        return slint::Image{};
+    return covers_.get(tidal::cover_url(found->cover, 160));
 }
 
 void LibraryController::update_playlist(const tidal::Playlist &playlist)

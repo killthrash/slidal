@@ -1306,6 +1306,185 @@ int probe_folder_remove(const std::string &folder_id, const std::string &playlis
     return result.status / 100 == 2 ? 0 : 1;
 }
 
+std::string extract_data_id(const std::string &body)
+{
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS)
+        return {};
+    simdjson::dom::element data;
+    const char *id = nullptr;
+    if (root["data"].get(data) != simdjson::SUCCESS
+        || data["id"].get_c_str().get(id) != simdjson::SUCCESS)
+        return {};
+    return std::string{id};
+}
+
+bool root_listing_contains(const TokenStore &tokens, const std::string &needle_id)
+{
+    const Route route{routes::openapi_base, "userCollectionPlaylists/me", routes::jsonapi_accept,
+                      true, {}};
+    const std::string body = fetch(tokens, route, {{"collectionView", "FOLDERS"}});
+    return body.find(needle_id) != std::string::npos;
+}
+
+int probe_folder_check()
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    int failures = 0;
+
+    const Route folders_route{routes::openapi_base, "userCollectionFolders",
+                              routes::jsonapi_accept, true, {}};
+    const auto folder_items_route = [](const std::string &id) {
+        return Route{routes::openapi_base,
+                     "userCollectionFolders/" + id + "/relationships/items",
+                     routes::jsonapi_accept, true, {}};
+    };
+    const auto folder_route = [](const std::string &id) {
+        return Route{routes::openapi_base, "userCollectionFolders/" + id, routes::jsonapi_accept,
+                     true, {}};
+    };
+
+    const Route fi_collection{routes::openapi_base, "folderItems", routes::jsonapi_accept, true, {}};
+    const auto breadcrumb_route = [](const std::string &id) {
+        return Route{routes::openapi_base, "folderItems/" + id + "/relationships/breadcrumb",
+                     routes::jsonapi_accept, true, {}};
+    };
+
+    const auto make_folder = [&](const std::string &name) -> std::string {
+        const std::string collection_id = user_collection_id(tokens);
+        const auto body = json::emit([&](json::Writer &w) {
+            w.obj("data", [&](json::Writer &d) {
+                d.kv("type", "userCollectionFolders");
+                d.obj("attributes", [&](json::Writer &a) { a.kv("name", name); });
+                d.obj("relationships", [&](json::Writer &r) {
+                    r.obj("userCollection", [&](json::Writer &uc) {
+                        uc.obj("data", [&](json::Writer &d2) {
+                            d2.kv("type", "userCollectionPlaylists");
+                            d2.kv("id", collection_id);
+                        });
+                    });
+                });
+            });
+        });
+        const MutationResult result = mutate(tokens, verb::post, folders_route, body);
+        const std::string id = extract_data_id(result.body);
+        std::printf("create %s -> HTTP %ld id=%s\n", name.c_str(), result.status, id.c_str());
+        return id;
+    };
+    const auto delete_folder = [&](const std::string &id) {
+        const MutationResult result =
+            mutate(tokens, verb::del,
+                   Route{routes::openapi_base, "userCollectionFolders/" + id,
+                         routes::jsonapi_accept, true, {}},
+                   "");
+        std::printf("delete folder %s -> HTTP %ld\n", id.c_str(), result.status);
+    };
+
+    const std::string stamp = std::to_string(
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now()
+                                                             .time_since_epoch())
+            .count());
+    const std::string a_id = make_folder("slidal-probe-A-" + stamp);
+    const std::string b_id = make_folder("slidal-probe-B-" + stamp);
+    if (a_id.empty() || b_id.empty()) {
+        std::printf("setup failed\n");
+        return 1;
+    }
+
+    // 1. Nest A into B via /folderItems
+    const auto nest_body = [&](const std::string &folder, const std::string &parent) {
+        return json::emit([&](json::Writer &w) {
+            w.obj("data", [&](json::Writer &d) {
+                d.kv("type", "folderItems");
+                d.obj("relationships", [&](json::Writer &r) {
+                    r.obj("parent", [&](json::Writer &p) {
+                        p.obj("data", [&](json::Writer &d2) {
+                            d2.kv("type", "folders");
+                            d2.kv("id", parent);
+                        });
+                    });
+                    r.obj("subject", [&](json::Writer &s) {
+                        s.obj("data", [&](json::Writer &d2) {
+                            d2.kv("type", "folders");
+                            d2.kv("id", folder);
+                        });
+                    });
+                });
+            });
+        });
+    };
+    const MutationResult nest = mutate(tokens, verb::post, fi_collection, nest_body(a_id, b_id));
+    std::printf("1. POST /folderItems (A into B) -> HTTP %ld\n%s\n", nest.status,
+                nest.body.substr(0, 400).c_str());
+    if (nest.status / 100 != 2)
+        ++failures;
+
+    // 2. Parent listing contains A; root listing does not (move, not copy)
+    const std::string b_items = fetch(tokens, folder_items_route(b_id), {});
+    std::printf("2. B items contain A: %s\n", b_items.find(a_id) != std::string::npos ? "yes" : "NO");
+    if (b_items.find(a_id) == std::string::npos)
+        ++failures;
+    std::printf("   root listing: A present=%s B present=%s\n",
+                root_listing_contains(tokens, a_id) ? "yes" : "no",
+                root_listing_contains(tokens, b_id) ? "yes" : "no");
+    if (root_listing_contains(tokens, a_id))
+        ++failures;
+
+    // 3. Junction lookup via /folderItems?filter[parent.id]
+    const std::string junctions =
+        fetch(tokens, fi_collection, {{"filter[parent.id]", b_id}, {"includeLinkage", "subject"}});
+    std::printf("3. /folderItems?filter[parent.id]=B -> HTTP 200? %s first 600:\n%.600s\n",
+                junctions.empty() ? "no" : "yes", junctions.c_str());
+
+    // 4. Breadcrumb with folder id as path id
+    const std::string crumb = fetch(tokens, breadcrumb_route(a_id), {});
+    std::printf("4. breadcrumb(A folder id) -> %s\n%.600s\n", crumb.empty() ? "FAILED" : "ok",
+                crumb.c_str());
+
+    // 5. Full tree listing
+    const std::string tree = fetch(tokens, fi_collection,
+                                   {{"filter[subject.owners.id]", "me"}, {"include", "subject"}});
+    std::printf("5. /folderItems?filter[subject.owners.id]=me&include=subject -> %s, contains A: "
+                "%s, contains junction data: %.200s\n",
+                tree.empty() ? "FAILED" : "ok",
+                tree.find(a_id) != std::string::npos ? "yes" : "no", "");
+
+    // 6. Rename via PATCH
+    const auto patch_body = json::emit([&](json::Writer &w) {
+        w.obj("data", [&](json::Writer &d) {
+            d.kv("type", "userCollectionFolders");
+            d.kv("id", a_id);
+            d.obj("attributes", [&](json::Writer &a) { a.kv("name", "slidal-probe-A-renamed"); });
+        });
+    });
+    const MutationResult renamed = mutate(tokens, verb::patch, folder_route(a_id), patch_body);
+    std::printf("6. PATCH rename -> HTTP %ld\n", renamed.status);
+    if (renamed.status / 100 != 2)
+        ++failures;
+
+    // 7. Delete parent folder B (contains A): are children promoted to root?
+    const std::string c_id = make_folder("slidal-probe-C-" + stamp);
+    if (!c_id.empty()) {
+        const MutationResult nest_c = mutate(tokens, verb::post, fi_collection, nest_body(c_id, b_id));
+        std::printf("7. nest C into B -> HTTP %ld\n", nest_c.status);
+        delete_folder(b_id);
+        std::printf("   after delete B: A at root=%s C at root=%s B present=%s\n",
+                    root_listing_contains(tokens, a_id) ? "yes" : "no",
+                    root_listing_contains(tokens, c_id) ? "yes" : "no",
+                    root_listing_contains(tokens, b_id) ? "yes" : "no");
+        delete_folder(c_id);
+    }
+    delete_folder(a_id);
+    std::printf("folder-check: %d failures\n", failures);
+    return failures == 0 ? 0 : 1;
+}
+
 int probe_playlist_raw(const std::string &playlist_id)
 {
     TokenStore tokens;
@@ -3679,6 +3858,9 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "folder-delete")
         return probe_folder_delete(argv[2]);
+
+    if (argc > 1 && std::string{argv[1]} == "folder-check")
+        return probe_folder_check();
 
     if (argc > 3 && std::string{argv[1]} == "cover-upload")
         return probe_playlist_cover(argv[2], argv[3]);

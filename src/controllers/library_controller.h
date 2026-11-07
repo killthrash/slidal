@@ -11,11 +11,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace slidal {
@@ -29,9 +31,12 @@ public:
     void refresh();
     void clear();
     void select(std::string_view playlist_id);
+    slint::Image playlist_cover(const std::string &playlist_id) const;
     void update_playlist(const tidal::Playlist &playlist);
     void remove_song(const std::string &playlist_id, const std::string &item_id);
     void reload_items(const std::string &playlist_id);
+    void with_songs(const std::string &playlist_id,
+                    std::function<void(std::shared_ptr<slint::Model<Song>>)> on_ready);
     void set_track_favorite(int track_id, bool favorite);
     void set_video_favorite(int track_id, bool favorite);
     void set_playlist_favorite(const std::string &playlist_id, bool favorite);
@@ -50,6 +55,9 @@ private:
     void fetch_page(std::string playlist_id, std::uint64_t generation, std::string cursor,
                     std::shared_ptr<slint::VectorModel<Song>> model,
                     std::shared_ptr<std::vector<Song>> accumulated);
+    void fetch_card_songs(const std::string &playlist_id, std::uint64_t generation,
+                          std::string cursor, std::shared_ptr<std::vector<Song>> accumulated,
+                          std::function<void(std::shared_ptr<slint::Model<Song>>)> on_ready);
     void attach_covers(const std::shared_ptr<slint::VectorModel<Song>> &model, std::size_t first_row,
                        std::uint64_t generation);
 
@@ -65,6 +73,7 @@ private:
     std::string user_id_;
     std::string current_owner_id_;
     std::uint64_t request_generation_{0};
+    std::uint64_t card_songs_generation_{0};
     std::uint64_t library_generation_{0};
     std::shared_ptr<SongSortState> playlist_sort_;
     std::shared_ptr<slint::VectorModel<Song>> playlist_songs_;

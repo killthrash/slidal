@@ -7,7 +7,7 @@ import { FolderEditor } from "../../states/index.slint";
 
 export component FolderEditorDialog inherits DialogShell {
     open: FolderEditor.visible;
-    panel-label: "New folder";
+    panel-label: FolderEditor.is-rename ? "Rename folder" : "New folder";
     panel-closable: false;
     dismissed => { FolderEditor.visible = false; }
     opened => { name-field.focus-input(); }
@@ -61,7 +61,9 @@ export component FolderEditorDialog inherits DialogShell {
             }
 
             ActionButton {
-                label: FolderEditor.busy ? "Creating…" : "Create folder";
+                label: FolderEditor.busy
+                    ? (FolderEditor.is-rename ? "Renaming…" : "Creating…")
+                    : (FolderEditor.is-rename ? "Rename" : "Create folder");
                 primary: true;
                 is-disabled: FolderEditor.busy || FolderEditor.name == "";
                 clicked => { FolderEditor.confirmed(); }

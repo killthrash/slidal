@@ -17,6 +17,12 @@ export component MediaCard inherits Clickable {
 
     clicked => { root.activated(); }
 
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+            root.menu-requested();
+        }
+    }
+
     private property <length> card-width: self.width > 0px ? self.width - Theme.spacing-md * 2 : Theme.card-width;
 
     preferred-width: Theme.card-width + Theme.spacing-md * 2;

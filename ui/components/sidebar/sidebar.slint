@@ -1,20 +1,31 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { LibrarySection, NavPage, SidebarSection } from "../../enums/index.slint";
-import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView } from "../../states/index.slint";
+import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView, FolderEditor } from "../../states/index.slint";
 import { ScrollView } from "std-widgets.slint";
 import { ScrollBar } from "../primitives/scroll-bar.slint";
 import { SideRow } from "side-row.slint";
 import { SideFolderRow } from "side-folder-row.slint";
 import { SidePlaylistRow } from "side-playlist-row.slint";
 import { SideIconButton } from "side-icon-button.slint";
+import { MenuItem } from "../primitives/menu-item.slint";
+import { PopupPanel } from "../primitives/popup-panel.slint";
 
 export component Sidebar inherits Rectangle {
     callback activate-section(SidebarSection);
     callback activate-playlist(string);
     callback activate-folder(string);
+    callback delete-folder(string);
     callback create-menu-toggled;
     callback library-menu-toggled;
+
+    function open-folder-menu(id: string, title: string, x: length, y: length) {
+        folder-menu-id = id;
+        folder-menu-title = title;
+        folder-menu-x = x;
+        folder-menu-y = y;
+        folder-menu.show();
+    }
 
     out property <bool> library-hovered: library-row.is-hovered;
     out property <length> library-anchor-x: library-row.absolute-position.x;
@@ -25,6 +36,10 @@ export component Sidebar inherits Rectangle {
 
     private property <bool> collapsed: SidebarState.user-collapsed;
     private property <int> collection-count: Library.folders.length + Library.playlists.length;
+    private property <string> folder-menu-id;
+    private property <string> folder-menu-title;
+    private property <length> folder-menu-x: 0px;
+    private property <length> folder-menu-y: 0px;
 
     width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
     min-height: 0px;
@@ -188,6 +203,11 @@ export component Sidebar inherits Rectangle {
                             SideRail.dismiss();
                             root.activate-folder(folder.id);
                         }
+                        menu-requested => {
+                            root.open-folder-menu(folder.id, folder.title,
+                                                  self.absolute-position.x - root.absolute-position.x,
+                                                  self.absolute-position.y - root.absolute-position.y + self.height);
+                        }
                     }
 
                     for playlist in Library.playlists : SidePlaylistRow {
@@ -222,6 +242,43 @@ export component Sidebar inherits Rectangle {
             activated => {
                 SideRail.dismiss();
                 root.activate-section(SidebarSection.settings);
+            }
+        }
+    }
+
+    folder-menu := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: Math.max(Theme.spacing-sm, root.folder-menu-x);
+        y: Math.max(Theme.spacing-sm, Math.min(root.folder-menu-y, root.height - menu-layout.preferred-height - Theme.spacing-sm));
+        width: Theme.menu-width;
+        height: menu-layout.preferred-height;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            menu-layout := VerticalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+
+                MenuItem {
+                    text: "Rename…";
+                    icon-commands: Icons.edit;
+                    clicked => {
+                        FolderEditor.start-rename(root.folder-menu-id, root.folder-menu-title);
+                        folder-menu.close();
+                    }
+                }
+
+                MenuItem {
+                    text: "Delete";
+                    icon-commands: Icons.cancel;
+                    danger: true;
+                    clicked => {
+                        root.delete-folder(root.folder-menu-id);
+                        folder-menu.close();
+                    }
+                }
             }
         }
     }

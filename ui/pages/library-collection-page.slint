@@ -1,8 +1,8 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { MediaCardRef, SortOption } from "../models/index.slint";
-import { CollectionSort } from "../enums/index.slint";
-import { Layout, Library, Navigation } from "../states/index.slint";
+import { CollectionSort, MediaKind } from "../enums/index.slint";
+import { Layout, Library, Navigation, PlaylistPicker, FolderPicker } from "../states/index.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { MediaGrid } from "../components/media/media-grid.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
@@ -24,6 +24,7 @@ export component LibraryCollectionPage inherits PageSurface {
     in property <bool> show-join: false;
     in property <bool> card-menu-enabled: false;
     in property <bool> in-folder: false;
+    in property <string> page-folder-id;
     in property <[SortOption]> sort-options;
     in property <CollectionSort> sort-field: CollectionSort.date-added;
     in property <bool> sort-ascending: false;
@@ -32,19 +33,28 @@ export component LibraryCollectionPage inherits PageSurface {
     callback filter-changed(string);
     callback sort-requested(CollectionSort);
     callback create-playlist;
+    callback rename-folder(string, string);
+    callback delete-folder(string);
     callback create-folder;
     callback join-requested;
-    callback move-to-folder(int, string);
-    callback remove-from-folder(int);
+    callback play-card(string, string, bool);
+    callback queue-card(string, string);
+    callback copy-card-link(string);
+    callback edit-card(string);
+    callback delete-card(string);
 
     private property <bool> loaded: !root.is-loading && root.load-error == "";
     private property <bool> compact-header: root.width < Theme.compact-width-threshold;
     private property <int> menu-index: -1;
+    private property <string> menu-id;
+    private property <string> menu-title;
     private property <length> menu-x: 0px;
     private property <length> menu-y: 0px;
 
     function open-menu(index: int, x: length, y: length) {
         root.menu-index = index;
+        root.menu-id = root.cards[index].id;
+        root.menu-title = root.cards[index].title;
         root.menu-x = x - root.absolute-position.x;
         root.menu-y = y - root.absolute-position.y;
         card-menu.show();
@@ -91,7 +101,67 @@ export component LibraryCollectionPage inherits PageSurface {
                 clicked => { sort-popup.show(); }
             }
 
-            if root.show-create-playlist || root.show-create-folder || root.show-join : create-wrap := Rectangle {
+            if root.in-folder : more-wrap := Rectangle {
+                width: Theme.control-md;
+                height: Theme.control-md;
+
+                ActionButton {
+                    icon-only: true;
+                    label: "More actions for " + root.page-title;
+                    icon-commands: Icons.more-horizontal;
+                    is-active: folder-more-popup.is-open;
+                    clicked => { folder-more-popup.show(); }
+                }
+
+                folder-more-popup := PopupWindow {
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+                    x: more-wrap.width - self.width;
+                    y: more-wrap.height + Theme.spacing-xs;
+                    width: Theme.menu-width;
+                    height: folder-more-layout.preferred-height;
+
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
+
+                        folder-more-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
+
+                            MenuItem {
+                                text: "New playlist…";
+                                icon-commands: Icons.playlists;
+                                icon-viewbox: 640;
+                                clicked => {
+                                    root.create-playlist();
+                                    folder-more-popup.close();
+                                }
+                            }
+
+                            MenuItem {
+                                text: "Rename…";
+                                icon-commands: Icons.edit;
+                                clicked => {
+                                    root.rename-folder(root.page-folder-id, root.page-title);
+                                    folder-more-popup.close();
+                                }
+                            }
+
+                            MenuItem {
+                                text: "Delete";
+                                icon-commands: Icons.cancel;
+                                danger: true;
+                                clicked => {
+                                    root.delete-folder(root.page-folder-id);
+                                    folder-more-popup.close();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !root.in-folder && (root.show-create-playlist || root.show-create-folder || root.show-join) : create-wrap := Rectangle {
                 width: Theme.control-md;
                 height: Theme.control-md;
 
@@ -123,8 +193,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-commands: Icons.playlists;
                                 icon-viewbox: 640;
                                 clicked => {
-                                    create-popup.close();
                                     root.create-playlist();
+                                    create-popup.close();
                                 }
                             }
 
@@ -132,8 +202,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 text: "New folder…";
                                 icon-commands: Icons.folder;
                                 clicked => {
-                                    create-popup.close();
                                     root.create-folder();
+                                    create-popup.close();
                                 }
                             }
 
@@ -142,8 +212,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-commands: Icons.user-circle;
                                 icon-viewbox: 512;
                                 clicked => {
-                                    create-popup.close();
                                     root.join-requested();
+                                    create-popup.close();
                                 }
                             }
                         }
@@ -223,33 +293,105 @@ export component LibraryCollectionPage inherits PageSurface {
                 padding: Theme.spacing-sm;
                 spacing: Theme.spacing-xs;
 
-                if root.in-folder : MenuItem {
-                    text: "Remove from folder";
-                    icon-commands: Icons.cancel;
-                    clicked => {
-                        card-menu.close();
-                        root.remove-from-folder(root.menu-index);
-                    }
-                }
-
-                if !root.in-folder : VerticalLayout {
+                if root.menu-index >= 0
+                    && root.cards[root.menu-index].kind == MediaKind.playlist : VerticalLayout {
                     spacing: Theme.spacing-xs;
 
                     MenuItem {
-                        text: "New folder…";
-                        icon-commands: Icons.folder;
+                        text: "Play";
+                        icon-commands: Icons.play;
                         clicked => {
+                            root.play-card(root.menu-id, root.menu-title, false);
                             card-menu.close();
-                            root.create-folder();
                         }
                     }
 
-                    for folder in Library.folders : MenuItem {
-                        text: folder.title;
+                    MenuItem {
+                        text: "Shuffle";
+                        icon-commands: Icons.shuffle;
+                        clicked => {
+                            root.play-card(root.menu-id, root.menu-title, true);
+                            card-menu.close();
+                        }
+                    }
+
+                    MenuItem {
+                        text: "Add to queue";
+                        icon-commands: Icons.queue;
+                        clicked => {
+                            root.queue-card(root.menu-id, root.menu-title);
+                            card-menu.close();
+                        }
+                    }
+
+                    MenuItem {
+                        text: "Copy link";
+                        icon-commands: Icons.share;
+                        clicked => {
+                            root.copy-card-link(root.menu-id);
+                            card-menu.close();
+                        }
+                    }
+
+                    MenuItem {
+                        text: "Add to playlist…";
+                        icon-commands: Icons.plus;
+                        clicked => {
+                            PlaylistPicker.open-copy(root.menu-id, root.menu-title);
+                            card-menu.close();
+                        }
+                    }
+
+                    MenuItem {
+                        text: "Move to folder…";
                         icon-commands: Icons.folder;
                         clicked => {
+                            FolderPicker.open(root.menu-id, root.menu-title,
+                                              root.in-folder, root.page-folder-id);
                             card-menu.close();
-                            root.move-to-folder(root.menu-index, folder.id);
+                        }
+                    }
+
+                    MenuItem {
+                        text: "Edit…";
+                        icon-commands: Icons.edit;
+                        clicked => {
+                            root.edit-card(root.menu-id);
+                            card-menu.close();
+                        }
+                    }
+
+                    MenuItem {
+                        text: "Delete";
+                        icon-commands: Icons.cancel;
+                        danger: true;
+                        clicked => {
+                            root.delete-card(root.menu-id);
+                            card-menu.close();
+                        }
+                    }
+                }
+
+                if !root.in-folder && root.menu-index >= 0
+                    && root.cards[root.menu-index].kind == MediaKind.folder : VerticalLayout {
+                    spacing: Theme.spacing-xs;
+
+                    MenuItem {
+                        text: "Rename…";
+                        icon-commands: Icons.edit;
+                        clicked => {
+                            root.rename-folder(root.menu-id, root.menu-title);
+                            card-menu.close();
+                        }
+                    }
+
+                    MenuItem {
+                        text: "Delete";
+                        icon-commands: Icons.cancel;
+                        danger: true;
+                        clicked => {
+                            root.delete-folder(root.menu-id);
+                            card-menu.close();
                         }
                     }
                 }

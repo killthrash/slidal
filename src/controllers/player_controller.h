@@ -34,6 +34,8 @@ public:
                      slint::ComponentHandle<AppWindow> window);
 
     void play_track(const tidal::Track &track);
+    void play_songs(std::shared_ptr<slint::Model<Song>> songs, bool shuffled,
+                    const PlayContext &context);
     void play_video(std::string video_id);
     void play_video_solo(std::string video_id);
     void show_video_page(const std::string &video_id);
