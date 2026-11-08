@@ -227,6 +227,10 @@ export component AppWindow inherits Window {
                         library-menu.toggle();
                     }
                     delete-folder(id) => { root.delete-folder(id); }
+                    play-playlist(id, title, shuffled) => { root.play-playlist-card(id, title, shuffled); }
+                    queue-playlist(id, title) => { root.queue-playlist-card(id, title); }
+                    copy-playlist-link(id) => { root.share-url("https://tidal.com/playlist/" + id); }
+                    edit-playlist(id) => { root.edit-playlist-card(id); }
                 }
 
                 pages-host := Rectangle {

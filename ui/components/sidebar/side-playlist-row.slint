@@ -1,4 +1,5 @@
 import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { SideClickable } from "side-clickable.slint";
 import { CoverArt } from "../media/cover-art.slint";
@@ -11,12 +12,12 @@ export component SidePlaylistRow inherits SideClickable {
     in property <bool> is-selected: false;
 
     callback activated;
+    callback menu-requested;
 
     rail-text: root.title + " · " + root.count-text;
 
-    clicked => { root.activated(); }
-
     property <string> count-text: root.track-count == 1 ? "1 track" : "\{root.track-count} tracks";
+    property <bool> row-hover;
 
     height: tile.height;
 
@@ -28,31 +29,80 @@ export component SidePlaylistRow inherits SideClickable {
         border-radius: Theme.radius-m;
         border-width: 1px;
         border-color: root.has-focus ? Theme.accent-dim : transparent;
-        background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
+        background: root.is-selected ? Theme.selected-bg : (root.is-pressed ? Theme.selected-bg : (root.row-hover ? Theme.hover-bg : transparent));
         animate background { duration: Theme.duration-fast; }
         clip: true;
 
-        HorizontalLayout {
-            padding-left: Theme.spacing-xs;
-            padding-right: Theme.spacing-xs;
-            padding-top: Theme.spacing-xs;
-            padding-bottom: Theme.spacing-xs;
-            spacing: Theme.spacing-sm;
-            alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.stretch;
-
-            if root.compact : CoverArt {
-                width: Theme.cover-xs;
-                height: Theme.cover-xs;
-                icon-size: Theme.icon-sm;
-                cover: root.cover;
+        // Owns all pointer interaction so it stays an ancestor of the menu
+        // button; a sibling TouchArea would lose hover to it and oscillate.
+        interaction := TouchArea {
+            width: 100%;
+            height: 100%;
+            mouse-cursor: pointer;
+            changed has-hover => { root.row-hover = self.has-hover; }
+            clicked => { root.activated(); }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                    root.menu-requested();
+                }
             }
 
-            if !root.compact : MediaInfo {
-                cover-size: Theme.cover-md;
-                cover: root.cover;
-                kind: MediaKind.playlist;
-                title: root.title;
-                subtitle: root.count-text;
+            HorizontalLayout {
+                padding-left: Theme.spacing-xs;
+                padding-right: Theme.spacing-xs;
+                padding-top: Theme.spacing-xs;
+                padding-bottom: Theme.spacing-xs;
+                spacing: Theme.spacing-sm;
+                alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.stretch;
+
+                if root.compact : CoverArt {
+                    width: Theme.cover-xs;
+                    height: Theme.cover-xs;
+                    icon-size: Theme.icon-sm;
+                    cover: root.cover;
+                }
+
+                if !root.compact : MediaInfo {
+                    cover-size: Theme.cover-md;
+                    cover: root.cover;
+                    kind: MediaKind.playlist;
+                    title: root.title;
+                    subtitle: root.count-text;
+                }
+
+                if !root.compact : Rectangle {
+                    width: Theme.control-sm;
+
+                    // Focus-less on purpose: Clickable's fs.focus() on click
+                    // gets evicted to the next row when hover drops.
+                    menu-button := Rectangle {
+                        width: Theme.control-sm;
+                        height: Theme.control-sm;
+                        border-radius: Theme.radius-m;
+                        background: transparent;
+                        opacity: interaction.has-hover ? 1 : 0;
+                        animate opacity { duration: Theme.duration-fast; }
+                        accessible-role: button;
+                        accessible-label: "More actions for " + root.title;
+                        accessible-action-default => { root.menu-requested(); }
+
+                        menu-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.menu-requested(); }
+                        }
+
+                        Path {
+                            y: (parent.height - self.height) / 2;
+                            x: (parent.width - self.width) / 2;
+                            width: Theme.icon-sm;
+                            height: Theme.icon-sm;
+                            viewbox-width: 16;
+                            viewbox-height: 16;
+                            commands: Icons.more-horizontal;
+                            fill: menu-touch.has-hover ? Theme.text-primary : Theme.text-secondary;
+                        }
+                    }
+                }
             }
         }
     }
