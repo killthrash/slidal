@@ -25,7 +25,7 @@ export component SidePlaylistRow inherits SideClickable {
         x: 0;
         y: (parent.height - self.height) / 2;
         width: 100%;
-        height: root.compact ? Theme.sidebar-compact-row : Theme.control-xl;
+        height: Theme.control-xl;
         border-radius: Theme.radius-m;
         border-width: 1px;
         border-color: root.has-focus ? Theme.accent-dim : transparent;
@@ -56,8 +56,8 @@ export component SidePlaylistRow inherits SideClickable {
                 alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.stretch;
 
                 if root.compact : CoverArt {
-                    width: Theme.cover-xs;
-                    height: Theme.cover-xs;
+                    width: Theme.cover-md;
+                    height: Theme.cover-md;
                     icon-size: Theme.icon-sm;
                     cover: root.cover;
                 }

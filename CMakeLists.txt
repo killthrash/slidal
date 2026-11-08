@@ -165,6 +165,7 @@ add_executable(slidal
     src/core/settings/settings_store.cpp)
 
 slint_target_sources(slidal ui/app-window.slint)
+set_property(TARGET slidal PROPERTY SLINT_EMBED_RESOURCES embed-files)
 
 target_precompile_headers(slidal PRIVATE
     <algorithm>

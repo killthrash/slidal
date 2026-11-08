@@ -33,6 +33,7 @@ export component AlbumPage inherits PageSurface {
         bottom-inset: Layout.page-bottom-inset;
 
         DetailHeader {
+            vertical-stretch: 0;
             cover: AlbumView.cover;
             eyebrow: root.type-label;
             eyebrow-badge: AlbumView.unreleased-label;
@@ -77,12 +78,10 @@ export component AlbumPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
 
-        controls := FlexboxLayout {
-            alignment: stretch;
+        controls := HorizontalLayout {
             spacing: Theme.spacing-xs;
-            cross-axis-alignment: center;
 
             ActionButton {
                 label: "Play";
@@ -121,9 +120,10 @@ export component AlbumPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
 
         if AlbumView.loading || AlbumView.error != "" : LoadState {
+            vertical-stretch: 1;
             height: 96px;
             loading: AlbumView.loading;
             loading-text: "Loading album…";

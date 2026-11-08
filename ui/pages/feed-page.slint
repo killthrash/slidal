@@ -1,4 +1,3 @@
-import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
 import { ArtistRef, HomeModuleRef, HomeRowRef } from "../models/index.slint";
 import { MediaKind, PlaybackContext } from "../enums/index.slint";
@@ -6,7 +5,7 @@ import { Layout, Navigation, Player } from "../states/index.slint";
 import { ModuleFeed } from "../components/feed/module-feed.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
-import { ScrollBar } from "../components/primitives/scroll-bar.slint";
+import { ScrollArea } from "../components/primitives/list-view.slint";
 
 export component FeedPage inherits PageSurface {
     in property <[HomeModuleRef]> modules: [];
@@ -21,62 +20,50 @@ export component FeedPage inherits PageSurface {
                             { kind: root.context-kind, id: "", title: root.modules[module-index].title });
     }
 
-    HorizontalLayout {
-        spacing: Theme.spacing-sm;
+    ScrollArea {
+        width: 100%;
+        height: 100%;
 
-        scroll-view := ScrollView {
-            horizontal-stretch: 1;
-            vertical-scrollbar-policy: always-off;
-            horizontal-scrollbar-policy: always-off;
-            content-width: self.width;
-            content-height: page-column.preferred-height;
-            mouse-drag-pan-enabled: false;
+        page-column := VerticalLayout {
+            width: parent.width;
+            min-width: 0px;
+            min-height: self.preferred-height;
+            padding-left: Theme.spacing-xl;
+            padding-right: Theme.spacing-xl;
+            padding-top: Theme.spacing-xl;
+            spacing: 0;
+            alignment: start;
 
-            page-column := VerticalLayout {
-                width: parent.width;
-                padding-left: Theme.spacing-xl;
-                padding-right: Theme.spacing-xl;
-                padding-top: Theme.spacing-xl;
-                spacing: 0;
-                alignment: start;
-
-                if root.is-loading || root.load-error != "" || root.modules.length == 0 : LoadState {
-                    height: 96px;
-                    loading: root.is-loading;
-                    error: root.load-error;
-                    empty-text: "Nothing to show right now.";
-                }
-
-                if root.loaded : ModuleFeed {
-                    modules: root.modules;
-                    current-track-id: Player.current-track.id;
-
-                    card-activated(module-index, card-index) => {
-                        Navigation.open-card(root.modules[module-index].cards[card-index].kind,
-                                             root.modules[module-index].cards[card-index].id);
-                    }
-
-                    row-activated(module-index, row-index) => {
-                        let entry: HomeRowRef = root.modules[module-index].rows[row-index];
-                        if entry.kind == MediaKind.track {
-                            root.play-module-tracks(module-index, entry.track-index);
-                        } else {
-                            Navigation.open-card(entry.kind, entry.id);
-                        }
-                    }
-
-                    open-artist(artist) => { Navigation.open-artist(artist.id); }
-                    open-album(id) => { Navigation.open-album(id); }
-                }
-
-                Rectangle { height: Layout.page-bottom-inset; }
+            if root.is-loading || root.load-error != "" || root.modules.length == 0 : LoadState {
+                height: 96px;
+                loading: root.is-loading;
+                error: root.load-error;
+                empty-text: "Nothing to show right now.";
             }
-        }
 
-        ScrollBar {
-            content-y <=> scroll-view.content-y;
-            content-height: scroll-view.content-height;
-            viewport-height: scroll-view.height;
+            if root.loaded : ModuleFeed {
+                modules: root.modules;
+                current-track-id: Player.current-track.id;
+
+                card-activated(module-index, card-index) => {
+                    Navigation.open-card(root.modules[module-index].cards[card-index].kind,
+                                         root.modules[module-index].cards[card-index].id);
+                }
+
+                row-activated(module-index, row-index) => {
+                    let entry: HomeRowRef = root.modules[module-index].rows[row-index];
+                    if entry.kind == MediaKind.track {
+                        root.play-module-tracks(module-index, entry.track-index);
+                    } else {
+                        Navigation.open-card(entry.kind, entry.id);
+                    }
+                }
+
+                open-artist(artist) => { Navigation.open-artist(artist.id); }
+                open-album(id) => { Navigation.open-album(id); }
+            }
+
+            Rectangle { height: Layout.page-bottom-inset; }
         }
     }
 }

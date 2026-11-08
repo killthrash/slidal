@@ -26,6 +26,7 @@ export component ArtistPage inherits PageSurface {
         bottom-inset: Layout.page-bottom-inset;
 
         DetailHeader {
+            vertical-stretch: 0;
             cover: ArtistView.portrait;
             round: true;
             icon: Icons.account;
@@ -58,12 +59,10 @@ export component ArtistPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
 
-        controls := FlexboxLayout {
-            alignment: stretch;
+        controls := HorizontalLayout {
             spacing: Theme.spacing-xs;
-            cross-axis-alignment: center;
 
             ActionButton {
                 label: "Play";
@@ -102,9 +101,10 @@ export component ArtistPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
 
         if ArtistView.loading || ArtistView.error != "" : LoadState {
+            vertical-stretch: 1;
             height: 96px;
             loading: ArtistView.loading;
             loading-text: "Loading artist…";

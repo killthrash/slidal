@@ -2,10 +2,9 @@ import { Theme } from "../../theme.slint";
 import { ArtistRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { Player } from "../../states/index.slint";
-import { ScrollView } from "std-widgets.slint";
 import { SongInfo } from "../media/song-info.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
-import { ScrollBar } from "../primitives/scroll-bar.slint";
+import { ScrollArea } from "../primitives/list-view.slint";
 import { ContextLink } from "context-link.slint";
 import { QueueRow } from "queue-row.slint";
 
@@ -58,22 +57,18 @@ export component QueuePanelView inherits PopupPanel {
         }
     }
 
-    HorizontalLayout {
-        spacing: Theme.spacing-sm;
+    scroll := ScrollArea {
+        width: 100%;
+        height: 100%;
 
-        scroll := ScrollView {
-            horizontal-stretch: 1;
-            vertical-scrollbar-policy: always-off;
-            horizontal-scrollbar-policy: always-off;
-            content-height: content.preferred-height;
-            content-width: self.width;
-
-            content := VerticalLayout {
-                alignment: start;
-                spacing: Theme.spacing-xs;
-                padding-top: Theme.spacing-sm;
-                padding-bottom: Theme.spacing-sm;
-                padding-left: Theme.spacing-sm;
+        content := VerticalLayout {
+            alignment: start;
+            spacing: Theme.spacing-xs;
+            min-width: 0px;
+            min-height: self.preferred-height;
+            padding-top: Theme.spacing-sm;
+            padding-bottom: Theme.spacing-sm;
+            padding-left: Theme.spacing-sm;
 
                 history-block := VerticalLayout {
                     alignment: start;
@@ -240,11 +235,4 @@ export component QueuePanelView inherits PopupPanel {
                 }
             }
         }
-
-        ScrollBar {
-            content-y <=> scroll.content-y;
-            content-height: scroll.content-height;
-            viewport-height: scroll.visible-height;
-        }
-    }
 }

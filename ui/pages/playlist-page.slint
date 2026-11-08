@@ -165,10 +165,8 @@ export component PlaylistPage inherits PageSurface {
 
         Rectangle { height: Theme.spacing-md; }
 
-        controls := FlexboxLayout {
-            alignment: stretch;
+        controls := HorizontalLayout {
             spacing: Theme.spacing-xs;
-            cross-axis-alignment: center;
 
             ActionButton {
                 label: "Play";
@@ -302,6 +300,7 @@ export component PlaylistPage inherits PageSurface {
             songs: PlaylistView.songs;
             query: root.filter-text;
             compact: root.compact-mode;
+            hover-scrollbar: true;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
             bottom-inset: Layout.page-bottom-inset;

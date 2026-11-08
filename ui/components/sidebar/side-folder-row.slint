@@ -23,7 +23,7 @@ export component SideFolderRow inherits SideClickable {
         x: 0;
         y: (parent.height - self.height) / 2;
         width: 100%;
-        height: root.compact ? Theme.sidebar-compact-row : Theme.control-xl;
+        height: Theme.control-xl;
         border-radius: Theme.radius-m;
         border-width: 1px;
         border-color: root.has-focus ? Theme.accent-dim : transparent;
@@ -54,7 +54,7 @@ export component SideFolderRow inherits SideClickable {
                 alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.stretch;
 
                 if root.compact : Rectangle {
-                    width: Theme.icon-sm;
+                    width: Theme.icon-md;
 
                     Path {
                         y: (parent.height - self.height) / 2;

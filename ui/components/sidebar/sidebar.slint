@@ -2,8 +2,7 @@ import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { ConfirmAction, LibrarySection, NavPage, SidebarSection } from "../../enums/index.slint";
 import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView, FolderEditor, PlaylistPicker, FolderPicker, ConfirmDialog } from "../../states/index.slint";
-import { ScrollView } from "std-widgets.slint";
-import { ScrollBar } from "../primitives/scroll-bar.slint";
+import { ScrollArea } from "../primitives/list-view.slint";
 import { SideRow } from "side-row.slint";
 import { SideFolderRow } from "side-folder-row.slint";
 import { SidePlaylistRow } from "side-playlist-row.slint";
@@ -144,16 +143,11 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        HorizontalLayout {
-            spacing: Theme.spacing-xs;
+        collections-view := ScrollArea {
+            vertical-stretch: 1;
+            horizontal-stretch: 1;
 
-            collections-view := Flickable {
-                vertical-stretch: 1;
-                horizontal-stretch: 1;
-                content-height: collection-box.preferred-height;
-                content-width: self.width;
-
-                collection-box := VerticalLayout {
+            collection-box := VerticalLayout {
                     spacing: Theme.spacing-xs;
                     width: parent.width;
                     alignment: start;
@@ -243,15 +237,6 @@ export component Sidebar inherits Rectangle {
                     }
                 }
             }
-
-            ScrollBar {
-                always-visible: true;
-                edge-aligned: true;
-                content-y <=> collections-view.content-y;
-                content-height: collections-view.content-height;
-                viewport-height: collections-view.height;
-            }
-        }
 
         SideRow {
             title: "Settings";

@@ -1,10 +1,10 @@
-import { ListView } from "std-widgets.slint";
 import { Theme } from "../../theme.slint";
 import { Format } from "../../format.slint";
 import { ArtistRef, Song } from "../../models/index.slint";
 import { SongSort } from "../../enums/index.slint";
 import { SongColumns } from "song-columns.slint";
 import { ScrollBar } from "../primitives/scroll-bar.slint";
+import { ListView } from "../primitives/list-view.slint";
 import { SongListRow } from "song-list-row.slint";
 import { SongTableHeader } from "song-table-header.slint";
 
@@ -27,6 +27,7 @@ export component SongListView inherits Rectangle {
     in property <string> remove-label: "Remove";
     in property <SongSort> sort-column: SongSort.none;
     in property <bool> sort-ascending: true;
+    in property <bool> hover-scrollbar: false;
 
     callback play(int);
     callback toggle-favorite(int);
@@ -84,11 +85,16 @@ export component SongListView inherits Rectangle {
                     vertical-stretch: 1;
                     clip: true;
 
+                    // The page instance is permanent, so the virtualized list's
+                    // content-y survives navigation. The C++ publishes a fresh
+                    // model per open (and per sort change) — start at the top.
+                    private property <[Song]> songs <=> root.songs;
+                    changed songs => { song-list.content-y = 0px; }
+
                     song-list := ListView {
                         width: 100%;
                         height: 100%;
-                        vertical-scrollbar-policy: always-off;
-                        horizontal-scrollbar-policy: always-off;
+                        hover-scrollbar: root.hover-scrollbar;
 
                         for song[i] in root.songs : SongListRow {
                             song: song;
@@ -138,7 +144,7 @@ export component SongListView inherits Rectangle {
                 }
             }
 
-            VerticalLayout {
+            if !root.hover-scrollbar : VerticalLayout {
                 padding-top: SongColumns.header-height;
 
                 ScrollBar {
