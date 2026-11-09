@@ -55,6 +55,7 @@ private:
     };
 
     void restore_session();
+    void apply_window_chrome();
     void open_home();
     void sign_in();
     void open_profile();

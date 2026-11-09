@@ -2,22 +2,21 @@
 
 #include "fmp4_demux.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-struct IMFTransform;
-struct IMFMediaBuffer;
-struct IMFSample;
+struct faad_decoder;
 
 namespace slidal::audio {
 
-class AacMft {
+class AacDecoder {
 public:
-    AacMft() = default;
-    ~AacMft();
-    AacMft(const AacMft &) = delete;
-    AacMft &operator=(const AacMft &) = delete;
+    AacDecoder() = default;
+    ~AacDecoder();
+    AacDecoder(const AacDecoder &) = delete;
+    AacDecoder &operator=(const AacDecoder &) = delete;
 
     bool open(const Fmp4TrackConfig &config);
     bool push(const unsigned char *access_unit, std::size_t bytes);
@@ -29,28 +28,16 @@ public:
     [[nodiscard]] const std::string &error() const { return error_; }
 
 private:
-    void release();
-    bool configure_output();
-    bool drain_output();
     [[nodiscard]] bool fail(std::string message);
 
-    IMFTransform *transform_{nullptr};
-    IMFSample *input_sample_{nullptr};
-    IMFMediaBuffer *input_buffer_{nullptr};
-    IMFSample *output_sample_{nullptr};
-    IMFMediaBuffer *output_buffer_{nullptr};
+    faad_decoder *decoder_{nullptr};
     std::vector<float> fifo_;
     std::size_t fifo_pos_{0};
-    std::uint64_t stream_time_{0};
-    std::uint64_t au_duration_{0};
-    std::uint32_t pushes_without_output_{0};
-    std::uint32_t output_buffer_size_{0};
-    bool provides_output_{false};
-    bool output_float_{false};
+    std::vector<unsigned char> pcm_;
+    std::uint32_t max_output_bytes_{0};
     int sample_rate_{0};
     int channels_{0};
-    bool needs_input_{true};
-    bool mf_started_{false};
+    bool format_locked_{false};
     bool failed_{false};
     std::string error_;
 };

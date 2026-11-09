@@ -42,6 +42,8 @@ export component AppWindow inherits Window {
     title: "Slidal";
     background: transparent;
 
+    in property <bool> rounded-corners: false;
+
     default-font-size: Theme.body-size;
     default-font-family: Theme.font-primary;
     default-font-weight: Theme.font-weight-body;
@@ -156,7 +158,7 @@ export component AppWindow inherits Window {
         
         border-width: 1px;
         border-color: Theme.border-subtle;
-        border-radius: root.maximized ? 0px : Theme.radius-l;
+        border-radius: (root.maximized || !root.rounded-corners) ? 0px : Theme.radius-l;
         clip: true;
 
         search-backdrop := TouchArea {

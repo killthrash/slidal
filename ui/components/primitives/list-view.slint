@@ -19,24 +19,15 @@ component HoverScrollBase inherits Rectangle {
 
     clip: true;
 
-    // The Flickable only clamps its offset during gesture handling, so a resize
-    // that shrinks max-scroll (window grown, content shrunk) leaves content-y/x
-    // out of bounds with no way to recover by scrolling. Re-clamp on every
-    // geometry or content size change. The lower bound must stay <= 0: with
-    // content shorter than the viewport the raw difference is positive, and
-    // clamp(v, positive, 0) degenerates to that positive value (it lowers to
-    // max(min, min(v, max))). A positive content-y then pollutes the listview
-    // runtime's row offsets (rows are laid out at anchor + content-y) and the
-    // rows stay shifted down once content-y is corrected back to 0.
-    function clamp-scroll-offsets() {
-        root.content-y = Math.clamp(root.content-y, Math.min(0px, root.visible-height - root.content-height), 0px);
-        root.content-x = Math.clamp(root.content-x, Math.min(0px, root.visible-width - root.content-width), 0px);
-    }
-
-    changed visible-height => { root.clamp-scroll-offsets(); }
-    changed content-height => { root.clamp-scroll-offsets(); }
-    changed visible-width => { root.clamp-scroll-offsets(); }
-    changed content-width => { root.clamp-scroll-offsets(); }
+    // Clamp scroll offsets here ONLY where content-height is exact (ScrollArea
+    // below). ListView must not: its content-height is an estimate over the
+    // currently instantiated rows, so every content-y write moves the
+    // virtualization window, changes the estimate, and re-fires the handler —
+    // a non-converging loop (two changed handlers alternating while the tree
+    // re-instantiates every round) whenever row heights are non-uniform (e.g.
+    // filtered rows). The windowed ListView runtime normalizes content-y
+    // against the anchor after every relayout, which recovers out-of-bounds
+    // offsets instead.
 
     hover-capture := TouchArea {
         width: 100%;
@@ -86,5 +77,24 @@ export component ListView inherits HoverScrollBase {
 // Scroll variant for heterogeneous content (multiple models, status texts, or
 // absolute layouts). Not virtualized: only use it for bounded collections.
 export component ScrollArea inherits HoverScrollBase {
+    // ScrollArea has no virtualization runtime to normalize content-y after a
+    // resize or content shrink, so re-clamp here. This is safe (converges in
+    // one round) precisely because content-height is exact, not an estimate —
+    // the reason ListView must not do the same (see HoverScrollBase above).
+    // The lower bound must stay <= 0: with content shorter than the viewport
+    // the raw difference is positive, and clamp(v, positive, 0) degenerates to
+    // that positive value. A positive content-y would pollute row offsets
+    // (rows are laid out at anchor + content-y) and stay shifted after the
+    // offset is corrected back to 0.
+    function clamp-scroll-offsets() {
+        root.content-y = Math.clamp(root.content-y, Math.min(0px, root.visible-height - root.content-height), 0px);
+        root.content-x = Math.clamp(root.content-x, Math.min(0px, root.visible-width - root.content-width), 0px);
+    }
+
+    changed visible-height => { root.clamp-scroll-offsets(); }
+    changed content-height => { root.clamp-scroll-offsets(); }
+    changed visible-width => { root.clamp-scroll-offsets(); }
+    changed content-width => { root.clamp-scroll-offsets(); }
+
     @children
 }

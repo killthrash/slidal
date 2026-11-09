@@ -1,5 +1,6 @@
 #include "player_controller.h"
 
+#include "controllers/ui_dispatch.h"
 #include "core/audio/dash_stream.h"
 #include "core/audio/flac_decoder.h"
 #include "core/audio/fmp4_decoder.h"
@@ -35,14 +36,6 @@ constexpr std::uint64_t k_prefetch_remaining_ms = 30000;
 constexpr std::size_t k_history_limit = 50;
 constexpr std::size_t k_queue_cover_hydrate_limit = 200;
 constexpr int k_max_consecutive_failures = 3;
-
-void dispatch_to_ui(std::function<void()> fn)
-{
-    try {
-        slint::invoke_from_event_loop(std::move(fn));
-    } catch (...) {
-    }
-}
 
 int video_numeric_id(std::string_view id)
 {

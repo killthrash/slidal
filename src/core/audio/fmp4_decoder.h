@@ -1,7 +1,7 @@
 #pragma once
 
 #include "audio_decoder.h"
-#include "aac_mft.h"
+#include "aac_decoder.h"
 #include "fmp4_demux.h"
 
 #include <atomic>
@@ -13,7 +13,7 @@
 namespace slidal::audio {
 
 class DashStream;
-class AacMft;
+class AacDecoder;
 
 class Fmp4Decoder final : public AudioDecoder {
 public:
@@ -22,8 +22,8 @@ public:
     ~Fmp4Decoder() override;
 
     bool open() override;
-    [[nodiscard]] int sample_rate() const override { return mft_ ? mft_->sample_rate() : sample_rate_; }
-    [[nodiscard]] int channels() const override { return mft_ ? mft_->channels() : channels_; }
+    [[nodiscard]] int sample_rate() const override { return decoder_ ? decoder_->sample_rate() : sample_rate_; }
+    [[nodiscard]] int channels() const override { return decoder_ ? decoder_->channels() : channels_; }
     [[nodiscard]] std::uint64_t total_frames() const override { return total_frames_; }
     std::uint64_t read_f32(float *destination, std::uint64_t frames) override;
     bool seek_frame(std::uint64_t frame) override;
@@ -55,7 +55,7 @@ private:
 
     std::unique_ptr<StreamReader> reader_;
     std::unique_ptr<Fmp4Demux> demux_;
-    std::unique_ptr<AacMft> mft_;
+    std::unique_ptr<AacDecoder> decoder_;
     Fmp4TrackConfig config_;
 
     std::vector<Fmp4AccessUnit> au_batch_;

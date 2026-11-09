@@ -1,6 +1,6 @@
 #include "fmp4_decoder.h"
 
-#include "aac_mft.h"
+#include "aac_decoder.h"
 #include "dash_stream.h"
 
 #include <algorithm>
@@ -50,11 +50,11 @@ bool Fmp4Decoder::open()
     if (stream_->segment_count() < 2)
         return fail("no media segments");
     media_segments_ = stream_->segment_count() - 1;
-    mft_ = std::make_unique<AacMft>();
-    if (!mft_->open(config_))
-        return fail(mft_->error());
-    sample_rate_ = mft_->sample_rate();
-    channels_ = mft_->channels();
+    decoder_ = std::make_unique<AacDecoder>();
+    if (!decoder_->open(config_))
+        return fail(decoder_->error());
+    sample_rate_ = decoder_->sample_rate();
+    channels_ = decoder_->channels();
     if (sample_rate_ <= 0 || channels_ <= 0)
         return fail("decoder reported an unusable output format");
     total_frames_ = duration_hint_ms_ * static_cast<std::uint64_t>(sample_rate_) / 1000;
@@ -93,8 +93,8 @@ bool Fmp4Decoder::feed()
     const Fmp4AccessUnit &au = au_batch_[au_index_];
     if (!read_au(au))
         return false;
-    if (!mft_->push(au_bytes_.data(), au_bytes_.size()))
-        return fail(mft_->error());
+    if (!decoder_->push(au_bytes_.data(), au_bytes_.size()))
+        return fail(decoder_->error());
     ++au_index_;
     return true;
 }
@@ -106,14 +106,14 @@ std::uint64_t Fmp4Decoder::read_f32(float *destination, std::uint64_t frames)
     const std::size_t channels = static_cast<std::size_t>(channels_);
     std::uint64_t filled = 0;
     while (filled < frames && !cancelled_.load(std::memory_order_relaxed)) {
-        const std::uint64_t got = mft_->pull(destination + filled * channels, frames - filled);
+        const std::uint64_t got = decoder_->pull(destination + filled * channels, frames - filled);
         if (got > 0) {
             filled += got;
             decoded_frames_ += got;
             continue;
         }
-        if (mft_->failed()) {
-            error_ = mft_->error();
+        if (decoder_->failed()) {
+            error_ = decoder_->error();
             failed_ = true;
             break;
         }
@@ -156,13 +156,13 @@ bool Fmp4Decoder::restart_at(std::size_t media_segment_index)
     auto demux = std::make_unique<Fmp4Demux>();
     if (!demux->open_media(*reader))
         return fail(demux->error());
-    auto mft = std::make_unique<AacMft>();
-    if (!mft->open(config_))
-        return fail(mft->error());
+    auto decoder = std::make_unique<AacDecoder>();
+    if (!decoder->open(config_))
+        return fail(decoder->error());
     stream_ = std::move(stream);
     reader_ = std::move(reader);
     demux_ = std::move(demux);
-    mft_ = std::move(mft);
+    decoder_ = std::move(decoder);
     media_segments_ = segment_urls_.size() - media_segment_index - 1;
     au_batch_.clear();
     au_index_ = 0;

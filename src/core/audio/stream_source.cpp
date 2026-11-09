@@ -5,9 +5,11 @@
 #include <cpr/cpr.h>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstring>
+#include <string_view>
 
 namespace slidal::audio {
 
@@ -40,14 +42,14 @@ std::uint64_t total_from_content_range(const std::string &value)
     const std::size_t slash = value.rfind('/');
     if (slash == std::string::npos)
         return 0;
-    const std::string tail = value.substr(slash + 1);
+    const std::string_view tail = std::string_view{value}.substr(slash + 1);
     if (tail == "*")
         return 0;
-    try {
-        return std::stoull(tail);
-    } catch (const std::exception &) {
+    std::uint64_t total = 0;
+    const auto result = std::from_chars(tail.data(), tail.data() + tail.size(), total);
+    if (result.ec != std::errc{} || result.ptr != tail.data() + tail.size())
         return 0;
-    }
+    return total;
 }
 
 } // namespace

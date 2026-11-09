@@ -1,16 +1,24 @@
 #include "app-window-controller.h"
 
+#include "controllers/ui_dispatch.h"
 #include "core/clipboard.h"
 #include "core/tidal/auth.h"
 #include "core/tidal/config.h"
 #include "core/tidal/json.h"
 #include "core/tidal/url_policy.h"
+#include "core/webview_runtime.h"
 
 #include <ada.h>
 #include <saucer/smartview.hpp>
 #include <saucer/window.hpp>
 
 #include <coco/stray/stray.hpp>
+
+#ifdef _WIN32
+#define NOMINMAX
+#include <windows.h>
+#include <dwmapi.h>
+#endif
 
 #include <charconv>
 #include <functional>
@@ -35,14 +43,6 @@ std::optional<int> parse_track_id(const std::string &id)
     return value;
 }
 
-void dispatch_to_ui(std::function<void()> fn)
-{
-    try {
-        slint::invoke_from_event_loop(std::move(fn));
-    } catch (...) {
-    }
-}
-
 class LoginService
 {
   public:
@@ -52,10 +52,10 @@ class LoginService
         return service;
     }
 
-    void open(std::string url, std::shared_ptr<tidal::Session> session, std::function<void(bool)> done)
+    void open(std::string url, std::shared_ptr<tidal::Session> session, std::function<void(bool, std::string)> done)
     {
         if (!start()) {
-            done(false);
+            done(false, start_error_);
             return;
         }
 
@@ -64,14 +64,14 @@ class LoginService
             {
                 auto window = saucer::window::create(app_);
                 if (!window) {
-                    done(false);
+                    done(false, {});
                     return;
                 }
                 (*window)->set_title("Login");
 
                 auto webview = saucer::smartview::create({.window = *window});
                 if (!webview) {
-                    done(false);
+                    done(false, webview.error().message());
                     return;
                 }
                 webview->on<saucer::webview::event::navigate>(
@@ -86,7 +86,7 @@ class LoginService
                         if (auto code = tidal::extract_code(target))
                             session->code = std::move(*code);
 
-                        done(!session->code.empty());
+                        done(!session->code.empty(), {});
                         close();
                         return saucer::policy::block;
                     });
@@ -95,7 +95,7 @@ class LoginService
                     [this, session, done]
                     {
                         if (session->code.empty())
-                            done(false);
+                            done(false, {});
                         close();
                     });
 
@@ -178,6 +178,22 @@ class LoginService
 
 } // namespace
 
+void AppWindowController::apply_window_chrome()
+{
+#ifdef _WIN32
+    dispatch_to_ui(
+        [this]
+        {
+            const HWND hwnd = window_->window().win32_hwnd();
+            if (!hwnd)
+                return;
+            const DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUND;
+            window_->set_rounded_corners(SUCCEEDED(DwmSetWindowAttribute(
+                hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference))));
+        });
+#endif
+}
+
 AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window)
     : window_(std::move(window)),
       tokens_(),
@@ -199,6 +215,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Uploads),
       settings_(settings_store_, player_, window_)
 {
+    apply_window_chrome();
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
     player_.set_track_sink([this](int track_id) { lyrics_.on_track_changed(track_id); });
     player_.set_video_page_sink(
@@ -506,6 +523,13 @@ void AppWindowController::sign_in()
     if (window_->get_login_busy() || window_->get_login_result_visible())
         return;
 
+    if (!webview::runtime_version()) {
+        window_->global<Notifier>().invoke_show(slint::SharedString{
+            "WebView2 runtime not found. Install it from https://go.microsoft.com/fwlink/?LinkId=2124703 "
+            "and try again."});
+        return;
+    }
+
     auto session               = std::make_shared<tidal::Session>();
     session->verifier          = tidal::generate_code_verifier();
     session->client_unique_key = tidal::generate_uuid();
@@ -518,7 +542,7 @@ void AppWindowController::sign_in()
 
     auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
     LoginService::instance().open(std::move(url), session,
-                                  [this, weak, session](bool succeeded)
+                                  [this, weak, session](bool succeeded, std::string error)
                                   {
                                       bool authenticated = false;
                                       if (succeeded) {
@@ -529,23 +553,22 @@ void AppWindowController::sign_in()
                                               authenticated = true;
                                           }
                                       }
-                                      try {
-                                          slint::invoke_from_event_loop(
-                                              [this, weak, authenticated]
-                                              {
-                                                  if (auto window = weak.lock()) {
-                                                      (*window)->set_is_logged_in(authenticated);
-                                                      (*window)->set_login_busy(false);
-                                                      (*window)->set_login_result_visible(true);
-                                                  }
-                                                  if (authenticated) {
-                                                      library_.refresh();
-                                                      favorites_.hydrate();
-                                                      open_home();
-                                                  }
-                                              });
-                                      } catch (...) {
-                                      }
+                                      slint::invoke_from_event_loop(
+                                          [this, weak, authenticated, error = std::move(error)]
+                                          {
+                                              if (auto window = weak.lock()) {
+                                                  (*window)->set_is_logged_in(authenticated);
+                                                  (*window)->set_login_busy(false);
+                                                  (*window)->set_login_result_visible(true);
+                                                  if (!authenticated && !error.empty())
+                                                      (*window)->global<Notifier>().invoke_show(slint::SharedString{error});
+                                              }
+                                              if (authenticated) {
+                                                  library_.refresh();
+                                                  favorites_.hydrate();
+                                                  open_home();
+                                              }
+                                          });
                                   });
 }
 

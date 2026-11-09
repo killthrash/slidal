@@ -4,6 +4,7 @@
 #include "controllers/library_controller.h"
 #include "controllers/library_pages_controller.h"
 #include "controllers/song_rows.h"
+#include "controllers/ui_dispatch.h"
 #include "core/file_picker.h"
 #include "core/hash.h"
 #include "core/tidal/collaboration.h"
@@ -28,14 +29,6 @@ namespace slidal {
 namespace {
 
 constexpr int k_picker_cover_size = 80;
-
-void dispatch_to_ui(std::function<void()> fn)
-{
-    try {
-        slint::invoke_from_event_loop(std::move(fn));
-    } catch (...) {
-    }
-}
 
 constexpr std::uintmax_t k_max_cover_bytes = 20000000;
 

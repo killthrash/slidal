@@ -11,6 +11,7 @@
 #include <condition_variable>
 #include <deque>
 #include <mutex>
+#include <string>
 #include <thread>
 
 namespace slidal::media {
@@ -148,7 +149,10 @@ private:
                 auto updater = smtc_.DisplayUpdater();
                 updater.Thumbnail(RandomAccessStreamReference::CreateFromStream(stream));
                 updater.Update();
-            } catch (...) {
+            } catch (const winrt::hresult_error &error) {
+                OutputDebugStringA(
+                    ("slidal: SMTC thumbnail update failed: " + winrt::to_string(error.message()) + "\n")
+                        .c_str());
             }
             lock.lock();
         }
