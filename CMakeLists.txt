@@ -73,7 +73,7 @@ target_compile_definitions(slidal PRIVATE NOMINMAX)
 target_compile_options(slidal PRIVATE /utf-8 /permissive- /MP)
 target_include_directories(slidal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
 
-target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml faad)
+target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer ap4 cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml faad)
 
 # On Windows, copy the Slint DLL next to the application binary so that it's found.
 if (WIN32)
@@ -82,11 +82,11 @@ if (WIN32)
     target_link_libraries(slidal PRIVATE comctl32 dwmapi shell32 windowsapp powrprof gdi32 user32 ole32 mfplat mfuuid d3d11 dxgi)
 endif()
 
-add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/url_policy.cpp src/core/tidal/json_api.cpp src/core/tidal/collaboration.cpp src/core/tidal/playback.cpp src/core/audio/stream_source.cpp src/core/video/frame_swizzle.cpp src/core/video/video_engine_win.cpp src/core/app_paths_win.cpp src/core/image/image_store.cpp src/core/text_collation_win.cpp)
+add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/url_policy.cpp src/core/tidal/json_api.cpp src/core/tidal/collaboration.cpp src/core/tidal/playback.cpp src/core/audio/stream_source.cpp src/core/audio/dash_stream.cpp src/core/audio/fmp4_demux.cpp src/core/video/frame_swizzle.cpp src/core/video/video_engine_win.cpp src/core/app_paths_win.cpp src/core/image/image_store.cpp src/core/text_collation_win.cpp)
 target_compile_definitions(api_probe PRIVATE NOMINMAX)
 target_compile_options(api_probe PRIVATE /utf-8 /permissive-)
 target_include_directories(api_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-target_link_libraries(api_probe PRIVATE cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml faad)
+target_link_libraries(api_probe PRIVATE ap4 cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml faad)
 if (WIN32)
     target_link_libraries(api_probe PRIVATE mfplat mfuuid d3d11 dxgi ole32 windowscodecs)
 endif()

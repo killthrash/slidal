@@ -1,5 +1,7 @@
 #include "core/hash.h"
 #include "core/audio/stream_source.h"
+#include "core/audio/dash_stream.h"
+#include "core/audio/fmp4_demux.h"
 #include "core/tidal/auth.h"
 #include "core/tidal/client.h"
 #include "core/tidal/collaboration.h"
@@ -3752,6 +3754,103 @@ int probe_pkce_selftest()
     return (challenge_ok && verifier_ok) ? 0 : 1;
 }
 
+struct ProbeDashReader final : slidal::audio::Fmp4ByteReader {
+    explicit ProbeDashReader(slidal::audio::DashStream &s) : stream(s) {}
+    slidal::audio::DashStream &stream;
+    std::size_t read_at(std::uint64_t offset, unsigned char *destination,
+                        std::size_t bytes) override
+    {
+        return stream.read_at(offset, destination, bytes);
+    }
+};
+
+int probe_demux_check(const std::string &track_id, const std::string &quality)
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const Route route = routes::playback_info(track_id, quality);
+    const std::string body = fetch(tokens, route,
+                                   {{"audioquality", quality},
+                                    {"playbackmode", "STREAM"},
+                                    {"assetpresentation", "FULL"}});
+    if (body.empty())
+        return 1;
+
+    const auto resolved = parse_playback_info(body);
+    if (!resolved) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+    if (!resolved->is_dash()) {
+        std::printf("track is not DASH\n");
+        return 1;
+    }
+
+    slidal::audio::DashStream stream(resolved->dash_segments);
+    ProbeDashReader reader(stream);
+    slidal::audio::Fmp4Demux demux;
+    if (!demux.open(reader)) {
+        std::printf("demux failed: %s\n", demux.error().c_str());
+        return 1;
+    }
+    const slidal::audio::Fmp4TrackConfig &config = demux.config();
+    const std::string asc_md5 =
+        slidal::md5_hex({reinterpret_cast<const char *>(config.audio_specific_config.data()),
+                 config.audio_specific_config.size()})
+            .value_or("n/a");
+    std::printf("config: rate=%d ch=%d timescale=%llu track=%llu asc_md5=%s\n",
+                config.sample_rate, config.channels,
+                static_cast<unsigned long long>(config.media_timescale),
+                static_cast<unsigned long long>(config.track_id), asc_md5.c_str());
+
+    std::vector<unsigned char> au_bytes;
+    std::vector<slidal::audio::Fmp4AccessUnit> aus;
+    std::vector<unsigned char> all_au_bytes;
+    std::size_t total_aus = 0;
+    std::size_t batch_count = 0;
+    std::uint64_t first_dts = 0;
+    std::uint64_t last_dts = 0;
+    const std::size_t media_segments = stream.segment_count() - 1;
+    for (std::size_t batch = 0; batch < media_segments; ++batch) {
+        aus.clear();
+        if (!demux.next_batch(aus)) {
+            std::printf("demux batch %zu failed: %s\n", batch, demux.error().c_str());
+            return 1;
+        }
+        ++batch_count;
+        for (const slidal::audio::Fmp4AccessUnit &au : aus) {
+            au_bytes.resize(au.size);
+            std::size_t filled = 0;
+            while (filled < au.size) {
+                const std::size_t taken =
+                    stream.read_at(au.offset + filled, au_bytes.data() + filled, au.size - filled);
+                if (taken == 0) {
+                    std::printf("stream ended reading access unit\n");
+                    return 1;
+                }
+                filled += taken;
+            }
+            all_au_bytes.insert(all_au_bytes.end(), au_bytes.begin(), au_bytes.end());
+            if (total_aus == 0)
+                first_dts = au.decode_time;
+            last_dts = au.decode_time;
+            ++total_aus;
+        }
+    }
+    const std::string au_md5 =
+        slidal::md5_hex({reinterpret_cast<const char *>(all_au_bytes.data()), all_au_bytes.size()})
+            .value_or("n/a");
+    std::printf("total: batches=%zu aus=%zu bytes=%zu first_dts=%llu last_dts=%llu au_md5=%s\n",
+                batch_count, total_aus, all_au_bytes.size(),
+                static_cast<unsigned long long>(first_dts),
+                static_cast<unsigned long long>(last_dts), au_md5.c_str());
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && (std::string{argv[1]} == "selftest" || std::string{argv[1]} == "--selftest"))
@@ -3792,6 +3891,9 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "stream-check")
         return probe_stream_check(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "demux-check")
+        return probe_demux_check(argv[2], argc > 3 ? argv[3] : "HIGH");
 
 
     if (argc > 2 && std::string{argv[1]} == "lyrics-v2-raw")

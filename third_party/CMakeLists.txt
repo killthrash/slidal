@@ -158,3 +158,12 @@ target_include_directories(faad PUBLIC third_party/faad/include)
 target_include_directories(faad PRIVATE third_party/faad/libfaad third_party/faad/common)
 target_compile_definitions(faad PRIVATE COMMON_PREFIX=faad_)
 set_property(TARGET faad PROPERTY C_STANDARD 11)
+
+set(BUILD_APPS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    Bento4
+    GIT_REPOSITORY https://github.com/axiomatic-systems/Bento4.git
+    GIT_TAG        v1.6.0-641
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(Bento4)

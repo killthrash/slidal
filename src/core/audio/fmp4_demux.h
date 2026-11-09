@@ -5,6 +5,9 @@
 #include <string>
 #include <vector>
 
+class AP4_Movie;
+class AP4_MoovAtom;
+
 namespace slidal::audio {
 
 class Fmp4ByteReader {
@@ -40,6 +43,11 @@ struct Fmp4AccessUnit {
 
 class Fmp4Demux {
 public:
+    Fmp4Demux() = default;
+    ~Fmp4Demux();
+    Fmp4Demux(const Fmp4Demux &) = delete;
+    Fmp4Demux &operator=(const Fmp4Demux &) = delete;
+
     bool open(Fmp4ByteReader &reader);
     bool open_media(Fmp4ByteReader &reader);
     bool next_batch(std::vector<Fmp4AccessUnit> &aus);
@@ -49,22 +57,13 @@ public:
     [[nodiscard]] const std::string &error() const { return error_; }
 
 private:
-    bool read_exact(std::uint64_t offset, unsigned char *destination, std::size_t bytes);
-    bool next_box(Fmp4Box &box);
-    bool box_body(const Fmp4Box &box, std::vector<unsigned char> &body);
-    bool parse_moov(const unsigned char *data, std::uint64_t begin, std::uint64_t end);
-    bool parse_trak(const unsigned char *data, std::uint64_t begin, std::uint64_t end);
-    bool parse_stsd(const unsigned char *data, std::uint64_t begin, std::uint64_t end);
-    bool parse_sample_entry(const unsigned char *data, std::uint64_t begin, std::uint64_t end);
-    bool parse_esds(const unsigned char *data, std::uint64_t begin, std::uint64_t end);
-    bool parse_moof(const std::vector<unsigned char> &body, std::uint64_t absolute_start,
-                    std::vector<Fmp4AccessUnit> &aus);
+    class ReaderByteStream;
     [[nodiscard]] bool fail(std::string message);
 
-    Fmp4ByteReader *reader_{nullptr};
+    ReaderByteStream *stream_{nullptr};
+    AP4_Movie *movie_{nullptr};
+    AP4_MoovAtom *moov_{nullptr};
     Fmp4TrackConfig config_;
-    std::uint64_t cursor_{0};
-    std::uint64_t decode_time_{0};
     bool failed_{false};
     std::string error_;
 };
