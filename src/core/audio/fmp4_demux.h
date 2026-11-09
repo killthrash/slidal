@@ -2,11 +2,11 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 class AP4_Movie;
-class AP4_MoovAtom;
 
 namespace slidal::audio {
 
@@ -43,7 +43,7 @@ struct Fmp4AccessUnit {
 
 class Fmp4Demux {
 public:
-    Fmp4Demux() = default;
+    Fmp4Demux();
     ~Fmp4Demux();
     Fmp4Demux(const Fmp4Demux &) = delete;
     Fmp4Demux &operator=(const Fmp4Demux &) = delete;
@@ -60,9 +60,8 @@ private:
     class ReaderByteStream;
     [[nodiscard]] bool fail(std::string message);
 
-    ReaderByteStream *stream_{nullptr};
-    AP4_Movie *movie_{nullptr};
-    AP4_MoovAtom *moov_{nullptr};
+    std::unique_ptr<ReaderByteStream> stream_;
+    std::unique_ptr<AP4_Movie> movie_;
     Fmp4TrackConfig config_;
     bool failed_{false};
     std::string error_;

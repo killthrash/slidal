@@ -46,11 +46,8 @@ private:
     AP4_Position position_{0};
 };
 
-Fmp4Demux::~Fmp4Demux()
-{
-    delete movie_;
-    delete stream_;
-}
+Fmp4Demux::Fmp4Demux() = default;
+Fmp4Demux::~Fmp4Demux() = default;
 
 bool Fmp4Demux::fail(std::string message)
 {
@@ -62,19 +59,18 @@ bool Fmp4Demux::fail(std::string message)
 
 bool Fmp4Demux::open(Fmp4ByteReader &reader)
 {
-    delete stream_;
-    stream_ = new ReaderByteStream(reader);
+    stream_ = std::make_unique<ReaderByteStream>(reader);
     AP4_AtomFactory factory;
     AP4_Atom *atom = nullptr;
     bool have_moov = false;
     while (AP4_SUCCEEDED(factory.CreateAtomFromStream(*stream_, atom))) {
         if (atom->GetType() == AP4_ATOM_TYPE_MOOV) {
-            moov_ = AP4_DYNAMIC_CAST(AP4_MoovAtom, atom);
-            if (!moov_) {
+            AP4_MoovAtom *moov = AP4_DYNAMIC_CAST(AP4_MoovAtom, atom);
+            if (!moov) {
                 delete atom;
                 return fail("init: moov parse failed");
             }
-            movie_ = new AP4_Movie(moov_, *stream_, true);
+            movie_ = std::unique_ptr<AP4_Movie>(new AP4_Movie(moov, *stream_, true));
             have_moov = true;
             break;
         }
@@ -109,8 +105,7 @@ bool Fmp4Demux::open(Fmp4ByteReader &reader)
 
 bool Fmp4Demux::open_media(Fmp4ByteReader &reader)
 {
-    delete stream_;
-    stream_ = new ReaderByteStream(reader);
+    stream_ = std::make_unique<ReaderByteStream>(reader);
     return true;
 }
 
@@ -158,7 +153,7 @@ bool Fmp4Demux::next_batch(std::vector<Fmp4AccessUnit> &aus)
     AP4_MovieFragment fragment(moof);
     AP4_FragmentSampleTable *table = nullptr;
     const AP4_Result created =
-        fragment.CreateSampleTable(movie_, config_.track_id, stream_, moof_offset,
+        fragment.CreateSampleTable(movie_.get(), config_.track_id, stream_.get(), moof_offset,
                                    payload_offset, 0, table);
     if (AP4_FAILED(created) || !table)
         return fail("fragment has no sample table for the audio track");
