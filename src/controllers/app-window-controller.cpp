@@ -176,6 +176,16 @@ class LoginService
     std::string start_error_;
 };
 
+bool window_position_visible(int x, int y, int width, int height)
+{
+#ifdef _WIN32
+    const RECT rect{x, y, x + width, y + height};
+    return MonitorFromRect(&rect, MONITOR_DEFAULTTONULL) != nullptr;
+#else
+    return true;
+#endif
+}
+
 } // namespace
 
 void AppWindowController::apply_window_chrome()
@@ -192,6 +202,41 @@ void AppWindowController::apply_window_chrome()
                 hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference))));
         });
 #endif
+}
+
+void AppWindowController::restore_window_geometry()
+{
+    const Settings &settings = settings_store_.get();
+    if (!settings.window_geometry_valid())
+        return;
+
+    const int x = settings.window_x;
+    const int y = settings.window_y;
+    const int width = settings.window_width;
+    const int height = settings.window_height;
+
+    auto &win = window_->window();
+    win.set_size(slint::PhysicalSize({static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height)}));
+    if (window_position_visible(x, y, width, height))
+        win.set_position(slint::PhysicalPosition({x, y}));
+    win.set_maximized(settings.window_maximized);
+}
+
+void AppWindowController::save_window_geometry()
+{
+    const slint::Window &win = window_->window();
+    if (win.is_minimized())
+        return;
+
+    if (win.is_maximized()) {
+        settings_store_.set_window_maximized(true);
+        return;
+    }
+
+    const slint::PhysicalSize size = win.size();
+    const slint::PhysicalPosition position = win.position();
+    settings_store_.set_window_geometry(position.x, position.y,
+                                        static_cast<int>(size.width), static_cast<int>(size.height));
 }
 
 AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window)
@@ -216,6 +261,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       settings_(settings_store_, player_, window_)
 {
     apply_window_chrome();
+    restore_window_geometry();
+    window_->window().on_close_requested(
+        [this]
+        {
+            save_window_geometry();
+            return slint::CloseRequestResponse::HideWindow;
+        });
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
     player_.set_track_sink([this](int track_id) { lyrics_.on_track_changed(track_id); });
     player_.set_video_page_sink(

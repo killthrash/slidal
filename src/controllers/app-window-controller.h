@@ -56,6 +56,8 @@ private:
 
     void restore_session();
     void apply_window_chrome();
+    void restore_window_geometry();
+    void save_window_geometry();
     void open_home();
     void sign_in();
     void open_profile();

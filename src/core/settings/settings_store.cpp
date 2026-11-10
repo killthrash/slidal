@@ -110,6 +110,21 @@ void SettingsStore::load()
     const auto sidebar_collapsed = tidal::json::integer(root, "sidebar_collapsed", -1);
     if (sidebar_collapsed >= 0)
         settings_.sidebar_collapsed = sidebar_collapsed != 0;
+
+    const auto window_maximized = tidal::json::integer(root, "window_maximized", -1);
+    if (window_maximized >= 0)
+        settings_.window_maximized = window_maximized != 0;
+
+    const auto window_x = tidal::json::integer(root, "window_x", 0);
+    const auto window_y = tidal::json::integer(root, "window_y", 0);
+    const auto window_width = tidal::json::integer(root, "window_width", 0);
+    const auto window_height = tidal::json::integer(root, "window_height", 0);
+    if (window_width > 0 && window_height > 0) {
+        settings_.window_x = static_cast<int>(window_x);
+        settings_.window_y = static_cast<int>(window_y);
+        settings_.window_width = static_cast<int>(window_width);
+        settings_.window_height = static_cast<int>(window_height);
+    }
 }
 
 void SettingsStore::save() const
@@ -124,6 +139,13 @@ void SettingsStore::save() const
         w.kv("volume", settings_.volume);
         w.kv("theme_kind", theme_id_name(settings_.theme_kind));
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
+        w.kv("window_maximized", settings_.window_maximized ? 1 : 0);
+        if (settings_.window_geometry_valid()) {
+            w.kv("window_x", settings_.window_x);
+            w.kv("window_y", settings_.window_y);
+            w.kv("window_width", settings_.window_width);
+            w.kv("window_height", settings_.window_height);
+        }
     });
 
     const std::filesystem::path tmp = path_.string() + ".tmp";
@@ -176,6 +198,29 @@ void SettingsStore::set_sidebar_collapsed(bool collapsed)
     if (collapsed == settings_.sidebar_collapsed)
         return;
     settings_.sidebar_collapsed = collapsed;
+    save();
+}
+
+void SettingsStore::set_window_maximized(bool maximized)
+{
+    if (maximized == settings_.window_maximized)
+        return;
+    settings_.window_maximized = maximized;
+    save();
+}
+
+void SettingsStore::set_window_geometry(int x, int y, int width, int height)
+{
+    if (width <= 0 || height <= 0)
+        return;
+    if (x == settings_.window_x && y == settings_.window_y && width == settings_.window_width
+        && height == settings_.window_height && !settings_.window_maximized)
+        return;
+    settings_.window_x = x;
+    settings_.window_y = y;
+    settings_.window_width = width;
+    settings_.window_height = height;
+    settings_.window_maximized = false;
     save();
 }
 

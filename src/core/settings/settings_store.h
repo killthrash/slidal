@@ -18,6 +18,13 @@ struct Settings {
     int volume{70};
     ThemeId theme_kind{ThemeId::amber_dark};
     bool sidebar_collapsed{false};
+    bool window_maximized{false};
+    int window_x{0};
+    int window_y{0};
+    int window_width{0};
+    int window_height{0};
+
+    [[nodiscard]] bool window_geometry_valid() const { return window_width > 0 && window_height > 0; }
 };
 
 class SettingsStore {
@@ -31,6 +38,8 @@ public:
     void set_volume(int volume);
     void set_theme_kind(ThemeId kind);
     void set_sidebar_collapsed(bool collapsed);
+    void set_window_maximized(bool maximized);
+    void set_window_geometry(int x, int y, int width, int height);
 
 private:
     void load();
