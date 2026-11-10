@@ -3851,6 +3851,58 @@ int probe_demux_check(const std::string &track_id, const std::string &quality)
     return 0;
 }
 
+int probe_video_codecs(const std::string &video_id)
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const auto picked = probe_video_manifests(tokens, video_id);
+    if (!picked || picked->link.empty()) {
+        std::printf("no usable manifest link\n");
+        return 1;
+    }
+
+    const auto link_response = cpr::Get(cpr::Url{picked->link}, cpr::Timeout{30000});
+    if (link_response.status_code != 200) {
+        std::printf("manifest fetch -> HTTP %ld\n", link_response.status_code);
+        return 1;
+    }
+    const std::string &body = link_response.text;
+
+    if (body.find("#EXTM3U") != std::string::npos) {
+        bool found = false;
+        for (const auto &line : hls_lines(body)) {
+            if (!line.starts_with("#EXT-X-STREAM-INF"))
+                continue;
+            const std::string codecs = quoted_attribute(line, "CODECS");
+            if (!codecs.empty()) {
+                std::printf("hls variant: %s\n", codecs.c_str());
+                found = true;
+            }
+        }
+        if (!found)
+            std::printf("hls manifest carries no CODECS attributes\n");
+        return 0;
+    }
+
+    std::set<std::string> codecs;
+    for (std::size_t at = body.find("codecs=\""); at != std::string::npos;
+         at = body.find("codecs=\"", at + 8)) {
+        const std::size_t value = at + 8;
+        const std::size_t end = body.find('"', value);
+        if (end != std::string::npos)
+            codecs.emplace(body.substr(value, end - value));
+    }
+    for (const auto &codec : codecs)
+        std::printf("dash: %s\n", codec.c_str());
+    if (codecs.empty())
+        std::printf("dash manifest carries no codecs attributes\n");
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && (std::string{argv[1]} == "selftest" || std::string{argv[1]} == "--selftest"))
@@ -3894,6 +3946,9 @@ int main(int argc, char **argv)
 
     if (argc > 2 && std::string{argv[1]} == "demux-check")
         return probe_demux_check(argv[2], argc > 3 ? argv[3] : "HIGH");
+
+    if (argc > 2 && std::string{argv[1]} == "video-codecs")
+        return probe_video_codecs(argv[2]);
 
 
     if (argc > 2 && std::string{argv[1]} == "lyrics-v2-raw")
