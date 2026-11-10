@@ -675,7 +675,7 @@ void AppWindowController::open_profile()
                 window_->global<Notifier>().invoke_show(slint::SharedString{"This account has no artist profile"});
                 return;
             }
-            artists_.open(artist_id);
+            open_entry({NavEntry::Artist, artist_id}, true);
         },
         [this](const tidal::Error &)
         {
