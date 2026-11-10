@@ -61,18 +61,19 @@ bool Fmp4Demux::open(Fmp4ByteReader &reader)
 {
     stream_ = std::make_unique<ReaderByteStream>(reader);
     AP4_AtomFactory factory;
-    AP4_Atom *atom = nullptr;
-    while (AP4_SUCCEEDED(factory.CreateAtomFromStream(*stream_, atom))) {
+    std::unique_ptr<AP4_Atom> atom;
+    AP4_Atom *raw = nullptr;
+    while (AP4_SUCCEEDED(factory.CreateAtomFromStream(*stream_, raw))) {
+        atom.reset(raw);
+        raw = nullptr;
         if (atom->GetType() == AP4_ATOM_TYPE_MOOV) {
-            AP4_MoovAtom *moov = AP4_DYNAMIC_CAST(AP4_MoovAtom, atom);
-            if (!moov) {
-                delete atom;
+            AP4_MoovAtom *moov = AP4_DYNAMIC_CAST(AP4_MoovAtom, atom.get());
+            if (!moov)
                 return fail("init: moov parse failed");
-            }
             movie_ = std::make_unique<AP4_Movie>(moov, *stream_, true);
+            atom.release();
             break;
         }
-        delete atom;
     }
     if (!movie_)
         return fail("init segment has no moov");
@@ -113,39 +114,43 @@ bool Fmp4Demux::next_batch(std::vector<Fmp4AccessUnit> &aus)
     aus.clear();
 
     AP4_AtomFactory factory;
-    AP4_ContainerAtom *moof = nullptr;
+    std::unique_ptr<AP4_Atom> atom;
+    std::unique_ptr<AP4_ContainerAtom> moof;
     AP4_Position moof_offset = 0;
     AP4_Position payload_offset = 0;
     for (;;) {
         AP4_Position atom_start = 0;
         stream_->Tell(atom_start);
-        AP4_Atom *atom = nullptr;
-        const AP4_Result result = factory.CreateAtomFromStream(*stream_, atom);
+        AP4_Atom *raw = nullptr;
+        const AP4_Result result = factory.CreateAtomFromStream(*stream_, raw);
+        atom.reset(raw);
+        raw = nullptr;
         if (AP4_FAILED(result))
             return fail("fragment stream ended unexpectedly");
         if (atom->GetType() == AP4_ATOM_TYPE_MOOF) {
             moof_offset = atom_start;
-            moof = AP4_DYNAMIC_CAST(AP4_ContainerAtom, atom);
-            if (!moof) {
-                delete atom;
+            AP4_ContainerAtom *raw_moof = AP4_DYNAMIC_CAST(AP4_ContainerAtom, atom.get());
+            if (!raw_moof)
                 return fail("moof parse failed");
-            }
+            moof.reset(raw_moof);
+            atom.release();
             continue;
         }
         const bool is_mdat = atom->GetType() == AP4_ATOM_TYPE_MDAT;
         if (is_mdat)
             stream_->Tell(payload_offset);
         const AP4_Position end = atom_start + atom->GetSize();
-        delete atom;
         stream_->Seek(end);
         if (is_mdat && moof)
             break;
     }
-    AP4_MovieFragment fragment(moof);
-    AP4_FragmentSampleTable *table = nullptr;
+    AP4_MovieFragment fragment(moof.get());
+    moof.release();
+    AP4_FragmentSampleTable *raw_table = nullptr;
     const AP4_Result created =
         fragment.CreateSampleTable(movie_.get(), config_.track_id, stream_.get(), moof_offset,
-                                   payload_offset, 0, table);
+                                   payload_offset, 0, raw_table);
+    std::unique_ptr<AP4_FragmentSampleTable> table(raw_table);
     if (AP4_FAILED(created) || !table)
         return fail("fragment has no sample table for the audio track");
 
@@ -153,13 +158,10 @@ bool Fmp4Demux::next_batch(std::vector<Fmp4AccessUnit> &aus)
     aus.reserve(count);
     for (AP4_Cardinal index = 0; index < count; ++index) {
         AP4_Sample sample;
-        if (AP4_FAILED(table->GetSample(index, sample))) {
-            delete table;
+        if (AP4_FAILED(table->GetSample(index, sample)))
             return fail("fragment sample read failed");
-        }
         aus.push_back(Fmp4AccessUnit{sample.GetOffset(), sample.GetSize(), sample.GetDts()});
     }
-    delete table;
     return true;
 }
 
