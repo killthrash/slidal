@@ -528,6 +528,15 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->global<SettingsView>().on_quality_changed(
         [this](StreamingQuality quality) { settings_.set_quality(quality); });
 
+    window_->global<ConfirmDialog>().on_confirmed(
+        [this]
+        {
+            if (window_->global<ConfirmDialog>().get_action() == ConfirmAction::ClearCoverCache)
+                settings_.clear_cover_cache();
+            else
+                playlists_.handle_confirm();
+        });
+
     window_->global<Theme>().on_theme_changed(
         [this](ThemeKind kind) { settings_.set_theme_kind(kind); });
 

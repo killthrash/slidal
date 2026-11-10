@@ -124,7 +124,6 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
     window_->global<PlaylistEditor>().on_choose_cover([this] { choose_cover(); });
     window_->global<PlaylistEditor>().on_edit_opened([this] { seed_edit_cover(); });
     window_->global<FolderEditor>().on_confirmed([this] { confirm_folder_editor(); });
-    window_->global<ConfirmDialog>().on_confirmed([this] { handle_confirm(); });
     window_->global<PlaylistPicker>().on_open_requested(
         [this](int track_id, const slint::SharedString &title, bool is_video)
         { open_playlist_picker(track_id, std::string{title}, is_video); });

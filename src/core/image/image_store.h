@@ -19,6 +19,13 @@ inline constexpr unsigned k_image_workers = 4;
 
 [[nodiscard]] std::string url_extension(std::string_view url);
 
+struct CoverCacheSummary {
+    std::uintmax_t bytes{0};
+    std::size_t files{0};
+};
+
+[[nodiscard]] CoverCacheSummary clear_cover_cache();
+
 class ImageStore {
 public:
     explicit ImageStore(Dispatcher dispatch, unsigned workers = k_image_workers);

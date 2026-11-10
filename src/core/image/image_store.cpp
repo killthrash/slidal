@@ -26,6 +26,28 @@ std::string url_extension(std::string_view url)
     return std::string{name.substr(dot)};
 }
 
+CoverCacheSummary clear_cover_cache()
+{
+    const std::filesystem::path dir = covers_dir();
+    CoverCacheSummary summary;
+
+    std::error_code error;
+    std::filesystem::directory_iterator iterator{dir, error};
+    const std::filesystem::directory_iterator end;
+    for (; !error && iterator != end; iterator.increment(error)) {
+        std::error_code entry_error;
+        if (!iterator->is_regular_file(entry_error) || entry_error)
+            continue;
+        const auto size = iterator->file_size(entry_error);
+        std::filesystem::remove(iterator->path(), entry_error);
+        if (entry_error)
+            continue;
+        summary.bytes += size;
+        ++summary.files;
+    }
+    return summary;
+}
+
 namespace {
 
 std::uint64_t fnv1a64(std::string_view value)

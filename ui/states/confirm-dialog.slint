@@ -7,6 +7,7 @@ export global ConfirmDialog {
     in-out property <string> confirm-label: "Confirm";
     in-out property <string> skip-label;
     in-out property <bool> destructive: false;
+    in-out property <bool> cancel-primary: false;
     in-out property <ConfirmAction> action: ConfirmAction.none;
     in-out property <string> target-id;
     callback confirmed();

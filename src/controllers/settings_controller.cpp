@@ -2,6 +2,7 @@
 
 #include "controllers/player_controller.h"
 
+#include <format>
 #include <utility>
 
 namespace slidal {
@@ -106,6 +107,20 @@ void SettingsController::set_theme_kind(ThemeKind kind)
 void SettingsController::restore_theme()
 {
     window_->global<Theme>().set_kind(to_theme_kind(settings_.get().theme_kind));
+}
+
+void SettingsController::clear_cover_cache()
+{
+    const CoverCacheSummary summary = slidal::clear_cover_cache();
+    if (summary.files == 0) {
+        window_->global<Notifier>().invoke_show(
+            slint::SharedString{"Cover cache is already empty"});
+        return;
+    }
+    const double megabytes = static_cast<double>(summary.bytes) / (1024.0 * 1024.0);
+    window_->global<Notifier>().invoke_show(slint::SharedString{
+        std::format("Cleared {} cover{} · {:.1f} MB", summary.files,
+                    summary.files == 1 ? "" : "s", megabytes)});
 }
 
 void SettingsController::publish()

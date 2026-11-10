@@ -10,8 +10,14 @@ export component ConfirmDialogView inherits DialogShell {
     panel-closable: false;
     panel-label: ConfirmDialog.title;
     dismissed => {
-        ConfirmDialog.visible = false;
+        root.close-dialog();
         ConfirmDialog.canceled();
+    }
+    opened => { cancel.focus(); }
+
+    function close-dialog() {
+        ConfirmDialog.visible = false;
+        ConfirmDialog.cancel-primary = false;
     }
 
     VerticalLayout {
@@ -29,8 +35,9 @@ export component ConfirmDialogView inherits DialogShell {
         }
 
         DialogFooter {
-            ActionButton {
+            cancel := ActionButton {
                 label: "Cancel";
+                primary: ConfirmDialog.cancel-primary;
                 clicked => { root.dismissed(); }
             }
 
@@ -38,7 +45,7 @@ export component ConfirmDialogView inherits DialogShell {
                 label: ConfirmDialog.skip-label;
                 clicked => {
                     ConfirmDialog.skip-confirmed();
-                    ConfirmDialog.visible = false;
+                    root.close-dialog();
                 }
             }
 
@@ -47,7 +54,7 @@ export component ConfirmDialogView inherits DialogShell {
                 danger: ConfirmDialog.destructive;
                 clicked => {
                     ConfirmDialog.confirmed();
-                    ConfirmDialog.visible = false;
+                    root.close-dialog();
                 }
             }
         }

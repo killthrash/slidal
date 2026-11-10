@@ -36,6 +36,7 @@ public:
     void choose_playlist(std::string playlist_id);
     void edit_playlist_from_card(std::string playlist_id);
     void remove_track(int track_id, std::string item_id);
+    void handle_confirm();
 
 private:
     void open_invite_dialog();
@@ -47,7 +48,6 @@ private:
     void add_track_to_playlist(std::string playlist_id, int track_id, bool allow_duplicates,
                                bool is_video);
     void confirm_duplicate_add();
-    void handle_confirm();
     void confirm_editor();
     void confirm_folder_editor();
     void confirm_delete();

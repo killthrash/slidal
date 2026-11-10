@@ -5,11 +5,12 @@ import { CalmDark } from "../themes/calm-dark.slint";
 import { NeutralDark } from "../themes/neutral-dark.slint";
 import { MistLight } from "../themes/mist-light.slint";
 import { Icons } from "../icons.slint";
-import { StreamingQuality, VideoQuality } from "../enums/index.slint";
-import { Layout, SettingsView } from "../states/index.slint";
+import { StreamingQuality, VideoQuality, ConfirmAction } from "../enums/index.slint";
+import { Layout, SettingsView, ConfirmDialog } from "../states/index.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
+import { SettingsAction } from "../components/settings/settings-action.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
 import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
@@ -141,6 +142,32 @@ export component SettingsPage inherits PageSurface {
                     { title: "Mist Light", description: "Soft daylight", preview: MistLight.palette, kind: mist-light },
                 ];
                 chosen(kind) => { Theme.kind = kind; }
+            }
+
+            Rectangle { height: Theme.spacing-xl; }
+
+            SectionHeader { title: "Help"; }
+
+            Rectangle { height: Theme.spacing-md; }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsAction {
+                    title: "Clear cover cache";
+                    description: "Removes downloaded album art · re-downloads as needed";
+                    icon: Icons.trash;
+                    chosen => {
+                        ConfirmDialog.action = ConfirmAction.clear-cover-cache;
+                        ConfirmDialog.title = "Clear cover cache";
+                        ConfirmDialog.message = "Remove all downloaded album art from this device? Covers re-download as you browse.";
+                        ConfirmDialog.confirm-label = "Clear";
+                        ConfirmDialog.skip-label = "";
+                        ConfirmDialog.destructive = true;
+                        ConfirmDialog.cancel-primary = true;
+                        ConfirmDialog.visible = true;
+                    }
+                }
             }
 
         }
