@@ -47,7 +47,8 @@ add_executable(slidal WIN32
     src/core/audio/fmp4_demux.cpp
     src/core/audio/fmp4_decoder.cpp
     src/core/video/frame_swizzle.cpp
-    src/core/settings/settings_store.cpp)
+    src/core/settings/settings_store.cpp
+    src/core/recents_store.cpp)
 
 cmake_host_system_information(RESULT HOST_LOGICAL_CORES QUERY NUMBER_OF_LOGICAL_CORES)
 

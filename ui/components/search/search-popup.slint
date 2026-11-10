@@ -2,7 +2,9 @@ import { Theme } from "../../theme.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { SearchView } from "../../states/index.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
+import { LinkText } from "../primitives/link-text.slint";
 import { SuggestionRow } from "suggestion-row.slint";
+import { HistoryRow } from "history-row.slint";
 import { HitRow } from "hit-row.slint";
 
 export component SearchPopup inherits PopupPanel {
@@ -11,6 +13,11 @@ export component SearchPopup inherits PopupPanel {
     in property <length> popup-width: Theme.popup-width;
     in property <length> available-height: 100000px;
 
+    callback history-activated(string);
+    callback history-delete-activated(string, string);
+    callback recents-activated(string, string, MediaKind);
+    callback recents-delete-activated(string);
+    callback recents-cleared();
     callback suggestion-activated(string);
     callback hit-activated(MediaKind, string);
     callback see-all-activated();
@@ -28,7 +35,8 @@ export component SearchPopup inherits PopupPanel {
         padding: Theme.spacing-sm;
         spacing: Theme.spacing-xs;
 
-        if SearchView.loading && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
+        if SearchView.loading && SearchView.history.length == 0
+            && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
             height: Theme.control-md;
             padding-left: Theme.spacing-sm;
             padding-right: Theme.spacing-sm;
@@ -55,23 +63,79 @@ export component SearchPopup inherits PopupPanel {
             }
         }
 
-        if !SearchView.loading && SearchView.error == "" && SearchView.suggestions.length == 0 && SearchView.hits.length == 0 : HorizontalLayout {
+        if !SearchView.loading && SearchView.error == "" && SearchView.query != ""
+            && SearchView.history.length == 0 && SearchView.suggestions.length == 0
+            && SearchView.hits.length == 0 : HorizontalLayout {
             height: Theme.control-md;
             padding-left: Theme.spacing-sm;
             padding-right: Theme.spacing-sm;
             cross-axis-alignment: center;
 
             Text {
-                text: "No suggestions";
+                text: "No results";
                 font-size: Theme.small-size;
                 color: Theme.text-tertiary;
                 accessible-role: none;
             }
         }
 
+        if SearchView.query == "" && SearchView.recents.length > 0 : VerticalLayout {
+            spacing: Theme.spacing-xs;
+
+            HorizontalLayout {
+                height: Theme.control-sm;
+                padding-left: Theme.spacing-sm;
+                padding-right: Theme.spacing-sm;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: "Recent searches";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    horizontal-stretch: 1;
+                    accessible-role: none;
+                }
+
+                clear := LinkText {
+                    text: "Clear";
+                    horizontal-stretch: 0;
+                    clicked => { root.recents-cleared(); }
+                }
+            }
+
+            for recent[index] in SearchView.recents : rec-row := VerticalLayout {
+                vertical-stretch: 0;
+
+                if recent.id == "" : HistoryRow {
+                    text: recent.title;
+                    is-active: SearchView.active-index == index;
+                    activated => { root.recents-activated(recent.query, recent.id, recent.kind); }
+                    delete-activated => { root.recents-delete-activated(recent.key); }
+                }
+
+                if recent.id != "" : HitRow {
+                    title: recent.title;
+                    subtitle: recent.subtitle;
+                    cover: recent.cover;
+                    kind: recent.kind;
+                    removable: true;
+                    is-active: SearchView.active-index == index;
+                    activated => { root.recents-activated(recent.query, recent.id, recent.kind); }
+                    delete-activated => { root.recents-delete-activated(recent.key); }
+                }
+            }
+        }
+
+        for entry[index] in SearchView.history : HistoryRow {
+            text: entry.query;
+            is-active: SearchView.active-index == index;
+            activated => { root.history-activated(entry.query); }
+            delete-activated => { root.history-delete-activated(entry.id, entry.query); }
+        }
+
         for suggestion[index] in SearchView.suggestions : SuggestionRow {
             text: suggestion;
-            is-active: SearchView.active-index == index;
+            is-active: SearchView.active-index == SearchView.history.length + index;
             activated => { root.suggestion-activated(suggestion); }
         }
 
@@ -80,11 +144,11 @@ export component SearchPopup inherits PopupPanel {
             subtitle: hit.subtitle;
             cover: hit.cover;
             kind: hit.kind;
-            is-active: SearchView.active-index == SearchView.suggestions.length + index;
+            is-active: SearchView.active-index == SearchView.history.length + SearchView.suggestions.length + index;
             activated => { root.hit-activated(hit.kind, hit.id); }
         }
 
-        if root.show-see-all : SuggestionRow {
+        if root.show-see-all : see-all := SuggestionRow {
             text: "See all results for \"" + SearchView.query + "\"";
             activated => { root.see-all-activated(); }
         }

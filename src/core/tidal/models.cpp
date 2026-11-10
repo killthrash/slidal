@@ -785,6 +785,20 @@ std::optional<std::vector<MediaCard>> parse_search_albums(simdjson::dom::element
     return cards;
 }
 
+std::optional<Track> parse_track(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+    const auto data = json::array(root, "data");
+    if (!data)
+        return std::nullopt;
+    const auto resource = json::first(*data);
+    if (!resource)
+        return std::nullopt;
+    const IncludedMap included = build_included_map(root);
+    return Track::from_v2(*resource, included);
+}
+
 std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element root)
 {
     if (!root.is_object())
@@ -799,6 +813,17 @@ std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element
 
     const IncludedMap included = build_included_map(root);
     SearchSuggestions result;
+
+    if (const auto items = json::array(root, "included")) {
+        for (auto item : *items) {
+            if (json::str(item, "type") != "searchHistoryEntries")
+                continue;
+            SearchHistoryEntry entry{json::str(item, "id"), {}};
+            if (const auto attributes = json::field(item, "attributes"))
+                entry.query = json::str(*attributes, "query");
+            result.history.push_back(std::move(entry));
+        }
+    }
 
     if (const auto attributes = json::field(*resource, "attributes")) {
         if (const auto suggestions = json::array(*attributes, "suggestions")) {

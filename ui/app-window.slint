@@ -87,6 +87,10 @@ export component AppWindow inherits Window {
     callback search-requested(string);
     callback search-cleared();
     callback search-hit(MediaKind, string);
+    callback search-history-deleted(string, string);
+    callback search-recent-deleted(string);
+    callback search-recents-cleared();
+    callback search-recents-requested();
     callback move-playlist-to-folder(string, string);
     callback remove-playlist-from-folder(string, string);
     callback delete-folder(string);
@@ -555,6 +559,10 @@ export component AppWindow inherits Window {
                 search-requested(query) => { root.search-requested(query); }
                 search-cleared => { root.search-cleared(); }
                 search-hit(kind, id) => { root.search-hit(kind, id); }
+                search-history-deleted(id, query) => { root.search-history-deleted(id, query); }
+                search-recent-deleted(query) => { root.search-recent-deleted(query); }
+                search-recents-cleared => { root.search-recents-cleared(); }
+                recents-requested => { root.search-recents-requested(); }
             }
 
             menu-backdrop := TouchArea {

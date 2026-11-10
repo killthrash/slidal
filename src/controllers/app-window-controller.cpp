@@ -252,7 +252,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       playlists_(client_, window_, library_, library_pages_, covers_),
       albums_(client_, favorites_, covers_, window_),
       artists_(client_, favorites_, covers_, window_),
-      search_(client_, favorites_, covers_, window_),
+      search_(client_, favorites_, covers_, recent_store_, window_),
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
       lyrics_(client_, window_),
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Home),
@@ -344,17 +344,33 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
     window_->on_search_cleared([this]() { search_.clear(); });
+    window_->on_search_history_deleted([this](const slint::SharedString &id,
+                                              const slint::SharedString &query) {
+        search_.remove_history(id, query);
+    });
+    window_->on_search_recent_deleted(
+        [this](const slint::SharedString &key) { search_.remove_recent(key); });
+    window_->on_search_recents_cleared([this]() { search_.clear_recents(); });
+    window_->on_search_recents_requested([this]() { search_.show_recents(); });
     window_->on_search_hit([this](MediaKind kind, const slint::SharedString &id) {
+        search_.save_hit(id);
         switch (kind) {
         case MediaKind::Album: open_entry({NavEntry::Album, std::string{id}}, true); break;
         case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
         case MediaKind::Playlist: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
         case MediaKind::Track:
-            if (const auto track = search_.hit_track(id))
+            if (const auto track = search_.hit_track(id)) {
                 player_.play_track(*track);
+            } else {
+                client_.get_json<tidal::Track>(
+                    tidal::routes::track(id),
+                    tidal::Params{{"include", "albums,albums.coverArt,artists"}},
+                    tidal::parse_track,
+                    [this](tidal::Track track) { player_.play_track(std::move(track)); },
+                    [](tidal::Error) {});
+            }
             break;
         case MediaKind::Video: play_video_and_open(std::string{id}); break;
-        case MediaKind::Folder:
         case MediaKind::None: break;
         }
     });

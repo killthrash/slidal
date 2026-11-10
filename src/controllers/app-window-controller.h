@@ -13,6 +13,7 @@
 #include "controllers/playlist_controller.h"
 #include "controllers/search_controller.h"
 #include "controllers/settings_controller.h"
+#include "core/recents_store.h"
 #include "core/settings/settings_store.h"
 #include "core/text_collation.h"
 #include "core/tidal/client.h"
@@ -76,6 +77,7 @@ private:
     slint::ComponentHandle<AppWindow> window_;
     tidal::TokenStore tokens_;
     SettingsStore settings_store_;
+    RecentSearchStore recent_store_;
     tidal::TidalClient client_;
     tidal::FavoritesService favorites_;
     CoverLoader covers_;

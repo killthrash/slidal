@@ -27,5 +27,6 @@ std::filesystem::path app_dir()
 
 std::filesystem::path covers_dir()    { return app_dir() / "covers"; }
 std::filesystem::path settings_file() { return app_dir() / "settings.json"; }
+std::filesystem::path recent_searches_file() { return app_dir() / "recent_searches.json"; }
 
 } // namespace slidal

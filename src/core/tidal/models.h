@@ -155,8 +155,14 @@ struct MediaCard {
     MediaCardKind kind{MediaCardKind::album};
 };
 
+struct SearchHistoryEntry {
+    std::string id;
+    std::string query;
+};
+
 struct SearchSuggestions {
     std::vector<std::string> queries;
+    std::vector<SearchHistoryEntry> history;
     std::vector<MediaCard> direct_hits;
     std::vector<Track> direct_tracks;
 };
@@ -268,6 +274,8 @@ parse_collaborators(simdjson::dom::element root);
 [[nodiscard]] std::optional<std::vector<MediaCard>> parse_similar_artists(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<std::vector<MediaCard>> parse_search_albums(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<Track> parse_track(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element root);
 

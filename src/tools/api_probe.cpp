@@ -87,6 +87,8 @@ MutationResult mutate(const TokenStore &tokens, verb method, const Route &route,
     cpr::Header headers{{"Accept", std::string{route.accept}},
                         {"User-Agent", "slidal-probe/1.0"},
                         {"Authorization", "Bearer " + tokens.access_token()}};
+    for (const auto &[key, value] : route.extra_headers)
+        headers[key] = value;
     if (!body.empty()) {
         headers["Content-Type"]    = std::string{routes::jsonapi_accept};
         headers["Idempotency-Key"] = generate_uuid();
@@ -578,6 +580,118 @@ int probe_v1_search_raw(const std::string &query)
     const cpr::Response response = session.Get();
     std::printf("HTTP %ld\n%s\n", response.status_code, response.text.c_str());
     return 0;
+}
+
+int probe_search_history(const std::string &prefix)
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    const Route route{routes::openapi_base,
+                      "searchSuggestions?filter[query]=" + prefix + "&include=history",
+                      routes::jsonapi_accept, true, {}};
+    const std::string body = fetch(tokens, route, {});
+    if (body.empty())
+        return 1;
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(body).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::size_t count = 0;
+    if (const auto included = json::array(root, "included")) {
+        for (auto item : *included) {
+            if (json::str(item, "type") != "searchHistoryEntries")
+                continue;
+            const auto attributes = json::field(item, "attributes");
+            std::printf("%s  %s\n", json::str(item, "id").c_str(),
+                        attributes ? json::str(*attributes, "query").c_str() : "?");
+            ++count;
+        }
+    }
+    std::printf("%zu entr%s\n", count, count == 1 ? "y" : "ies");
+    return 0;
+}
+
+int probe_search_history_flow(const std::string &prefix)
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+
+    cpr::Session session;
+    session.SetHeader(cpr::Header{{"Accept", std::string{routes::jsonapi_accept}},
+                                  {"User-Agent", std::string{config::user_agent}},
+                                  {"Authorization", "Bearer " + tokens.access_token()}});
+
+    session.SetUrl(cpr::Url{std::string{routes::openapi_base}
+                            + "searchSuggestions?filter[query]=" + prefix + "&include=history"});
+    const cpr::Response listing = session.Get();
+    std::printf("GET suggestions -> HTTP %ld\n", listing.status_code);
+
+    simdjson::dom::parser parser;
+    simdjson::dom::element root;
+    if (parser.parse(listing.text).get(root) != simdjson::SUCCESS) {
+        std::printf("parse failed\n");
+        return 1;
+    }
+
+    std::string first_id;
+    if (const auto included = json::array(root, "included")) {
+        for (auto item : *included) {
+            if (json::str(item, "type") != "searchHistoryEntries")
+                continue;
+            const auto attributes = json::field(item, "attributes");
+            std::printf("%s  %s\n", json::str(item, "id").c_str(),
+                        attributes ? json::str(*attributes, "query").c_str() : "?");
+            if (first_id.empty())
+                first_id = json::str(item, "id");
+        }
+    }
+    if (first_id.empty()) {
+        std::printf("no entries\n");
+        return 1;
+    }
+
+    session.SetUrl(cpr::Url{std::string{routes::openapi_base} + "searchHistoryEntries/"
+                            + first_id});
+    session.SetBody(cpr::Body{""});
+    const cpr::Response response = session.Delete();
+    std::printf("DELETE %s -> HTTP %ld\n%s\n", first_id.c_str(), response.status_code,
+                response.text.c_str());
+    return response.status_code == 200 ? 0 : 1;
+}
+
+std::string v1_fetch_raw(const TokenStore &tokens, const std::string &path, bool del)
+{
+    cpr::Session session;
+    session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::gzip}});
+    session.SetHeader(cpr::Header{{"Accept", "application/json"},
+                                  {"User-Agent", "slidal-probe/1.0"},
+                                  {"Authorization", "Bearer " + tokens.access_token()}});
+    session.SetUrl(cpr::Url{path.rfind("http", 0) == 0 ? path : "https://api.tidal.com/v1/" + path});
+    session.SetTimeout(cpr::Timeout{30000});
+    const cpr::Response response = del ? session.Delete() : session.Get();
+    std::printf("HTTP %ld\n%s\n", response.status_code, response.text.c_str());
+    return response.text;
+}
+
+int probe_v1_raw(const std::string &path, bool del)
+{
+    TokenStore tokens;
+    if (tokens.load() != KeychainResult::loaded || !tokens.ensure_fresh()) {
+        std::printf("no valid stored tokens\n");
+        return 1;
+    }
+    return v1_fetch_raw(tokens, path, del).empty() ? 1 : 0;
 }
 
 int probe_raw_path(const std::string &path)
@@ -3978,8 +4092,20 @@ int main(int argc, char **argv)
     if (argc > 2 && std::string{argv[1]} == "search-timing")
         return probe_search_timing(argv[2]);
 
+    if (argc > 2 && std::string{argv[1]} == "search-history")
+        return probe_search_history(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "search-history-flow")
+        return probe_search_history_flow(argv[2]);
+
     if (argc > 2 && std::string{argv[1]} == "raw-path")
         return probe_raw_path(argv[2]);
+
+    if (argc > 2 && std::string{argv[1]} == "v1-raw")
+        return probe_v1_raw(argv[2], false);
+
+    if (argc > 2 && std::string{argv[1]} == "v1-delete")
+        return probe_v1_raw(argv[2], true);
 
     if (argc > 1 && std::string{argv[1]} == "collaboration-selftest")
         return probe_collaboration_selftest();

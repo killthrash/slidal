@@ -12,6 +12,10 @@ export component SearchHost inherits Rectangle {
     callback search-requested(string);
     callback search-cleared();
     callback search-hit(MediaKind, string);
+    callback search-history-deleted(string, string);
+    callback search-recent-deleted(string);
+    callback search-recents-cleared();
+    callback recents-requested();
 
     private property <bool> keynav: false;
 
@@ -34,16 +38,21 @@ export component SearchHost inherits Rectangle {
 
     function clear-search() {
         search-debounce.stop();
-        SearchView.visible = false;
         SearchView.active-index = -1;
         root.search-cleared();
+        root.recents-requested();
+        SearchView.visible = SearchView.recents.length > 0;
     }
 
     function reopen-search() {
+        keynav = false;
         if bar.text == "" {
+            SearchView.query = "";
+            SearchView.active-index = -1;
+            root.recents-requested();
+            SearchView.visible = SearchView.recents.length > 0;
             return;
         }
-        keynav = false;
         SearchView.query = bar.text;
         SearchView.visible = true;
         if SearchView.results-query != bar.text {
@@ -53,7 +62,9 @@ export component SearchHost inherits Rectangle {
     }
 
     function move-selection(delta: int) {
-        let count = SearchView.suggestions.length + SearchView.hits.length;
+        let count = SearchView.query == ""
+            ? SearchView.recents.length
+            : SearchView.history.length + SearchView.suggestions.length + SearchView.hits.length;
         if count == 0 {
             SearchView.active-index = -1;
             return;
@@ -66,12 +77,33 @@ export component SearchHost inherits Rectangle {
         SearchView.active-index = Math.mod(SearchView.active-index + delta + count, count);
     }
 
+    function open-recent(query: string, id: string, kind: MediaKind) {
+        if id != "" {
+            root.dismiss();
+            root.search-hit(kind, id);
+            return;
+        }
+        bar.text = query;
+        SearchView.query = query;
+        root.dismiss();
+        Navigation.open-search-results(query);
+    }
+
     function activate-search() {
         if keynav
-                && SearchView.suggestions.length > 0
+                && SearchView.query == ""
                 && SearchView.active-index >= 0
-                && SearchView.active-index < SearchView.suggestions.length {
-            let chosen = SearchView.suggestions[SearchView.active-index];
+                && SearchView.active-index < SearchView.recents.length {
+            let chosen = SearchView.recents[SearchView.active-index];
+            keynav = false;
+            root.open-recent(chosen.query, chosen.id, chosen.kind);
+            return;
+        }
+
+        if keynav
+                && SearchView.active-index >= 0
+                && SearchView.active-index < SearchView.history.length {
+            let chosen = SearchView.history[SearchView.active-index].query;
             bar.text = chosen;
             SearchView.query = chosen;
             keynav = false;
@@ -79,7 +111,20 @@ export component SearchHost inherits Rectangle {
             return;
         }
 
-        let hit-index = SearchView.active-index - SearchView.suggestions.length;
+        let suggestion-index = SearchView.active-index - SearchView.history.length;
+        if keynav
+                && SearchView.suggestions.length > 0
+                && suggestion-index >= 0
+                && suggestion-index < SearchView.suggestions.length {
+            let chosen = SearchView.suggestions[suggestion-index];
+            bar.text = chosen;
+            SearchView.query = chosen;
+            keynav = false;
+            root.arm-debounce();
+            return;
+        }
+
+        let hit-index = suggestion-index - SearchView.suggestions.length;
         if keynav && hit-index >= 0 && hit-index < SearchView.hits.length {
             let kind = SearchView.hits[hit-index].kind;
             let id = SearchView.hits[hit-index].id;
@@ -133,8 +178,26 @@ export component SearchHost inherits Rectangle {
         anchor-y: bar.anchor-y + Theme.spacing-xs;
         popup-width: bar.width;
         available-height: Math.max(Theme.control-xl, root.height - (bar.anchor-y + Theme.spacing-xs) - Theme.spacing-md);
-        visible: SearchView.visible && SearchView.query != "";
+        visible: SearchView.visible && (SearchView.query != "" || SearchView.recents.length > 0);
 
+        recents-activated(query, id, kind) => {
+            root.open-recent(query, id, kind);
+        }
+        recents-delete-activated(key) => {
+            root.search-recent-deleted(key);
+        }
+        recents-cleared => {
+            root.search-recents-cleared();
+        }
+        history-activated(text) => {
+            bar.text = text;
+            SearchView.query = text;
+            SearchView.visible = true;
+            root.arm-debounce();
+        }
+        history-delete-activated(id, query) => {
+            root.search-history-deleted(id, query);
+        }
         suggestion-activated(text) => {
             bar.text = text;
             SearchView.query = text;

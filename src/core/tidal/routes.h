@@ -218,5 +218,15 @@ inline Route user_artists()
         return {openapi_base, "searchSuggestions", jsonapi_accept, true};
     }
 
+    inline Route search_history_entry(std::string_view id)
+    {
+        return {openapi_base, "searchHistoryEntries/" + std::string{id}, jsonapi_accept, true};
+    }
+
+    inline Route track(std::string_view id)
+    {
+        return {openapi_base, "tracks/" + std::string{id}, jsonapi_accept, true};
+    }
+
 } // namespace routes
 } // namespace slidal::tidal
