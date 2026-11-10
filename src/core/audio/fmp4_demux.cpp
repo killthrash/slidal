@@ -62,7 +62,6 @@ bool Fmp4Demux::open(Fmp4ByteReader &reader)
     stream_ = std::make_unique<ReaderByteStream>(reader);
     AP4_AtomFactory factory;
     AP4_Atom *atom = nullptr;
-    bool have_moov = false;
     while (AP4_SUCCEEDED(factory.CreateAtomFromStream(*stream_, atom))) {
         if (atom->GetType() == AP4_ATOM_TYPE_MOOV) {
             AP4_MoovAtom *moov = AP4_DYNAMIC_CAST(AP4_MoovAtom, atom);
@@ -70,13 +69,12 @@ bool Fmp4Demux::open(Fmp4ByteReader &reader)
                 delete atom;
                 return fail("init: moov parse failed");
             }
-            movie_ = std::unique_ptr<AP4_Movie>(new AP4_Movie(moov, *stream_, true));
-            have_moov = true;
+            movie_ = std::make_unique<AP4_Movie>(moov, *stream_, true);
             break;
         }
         delete atom;
     }
-    if (!have_moov)
+    if (!movie_)
         return fail("init segment has no moov");
 
     AP4_Track *track = movie_->GetTrack(AP4_Track::TYPE_AUDIO);
@@ -85,7 +83,6 @@ bool Fmp4Demux::open(Fmp4ByteReader &reader)
 
     config_.track_id = track->GetId();
     config_.media_timescale = track->GetMediaTimeScale();
-    config_.codec = Fmp4Codec::aac;
 
     AP4_SampleDescription *desc = track->GetSampleDescription(0);
 
@@ -135,20 +132,14 @@ bool Fmp4Demux::next_batch(std::vector<Fmp4AccessUnit> &aus)
             }
             continue;
         }
-        if (atom->GetType() == AP4_ATOM_TYPE_MDAT) {
+        const bool is_mdat = atom->GetType() == AP4_ATOM_TYPE_MDAT;
+        if (is_mdat)
             stream_->Tell(payload_offset);
-            const AP4_Position end = atom_start + atom->GetSize();
-            delete atom;
-            if (moof) {
-                stream_->Seek(end);
-                break;
-            }
-            stream_->Seek(end);
-            continue;
-        }
         const AP4_Position end = atom_start + atom->GetSize();
         delete atom;
         stream_->Seek(end);
+        if (is_mdat && moof)
+            break;
     }
     AP4_MovieFragment fragment(moof);
     AP4_FragmentSampleTable *table = nullptr;

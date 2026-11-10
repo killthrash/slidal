@@ -17,17 +17,7 @@ public:
                                 std::size_t bytes) = 0;
 };
 
-struct Fmp4Box {
-    std::uint32_t type{0};
-    std::uint64_t start{0};
-    std::uint64_t payload{0};
-    std::uint64_t end{0};
-};
-
-enum class Fmp4Codec { aac };
-
 struct Fmp4TrackConfig {
-    Fmp4Codec codec{Fmp4Codec::aac};
     int sample_rate{0};
     int channels{0};
     std::vector<unsigned char> audio_specific_config;
