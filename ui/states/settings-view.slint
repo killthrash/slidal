@@ -5,4 +5,6 @@ export global SettingsView {
     callback quality-changed(StreamingQuality);
     in-out property <VideoQuality> video-quality: VideoQuality.best;
     callback video-quality-changed(VideoQuality);
+    in-out property <bool> autoplay: true;
+    callback autoplay-changed(bool);
 }

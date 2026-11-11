@@ -17,6 +17,7 @@ import { DetailHeader } from "../components/media/detail-header.slint";
 export component ArtistPage inherits PageSurface {
     callback play-artist;
     callback shuffle-artist;
+    callback radio-artist;
     callback share(string);
 
     private property <bool> bio-expanded: false;
@@ -79,6 +80,15 @@ export component ArtistPage inherits PageSurface {
                 icon-only: root.compact-mode;
                 is-disabled: ArtistView.top-tracks.length == 0;
                 clicked => { root.shuffle-artist(); }
+            }
+
+            if ArtistView.has-radio : ActionButton {
+                label: "Radio";
+                icon-commands: Icons.mixes-radio;
+                icon-viewbox: 640;
+                icon-only: root.compact-mode;
+                is-disabled: ArtistView.artist-id == "";
+                clicked => { root.radio-artist(); }
             }
 
             ActionButton {

@@ -51,6 +51,8 @@ public:
 private:
     void play_context(std::shared_ptr<slint::Model<Song>> songs, int index, bool shuffled_request,
                       const PlayContext &context);
+    void extend_radio();
+    void stop_after_queue_end();
     void play_queue_index(int position, bool open_video_page = true);
     void play_history(int position);
     void start_track(const Track &track);
@@ -142,6 +144,7 @@ private:
     int consecutive_failures_{0};
     std::optional<std::size_t> prefetched_index_;
     bool prefetch_in_flight_{false};
+    bool radio_extend_in_flight_{false};
     std::string pending_quality_label_;
     std::mt19937 random_{std::random_device{}()};
     std::string current_video_id_;

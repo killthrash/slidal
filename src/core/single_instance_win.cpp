@@ -76,7 +76,8 @@ Guard::Guard(std::vector<std::string> args, RemoteArgsHandler on_remote_args)
 {
     const std::wstring name = pipe_name();
     const HANDLE pipe = CreateNamedPipeW(name.c_str(),
-                                         PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                                         PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE
+                                             | FILE_FLAG_OVERLAPPED,
                                          PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT
                                              | PIPE_REJECT_REMOTE_CLIENTS,
                                          1,

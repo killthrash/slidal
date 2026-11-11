@@ -20,8 +20,10 @@ export component CoverArt inherits Rectangle {
         : root.kind == MediaKind.playlist ? Icons.playlists
         : root.kind == MediaKind.folder ? Icons.folder
         : Icons.music-note;
+    in property <int> icon-viewbox: 0;
     private property <int> placeholder-viewbox:
-        root.icon == "" && (root.kind == MediaKind.album || root.kind == MediaKind.playlist) ? 640 : 16;
+        root.icon-viewbox != 0 ? root.icon-viewbox
+        : root.icon == "" && (root.kind == MediaKind.album || root.kind == MediaKind.playlist) ? 640 : 16;
 
     border-width: root.bordered ? 1px : 0px;
     border-color: root.highlighted ? Theme.border : Theme.border-subtle;

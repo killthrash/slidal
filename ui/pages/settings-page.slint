@@ -11,6 +11,7 @@ import { PageSurface } from "../components/primitives/page-surface.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SettingsAction } from "../components/settings/settings-action.slint";
+import { SettingsToggle } from "../components/settings/settings-toggle.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
 import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
@@ -80,6 +81,17 @@ export component SettingsPage inherits PageSurface {
                 font-size: Theme.small-size;
                 color: Theme.text-tertiary;
                 overflow: elide;
+            }
+
+            Rectangle { height: Theme.spacing-sm; }
+
+            SettingsToggle {
+                title: "Autoplay";
+                description: "Keep playing similar tracks when the queue ends";
+                icon: Icons.mixes-radio;
+                icon-viewbox: 640;
+                checked: SettingsView.autoplay;
+                toggled(enabled) => { SettingsView.autoplay-changed(enabled); }
             }
 
             Rectangle { height: Theme.spacing-xl; }

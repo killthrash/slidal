@@ -88,6 +88,21 @@ void ArtistController::open(std::string_view artist_id)
         {"include", "biography,profileArt"},
     };
 
+    client_.get_json<std::string>(
+        tidal::routes::artist_radio(std::string{artist_id}), {}, tidal::parse_radio_playlist_id,
+        [this, generation](std::string mix_id)
+        {
+            if (generation != generation_)
+                return;
+            window_->global<ArtistView>().set_has_radio(!mix_id.empty());
+        },
+        [this, generation](tidal::Error)
+        {
+            if (generation != generation_)
+                return;
+            window_->global<ArtistView>().set_has_radio(false);
+        });
+
     client_.get_json<tidal::ArtistDetail>(
         tidal::routes::artist(artist_id), std::move(params), tidal::parse_artist_detail,
         [this, generation](tidal::ArtistDetail detail)
@@ -195,7 +210,7 @@ void ArtistController::fetch_top_tracks_page(const std::string &artist_id,
                 model->push_back(song);
                 accumulated->push_back(std::move(song));
             }
-            attach_covers(model, first_row);
+            attach_song_covers(covers_, model, first_row);
 
             auto &view = window_->global<ArtistTopTracksView>();
             view.set_loading(false);
@@ -383,34 +398,8 @@ ArtistController::build_songs(std::vector<tidal::Track> tracks)
                                                               std::to_string(track.id))));
 
     auto model = std::make_shared<slint::VectorModel<Song>>(std::move(songs));
-    attach_covers(model, 0);
+    attach_song_covers(covers_, model, 0);
     return model;
-}
-
-void ArtistController::attach_covers(const std::shared_ptr<slint::VectorModel<Song>> &model,
-                                     std::size_t first_row)
-{
-    for (std::size_t index = first_row; index < model->row_count(); ++index) {
-        const Song row = model->row_data(index).value();
-        const std::string url{row.track.cover_url};
-        if (url.empty() || row.cover.size().width > 0)
-            continue;
-
-        if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
-            Song updated  = row;
-            updated.cover = cached;
-            model->set_row_data(index, updated);
-            continue;
-        }
-
-        covers_.when_ready(url,
-                           [model, index](slint::Image image)
-                           {
-                               Song updated  = model->row_data(index).value();
-                               updated.cover = std::move(image);
-                               model->set_row_data(index, updated);
-                           });
-    }
 }
 
 void ArtistController::set_track_favorite(int track_id, bool favorite)

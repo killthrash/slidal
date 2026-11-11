@@ -9,6 +9,7 @@
 #include "core/tidal/json.h"
 #include "core/tidal/json_api.h"
 #include "core/tidal/playback.h"
+#include "core/tidal/radio.h"
 #include "core/tidal/routes.h"
 #include "core/tidal/url_policy.h"
 #include "core/video/video_engine.h"
@@ -20,6 +21,7 @@
 #include <numeric>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 namespace slidal {
@@ -423,6 +425,61 @@ void PlayerController::play_track(const tidal::Track &track)
     rebuild_queue_model();
     window_->global<Player>().set_queue_context(PlayContext{});
     start_track(ui_track(track));
+}
+
+void PlayerController::extend_radio()
+{
+    if (radio_extend_in_flight_)
+        return;
+    const Track seed = current_track();
+    if (seed.id == 0 || seed.is_video) {
+        stop_after_queue_end();
+        return;
+    }
+    const std::uint64_t generation = generation_;
+    int fallback_artist_id = 0;
+    if (seed.artists)
+        if (const auto artist = seed.artists->row_data(0))
+            fallback_artist_id = artist->id;
+    radio_extend_in_flight_ = true;
+    tidal::fetch_radio_tracks(client_, false, std::to_string(seed.id), fallback_artist_id,
+                              [this, generation](std::vector<tidal::Track> tracks)
+                              {
+                                  radio_extend_in_flight_ = false;
+                                  if (generation != generation_ || video_active_)
+                                      return;
+
+                                  std::unordered_set<int> queued;
+                                  for (const Track &track : queue_)
+                                      queued.insert(track.id);
+                                  for (const Track &track : history_)
+                                      queued.insert(track.id);
+                                  std::vector<Track> fresh;
+                                  for (auto &track : tracks)
+                                      if (track.id != 0 && !queued.contains(track.id))
+                                          fresh.push_back(ui_track(std::move(track)));
+                                  if (fresh.empty()) {
+                                      stop_after_queue_end();
+                                      return;
+                                  }
+
+                                  const std::size_t index = queue_.size();
+                                  for (auto &track : fresh)
+                                      queue_.push_back(std::move(track));
+                                  insert_queue_rows(index, fresh.size());
+                                  begin_track_from_queue_front();
+                              },
+                              [this](const tidal::Error &)
+                              {
+                                  radio_extend_in_flight_ = false;
+                                  stop_after_queue_end();
+                              });
+}
+
+void PlayerController::stop_after_queue_end()
+{
+    invalidate_prefetch();
+    window_->global<Player>().set_is_playing(false);
 }
 
 void PlayerController::play_queue_index(int position, bool open_video_page)
@@ -1032,7 +1089,10 @@ void PlayerController::on_finished()
     if (queue_.empty() && repeat_mode_ == RepeatMode::All && !context_full_.empty())
         refill_context();
     if (queue_.empty()) {
-        window_->global<Player>().set_is_playing(false);
+        if (settings_.get().autoplay)
+            extend_radio();
+        else
+            stop_after_queue_end();
         return;
     }
     begin_track_from_queue_front();

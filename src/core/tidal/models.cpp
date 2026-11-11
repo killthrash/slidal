@@ -487,6 +487,27 @@ std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element roo
     return page;
 }
 
+std::optional<std::string> parse_radio_playlist_id(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::array(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    // An existing but empty relationship means "no mix generated"; an empty
+    // string distinguishes that from a malformed response.
+    std::string id;
+    for (auto entry : *data)
+        if (json::str(entry, "type") == "playlists") {
+            id = json::str(entry, "id");
+            if (!id.empty())
+                return id;
+        }
+    return id;
+}
+
 std::optional<PlaylistItemsAddResult> parse_playlist_items_add(simdjson::dom::element root)
 {
     if (!root.is_object())

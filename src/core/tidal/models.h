@@ -243,6 +243,8 @@ struct DynamicPage {
 
 [[nodiscard]] std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element root);
 
+[[nodiscard]] std::optional<std::string> parse_radio_playlist_id(simdjson::dom::element root);
+
 [[nodiscard]] std::optional<PlaylistItemsAddResult> parse_playlist_items_add(
     simdjson::dom::element root);
 

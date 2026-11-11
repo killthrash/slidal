@@ -104,6 +104,12 @@ void SettingsController::set_theme_kind(ThemeKind kind)
     settings_.set_theme_kind(to_theme_id(kind));
 }
 
+void SettingsController::set_autoplay(bool enabled)
+{
+    settings_.set_autoplay(enabled);
+    publish();
+}
+
 void SettingsController::restore_theme()
 {
     window_->global<Theme>().set_kind(to_theme_kind(settings_.get().theme_kind));
@@ -129,6 +135,7 @@ void SettingsController::publish()
         to_ui_quality(settings_.get().streaming_quality));
     window_->global<SettingsView>().set_video_quality(
         to_ui_video_quality(settings_.get().video_quality));
+    window_->global<SettingsView>().set_autoplay(settings_.get().autoplay);
 }
 
 } // namespace slidal

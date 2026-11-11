@@ -269,6 +269,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       artists_(client_, favorites_, covers_, window_),
       search_(client_, favorites_, covers_, recent_store_, window_),
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
+      radio_(client_, covers_, window_),
       lyrics_(client_, window_),
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Home),
       explore_(client_, covers_, window_, "HOME_FREE", NavPage::Explore),
@@ -281,6 +282,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this]
         {
             save_window_geometry();
+            slint::quit_event_loop();
             return slint::CloseRequestResponse::HideWindow;
         });
     player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
@@ -320,6 +322,16 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     nav.on_open_artist_top_tracks([this] {
         open_entry({NavEntry::ArtistTopTracks, std::string{window_->global<ArtistView>().get_artist_id()}}, true);
     });
+    nav.on_open_track_radio([this](const Song &song) {
+        if (const std::string param = radio_.track_radio_param(song); !param.empty())
+            open_entry({NavEntry::Radio, param}, true);
+    });
+    nav.on_open_artist_radio([this](const slint::SharedString &artist_id,
+                                    const slint::SharedString &) {
+        if (const std::string param = radio_.artist_radio_param(artist_id); !param.empty())
+            open_entry({NavEntry::Radio, param}, true);
+    });
+    nav.on_retry_radio([this] { radio_.retry(); });
     nav.on_open_card([this](MediaKind kind, const slint::SharedString &id) {
         switch (kind) {
         case MediaKind::Album: open_entry({NavEntry::Album, std::string{id}}, true); break;
@@ -556,6 +568,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->global<SettingsView>().on_video_quality_changed(
         [this](VideoQuality quality) { settings_.set_video_quality(quality); });
 
+    window_->global<SettingsView>().on_autoplay_changed(
+        [this](bool enabled) { settings_.set_autoplay(enabled); });
+
     window_->global<SettingsView>().on_quality_changed(
         [this](StreamingQuality quality) { settings_.set_quality(quality); });
 
@@ -753,6 +768,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
             case NavEntry::Album:
             case NavEntry::Artist:
             case NavEntry::ArtistTopTracks:
+            case NavEntry::Radio:
             case NavEntry::Playlist:
             case NavEntry::Folder:
                 navigation.set_transition(NavTransition::Drill);
@@ -793,6 +809,9 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
         break;
     case NavEntry::ArtistTopTracks:
         artists_.open_top_tracks(entry.str_param);
+        break;
+    case NavEntry::Radio:
+        radio_.open(entry.str_param);
         break;
     case NavEntry::Playlist:
         library_.select(entry.str_param);

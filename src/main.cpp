@@ -10,9 +10,8 @@ int run_app(std::vector<std::string> args)
 {
     auto ui = AppWindow::create();
     slidal::AppWindowController logic(ui, std::move(args));
-    if (!logic.is_primary())
-        return 0;
-    ui->run();
+    if (logic.is_primary())
+        ui->run();
     return 0;
 }
 

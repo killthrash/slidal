@@ -11,6 +11,7 @@
 #include "controllers/lyrics_controller.h"
 #include "controllers/player_controller.h"
 #include "controllers/playlist_controller.h"
+#include "controllers/radio_controller.h"
 #include "controllers/search_controller.h"
 #include "controllers/settings_controller.h"
 #include "core/recents_store.h"
@@ -46,6 +47,7 @@ private:
             Album,
             Artist,
             ArtistTopTracks,
+            Radio,
             Playlist,
             Search,
             LibraryCollection,
@@ -94,6 +96,7 @@ private:
     ArtistController artists_;
     SearchController search_;
     PlayerController player_;
+    RadioController radio_;
     LyricsController lyrics_;
     FeedController<HomeView> home_;
     FeedController<ExploreView> explore_;

@@ -115,6 +115,10 @@ void SettingsStore::load()
     if (window_maximized >= 0)
         settings_.window_maximized = window_maximized != 0;
 
+    const auto autoplay = tidal::json::integer(root, "autoplay", -1);
+    if (autoplay >= 0)
+        settings_.autoplay = autoplay != 0;
+
     const auto window_x = tidal::json::integer(root, "window_x", 0);
     const auto window_y = tidal::json::integer(root, "window_y", 0);
     const auto window_width = tidal::json::integer(root, "window_width", 0);
@@ -140,6 +144,7 @@ void SettingsStore::save() const
         w.kv("theme_kind", theme_id_name(settings_.theme_kind));
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
         w.kv("window_maximized", settings_.window_maximized ? 1 : 0);
+        w.kv("autoplay", settings_.autoplay ? 1 : 0);
         if (settings_.window_geometry_valid()) {
             w.kv("window_x", settings_.window_x);
             w.kv("window_y", settings_.window_y);
@@ -198,6 +203,14 @@ void SettingsStore::set_sidebar_collapsed(bool collapsed)
     if (collapsed == settings_.sidebar_collapsed)
         return;
     settings_.sidebar_collapsed = collapsed;
+    save();
+}
+
+void SettingsStore::set_autoplay(bool enabled)
+{
+    if (enabled == settings_.autoplay)
+        return;
+    settings_.autoplay = enabled;
     save();
 }
 

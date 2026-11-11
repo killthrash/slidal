@@ -47,7 +47,6 @@ private:
     build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t generation);
 
     std::shared_ptr<slint::VectorModel<Song>> build_songs(std::vector<tidal::Track> tracks);
-    void attach_covers(const std::shared_ptr<slint::VectorModel<Song>> &model, std::size_t first_row);
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;

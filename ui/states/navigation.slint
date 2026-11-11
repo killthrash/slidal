@@ -1,4 +1,5 @@
 import { LibrarySection, MediaKind, NavPage, NavTransition } from "../enums/index.slint";
+import { Song } from "../models/index.slint";
 
 export global Navigation {
     in-out property <NavPage> page: NavPage.home;
@@ -19,5 +20,8 @@ export global Navigation {
     callback open-video();
     callback open-library(LibrarySection);
     callback open-search-results(string);
+    callback open-track-radio(Song);
+    callback open-artist-radio(string, string);
+    callback retry-radio();
     callback playlist-deleted(string);
 }

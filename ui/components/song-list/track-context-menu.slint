@@ -1,6 +1,6 @@
 import { ArtistRef, Song } from "../../models/index.slint";
 import { Theme } from "../../theme.slint";
-import { Player, PlaylistPicker } from "../../states/index.slint";
+import { Navigation, Player, PlaylistPicker } from "../../states/index.slint";
 import { Icons } from "../../icons.slint";
 import { MenuItem } from "../primitives/menu-item.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
@@ -48,6 +48,16 @@ export component TrackContextMenu inherits PopupWindow {
                 icon-commands: Icons.queue;
                 clicked => {
                     Player.add-to-queue(root.song);
+                    root.close();
+                }
+            }
+
+            if !root.song.track.is-video : MenuItem {
+                text: "Go to track radio";
+                icon-commands: Icons.mixes-radio;
+                icon-viewbox: 640;
+                clicked => {
+                    Navigation.open-track-radio(root.song);
                     root.close();
                 }
             }

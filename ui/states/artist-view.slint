@@ -14,6 +14,7 @@ export global ArtistView {
     in-out property <[MediaCardRef]> eps-singles;
     in-out property <[MediaCardRef]> similar-artists;
     in-out property <bool> is-following: false;
+    in-out property <bool> has-radio: false;
     in-out property <bool> loading: false;
     in-out property <string> error;
 
@@ -31,6 +32,7 @@ export global ArtistView {
         eps-singles = [];
         similar-artists = [];
         is-following = false;
+        has-radio = false;
         loading = false;
         error = "";
     }

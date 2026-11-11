@@ -2,6 +2,7 @@
 
 #include "app-window.h"
 
+#include "controllers/cover_loader.h"
 #include "core/text_collation.h"
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
@@ -37,6 +38,35 @@ inline MediaKind to_media_kind(tidal::MediaCardKind kind)
     case tidal::MediaCardKind::video: return MediaKind::Video;
     }
     return MediaKind::None;
+}
+
+inline void attach_song_covers(CoverLoader &covers,
+                               const std::shared_ptr<slint::VectorModel<Song>> &model,
+                               std::size_t first_row)
+{
+    for (std::size_t index = first_row; index < model->row_count(); ++index) {
+        const Song row = model->row_data(index).value();
+        const std::string url{row.track.cover_url};
+        if (url.empty() || row.cover.size().width > 0)
+            continue;
+
+        if (const slint::Image cached = covers.get(url); cached.size().width > 0) {
+            Song updated  = row;
+            updated.cover = cached;
+            model->set_row_data(index, updated);
+            continue;
+        }
+
+        covers.when_ready(url,
+                          [model, index](slint::Image image)
+                          {
+                              if (index >= model->row_count())
+                                  return;
+                              Song updated = model->row_data(index).value();
+                              updated.cover = std::move(image);
+                              model->set_row_data(index, updated);
+                          });
+    }
 }
 
 inline std::chrono::local_time<std::chrono::seconds>

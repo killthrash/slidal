@@ -228,5 +228,21 @@ inline Route user_artists()
         return {openapi_base, "tracks/" + std::string{id}, jsonapi_accept, true};
     }
 
+    inline Route track_radio(std::string_view id)
+    {
+        return {openapi_base,
+                "tracks/" + std::string{id} + "/relationships/radio",
+                jsonapi_accept,
+                true};
+    }
+
+    inline Route artist_radio(std::string_view id)
+    {
+        return {openapi_base,
+                "artists/" + std::string{id} + "/relationships/radio",
+                jsonapi_accept,
+                true};
+    }
+
 } // namespace routes
 } // namespace slidal::tidal

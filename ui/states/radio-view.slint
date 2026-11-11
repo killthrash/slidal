@@ -1,0 +1,23 @@
+import { Song } from "../models/index.slint";
+
+export global RadioView {
+    in-out property <string> mix-id;
+    in-out property <string> title;
+    in-out property <string> subtitle;
+    in-out property <int> duration-seconds;
+    in-out property <image> cover;
+    in-out property <[Song]> songs;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        mix-id = "";
+        title = "";
+        subtitle = "";
+        duration-seconds = 0;
+        cover = @image-url("");
+        songs = [];
+        loading = false;
+        error = "";
+    }
+}

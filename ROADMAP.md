@@ -11,9 +11,9 @@ Priority legend:
 
 ## Radio, Mixes & Personalization
 
-- [ ] [P0] Track radio: "Start radio" seeding a queue from any track (`tracks/{id}/relationships/radio`, unwired)
-- [ ] [P0] Artist radio: radio action on artist page (`artists/{id}/relationships/radio`)
-- [ ] [P0] Autoplay: keep playing similar tracks when queue ends (radio rels can seed); official has a settings toggle
+- [X] [P0] Track radio: "Go to track radio" opens the radio/mix page (`tracks/{id}/relationships/radio` returns the TRACK_MIX playlist; tracks without a generated mix fall back to the artist's mix)
+- [X] [P0] Artist radio: radio action on artist page opens the mix page (`artists/{id}/relationships/radio` returns the ARTIST_MIX playlist)
+- [X] [P0] Autoplay: keep playing similar tracks when queue ends (radio rels can seed); official has a settings toggle
 - [ ] [P0] My Mix: up to 8 personal mixes on Home + Collection (`userDailyMixes/{id}`)
 - [ ] [P0] My New Arrivals / Discovery mix: new releases from followed artists (`userDiscoveryMixes`, `userNewReleaseMixes`)
 - [ ] [P0] My Video Mix: personalized video shelf (recommendation blocks)
@@ -38,12 +38,11 @@ Priority legend:
 
 ## Context Menus (item-by-item)
 
-- [ ] [P0] Track context menu: "Start radio" item
+- [X] [P0] Track context menu: "Go to track radio" item
 - [ ] [P0] Track context menu: "Add to My Collection" (favorite) — menu has no favorite on album/artist/search/feed rows
 - [ ] [P1] Track context menu: plain "Play" item
-- [ ] [P1] Artist page: Radio button next to Play/Shuffle
+- [X] [P1] Artist page: Radio button next to Play/Shuffle
 - [ ] [P1] Album/artist card context menus (right-click / "…" on cards: share, favorite, radio family)
-- [ ] [P2] Quality badge (HiRes/Max) in search result rows
 
 ## Pages & Content
 
@@ -96,7 +95,7 @@ Priority legend:
 ## Settings Page (sections official has, slidal lacks)
 
 - [ ] [P1] Language selection
-- [ ] [P1] Autoplay toggle (lands with Autoplay feature)
+- [X] [P1] Autoplay toggle (lands with Autoplay feature)
 - [ ] [P1] Normalization toggle + output device section (land with their features)
 - [ ] [P2] Theme editor (5 themes exist; tidal-hifi and SONE both ship editors)
 - [ ] [P2] Reduce-motion user toggle (`Theme.reduce-motion` flag exists, no UI; stub - possibly solved with Slint 1.19 automatically)
