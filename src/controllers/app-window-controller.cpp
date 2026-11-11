@@ -204,6 +204,15 @@ void AppWindowController::apply_window_chrome()
 #endif
 }
 
+void AppWindowController::activate_window()
+{
+    window_->show();
+    window_->window().set_minimized(false);
+#ifdef _WIN32
+    single_instance::raise_native_window(window_->window().win32_hwnd());
+#endif
+}
+
 void AppWindowController::restore_window_geometry()
 {
     const Settings &settings = settings_store_.get();
@@ -239,8 +248,14 @@ void AppWindowController::save_window_geometry()
                                         static_cast<int>(size.width), static_cast<int>(size.height));
 }
 
-AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window)
-    : window_(std::move(window)),
+AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window,
+                                         std::vector<std::string> launch_args)
+    : instance_guard_(std::move(launch_args),
+          [this](std::vector<std::string> args)
+          {
+              dispatch_to_ui([this, args = std::move(args)] { activate_window(); });
+          }),
+      window_(std::move(window)),
       tokens_(),
       settings_store_(),
       client_(tokens_, dispatch_to_ui),

@@ -15,6 +15,7 @@
 #include "controllers/settings_controller.h"
 #include "core/recents_store.h"
 #include "core/settings/settings_store.h"
+#include "core/single_instance.h"
 #include "core/text_collation.h"
 #include "core/tidal/client.h"
 #include "core/tidal/favorites.h"
@@ -28,11 +29,13 @@ namespace slidal {
 
 class AppWindowController {
 public:
-    explicit AppWindowController(slint::ComponentHandle<AppWindow> window);
+    AppWindowController(slint::ComponentHandle<AppWindow> window, std::vector<std::string> launch_args);
     ~AppWindowController();
 
     AppWindowController(const AppWindowController &) = delete;
     AppWindowController &operator=(const AppWindowController &) = delete;
+
+    [[nodiscard]] bool is_primary() const { return instance_guard_.is_primary(); }
 
 private:
     struct NavEntry {
@@ -57,6 +60,7 @@ private:
 
     void restore_session();
     void apply_window_chrome();
+    void activate_window();
     void restore_window_geometry();
     void save_window_geometry();
     void open_home();
@@ -74,6 +78,7 @@ private:
     [[nodiscard]] std::function<void(std::optional<tidal::Error>)> favorite_done();
     void notify_favorite_error(const tidal::Error &error);
 
+    single_instance::Guard instance_guard_;
     slint::ComponentHandle<AppWindow> window_;
     tidal::TokenStore tokens_;
     SettingsStore settings_store_;
