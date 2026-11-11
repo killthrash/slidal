@@ -52,7 +52,7 @@ Priority legend:
 - [ ] [P1] Artist discography: Compilations / "Appears on" grouping (official has 4 discography tabs, slidal 2)
 - [ ] [P1] Artist page videos section
 - [ ] [P1] Search filter tabs (tracks/albums/artists/playlists/videos)
-- [ ] [P1] Search history / recent searches (`searchHistoryEntries` API incl. DELETE)
+- [X] [P1] Search history / recent searches (`searchHistoryEntries` API incl. DELETE)
 - [ ] [P2] Home: dedicated For You / Editorial sections, My Activity / history row
 
 ## Playlist & Library Tools
@@ -81,7 +81,7 @@ Priority legend:
 
 - [ ] [P0] Tidal Connect casting: hardest item, research `userPlaybackStates` activePlayer/availablePlayers first
 - [ ] [P0] Deep link handling: open tidal.com/browse/... and tidal:// links from browser; parse argv in main.cpp
-- [ ] [P1] Single-instance guard
+- [X] [P1] Single-instance guard
 - [X] [P1] Remember window size/position
 - [ ] [P1] Tray icon + close-to-tray (official's option regressed away in 2024)
 - [ ] [EXC] Always-on-top toggle (official has only a random bug that does it)
