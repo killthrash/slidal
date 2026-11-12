@@ -7,11 +7,13 @@ export global RadioView {
     in-out property <int> duration-seconds;
     in-out property <image> cover;
     in-out property <[Song]> songs;
+    in-out property <bool> is-favorite: false;
     in-out property <bool> loading: false;
     in-out property <string> error;
 
     public function clear() {
         mix-id = "";
+        is-favorite = false;
         title = "";
         subtitle = "";
         duration-seconds = 0;

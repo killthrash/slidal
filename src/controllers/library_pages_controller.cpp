@@ -84,6 +84,8 @@ void with_card_global(slint::ComponentHandle<AppWindow> &window,
         fn(window->global<LibraryFolderView>());
     else if (kind == LibraryPagesController::ViewKind::videos)
         fn(window->global<LibraryVideosView>());
+    else if (kind == LibraryPagesController::ViewKind::mixes)
+        fn(window->global<LibraryMixesView>());
     else
         fn(window->global<LibraryPlaylistsView>());
 }
@@ -100,6 +102,7 @@ LibraryPagesController::LibraryPagesController(tidal::TidalClient &client,
       tracks_sort_(std::make_shared<SongSortState>(collator_))
 {
     view_for(ViewKind::playlists).sort_field = CollectionSort::Updated;
+    view_for(ViewKind::mixes).sort_field     = CollectionSort::Updated;
     view_for(ViewKind::folder).sort_field    = CollectionSort::Updated;
 }
 
@@ -110,6 +113,7 @@ void LibraryPagesController::open(LibrarySection section)
     case LibrarySection::Albums: open_card_view(ViewKind::albums, NavPage::LibraryAlbums); break;
     case LibrarySection::Profiles: open_card_view(ViewKind::profiles, NavPage::LibraryProfiles); break;
     case LibrarySection::Playlists: open_playlists(); break;
+    case LibrarySection::Mixes: open_mixes(); break;
     case LibrarySection::Videos: open_card_view(ViewKind::videos, NavPage::LibraryVideos); break;
     }
 }
@@ -314,6 +318,11 @@ void LibraryPagesController::open_playlists()
     start_snapshot_view(ViewKind::playlists, NavPage::LibraryPlaylists);
 }
 
+void LibraryPagesController::open_mixes()
+{
+    start_snapshot_view(ViewKind::mixes, NavPage::LibraryMixes);
+}
+
 void LibraryPagesController::open_folder(std::string_view id)
 {
     folder_id_ = std::string{id};
@@ -328,6 +337,8 @@ void LibraryPagesController::refresh_current()
     const NavPage page = window_->global<Navigation>().get_page();
     if (page == NavPage::LibraryPlaylists)
         open_playlists();
+    else if (page == NavPage::LibraryMixes)
+        open_mixes();
     else if (page == NavPage::Folder)
         open_folder(folder_id_);
 }
@@ -371,10 +382,14 @@ void LibraryPagesController::fetch_snapshot_page(
             if (generation != view_for(kind).generation)
                 return;
 
-            const std::size_t received = snapshot.playlists.size() + snapshot.folders.size();
+            const std::size_t received =
+                snapshot.playlists.size() + snapshot.mixes.size() + snapshot.folders.size();
             accumulated->playlists.insert(accumulated->playlists.end(),
                                           std::make_move_iterator(snapshot.playlists.begin()),
                                           std::make_move_iterator(snapshot.playlists.end()));
+            accumulated->mixes.insert(accumulated->mixes.end(),
+                                      std::make_move_iterator(snapshot.mixes.begin()),
+                                      std::make_move_iterator(snapshot.mixes.end()));
             accumulated->folders.insert(accumulated->folders.end(),
                                         std::make_move_iterator(snapshot.folders.begin()),
                                         std::make_move_iterator(snapshot.folders.end()));
@@ -392,7 +407,8 @@ void LibraryPagesController::fetch_snapshot_page(
             if (generation != view_for(kind).generation)
                 return;
 
-            if (!accumulated->playlists.empty() || !accumulated->folders.empty()) {
+            if (!accumulated->playlists.empty() || !accumulated->mixes.empty()
+                || !accumulated->folders.empty()) {
                 apply_snapshot(kind, std::move(*accumulated));
                 return;
             }
@@ -411,6 +427,28 @@ void LibraryPagesController::fetch_snapshot_page(
 
 void LibraryPagesController::apply_snapshot(ViewKind kind, tidal::LibrarySnapshot snapshot)
 {
+    if (kind == ViewKind::mixes) {
+        std::vector<tidal::MediaCard> mix_cards;
+        mix_cards.reserve(snapshot.mixes.size());
+        for (const auto &mix : snapshot.mixes) {
+            tidal::MediaCard card;
+            card.id       = mix.id;
+            card.title    = mix.title;
+            card.subtitle = mix.description;
+            card.cover    = mix.cover;
+            card.added_at = mix.added_at;
+            card.updated_at = mix.last_modified_at;
+            card.kind = tidal::MediaCardKind::mix;
+            mix_cards.push_back(std::move(card));
+        }
+
+        view_for(kind).all = std::move(mix_cards);
+        view_for(kind).order_dirty = true;
+        view_for(kind).loaded = true;
+        publish_cards(kind);
+        return;
+    }
+
     std::vector<tidal::MediaCard> cards;
     cards.reserve(snapshot.folders.size() + snapshot.playlists.size());
     for (const auto &folder : snapshot.folders) {

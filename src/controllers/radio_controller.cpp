@@ -18,9 +18,9 @@ constexpr int k_mix_cover_size = 640;
 
 } // namespace
 
-RadioController::RadioController(tidal::TidalClient &client, CoverLoader &covers,
-                                 slint::ComponentHandle<AppWindow> window)
-    : client_(client), covers_(covers), window_(std::move(window))
+RadioController::RadioController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
+                                 CoverLoader &covers, slint::ComponentHandle<AppWindow> window)
+    : client_(client), favorites_(favorites), covers_(covers), window_(std::move(window))
 {
 }
 
@@ -46,7 +46,12 @@ std::string RadioController::artist_radio_param(const slint::SharedString &artis
 void RadioController::open(const std::string &param)
 {
     if (param.starts_with("a:")) {
-        seed_ = Seed{true, param.substr(2), 0};
+        seed_ = Seed{true, false, param.substr(2), 0};
+    } else if (param.starts_with("m:")) {
+        const std::string mix_id = param.substr(2);
+        if (mix_id.empty())
+            return;
+        seed_ = Seed{false, true, mix_id, 0};
     } else if (param.starts_with("t:")) {
         const std::string_view rest = std::string_view{param}.substr(2);
         const auto split = rest.find(':');
@@ -54,7 +59,7 @@ void RadioController::open(const std::string &param)
             return;
         int fallback_artist_id = 0;
         std::from_chars(rest.data() + split + 1, rest.data() + rest.size(), fallback_artist_id);
-        seed_ = Seed{false, std::string{rest.substr(0, split)}, fallback_artist_id};
+        seed_ = Seed{false, false, std::string{rest.substr(0, split)}, fallback_artist_id};
     } else {
         return;
     }
@@ -77,6 +82,11 @@ void RadioController::start_load()
     view.set_loading(true);
     window_->global<Navigation>().set_page(NavPage::Radio);
 
+    if (seed_->mix) {
+        load_mix(seed_->id, generation);
+        return;
+    }
+
     tidal::fetch_radio_mix(
         client_, seed_->artist, seed_->id, seed_->fallback_artist_id,
         [this, generation](const std::string &mix_id) { load_mix(mix_id, generation); },
@@ -90,6 +100,7 @@ void RadioController::load_mix(const std::string &mix_id, std::uint64_t generati
 
     auto &view = window_->global<RadioView>();
     view.set_mix_id(slint::SharedString{mix_id});
+    refresh_favorite();
     const auto model = std::make_shared<slint::VectorModel<Song>>();
     view.set_songs(model);
     const auto duration = std::make_shared<int>(0);
@@ -147,6 +158,15 @@ void RadioController::load_items_page(const std::string &mix_id, std::string cur
                 load_items_page(mix_id, std::move(page.next_cursor), generation, model, duration);
         },
         [this, generation](const tidal::Error &error) { fail(error, generation); });
+}
+
+void RadioController::refresh_favorite()
+{
+    auto &view = window_->global<RadioView>();
+    const std::string_view mix_id = view.get_mix_id();
+    if (mix_id.empty())
+        return;
+    view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::playlist, mix_id));
 }
 
 void RadioController::fail(const tidal::Error &error, std::uint64_t generation)

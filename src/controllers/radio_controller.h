@@ -4,6 +4,7 @@
 
 #include "controllers/cover_loader.h"
 #include "core/tidal/client.h"
+#include "core/tidal/favorites.h"
 
 #include <cstdint>
 #include <memory>
@@ -14,17 +15,19 @@ namespace slidal {
 
 class RadioController {
 public:
-    RadioController(tidal::TidalClient &client, CoverLoader &covers,
-                    slint::ComponentHandle<AppWindow> window);
+    RadioController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
+                    CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     [[nodiscard]] static std::string track_radio_param(const Song &song);
     [[nodiscard]] static std::string artist_radio_param(const slint::SharedString &artist_id);
     void open(const std::string &param);
     void retry();
+    void refresh_favorite();
 
 private:
     struct Seed {
         bool artist{false};
+        bool mix{false};
         std::string id;
         int fallback_artist_id{0};
     };
@@ -37,6 +40,7 @@ private:
     void fail(const tidal::Error &error, std::uint64_t generation);
 
     tidal::TidalClient &client_;
+    tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
     slint::ComponentHandle<AppWindow> window_;
     std::optional<Seed> seed_;

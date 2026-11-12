@@ -269,7 +269,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       artists_(client_, favorites_, covers_, window_),
       search_(client_, favorites_, covers_, recent_store_, window_),
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
-      radio_(client_, covers_, window_),
+      radio_(client_, favorites_, covers_, window_),
       lyrics_(client_, window_),
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Home),
       explore_(client_, covers_, window_, "HOME_FREE", NavPage::Explore),
@@ -338,6 +338,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
         case MediaKind::Playlist: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
         case MediaKind::Folder: open_entry({NavEntry::Folder, std::string{id}}, true); break;
+        case MediaKind::Mix:
+            open_entry({NavEntry::Radio, "m:" + std::string{id}}, true);
+            break;
         case MediaKind::Video: play_video_and_open(std::string{id}); break;
         case MediaKind::Track:
         case MediaKind::None: break;
@@ -470,6 +473,11 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                           std::string{window_->global<PlaylistView>().get_playlist_id()},
                           favorite_done());
     });
+    library_view.on_toggle_radio_favorite([this] {
+        favorites_.toggle(tidal::fav_kind::playlist,
+                          std::string{window_->global<RadioView>().get_mix_id()},
+                          favorite_done());
+    });
     window_->global<PlaylistView>().on_sort_tracks(
         [this](SongSort column, bool ascending) { library_.sort_tracks(column, ascending); });
     window_->global<LibraryTracksView>().on_sort_tracks(
@@ -507,6 +515,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 break;
             case tidal::fav_kind::playlist:
                 library_.set_playlist_favorite(id, favorite);
+                if (std::string_view{window_->global<RadioView>().get_mix_id()} == id)
+                    window_->global<RadioView>().set_is_favorite(favorite);
                 break;
             }
         });
@@ -519,6 +529,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             library_.refresh_favorites();
             library_pages_.refresh_favorites();
             player_.refresh_favorite();
+            radio_.refresh_favorite();
         });
     favorites_.set_on_hydrate_failed(
         [this](const tidal::Error &error) { notify_favorite_error(error); });

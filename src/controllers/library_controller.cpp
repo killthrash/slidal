@@ -118,10 +118,14 @@ void LibraryController::fetch_library_page(std::uint64_t generation, std::string
             if (generation != library_generation_)
                 return;
 
-            const std::size_t received = snapshot.playlists.size() + snapshot.folders.size();
+            const std::size_t received =
+                snapshot.playlists.size() + snapshot.mixes.size() + snapshot.folders.size();
             accumulated->playlists.insert(accumulated->playlists.end(),
                                           std::make_move_iterator(snapshot.playlists.begin()),
                                           std::make_move_iterator(snapshot.playlists.end()));
+            accumulated->mixes.insert(accumulated->mixes.end(),
+                                      std::make_move_iterator(snapshot.mixes.begin()),
+                                      std::make_move_iterator(snapshot.mixes.end()));
             accumulated->folders.insert(accumulated->folders.end(),
                                         std::make_move_iterator(snapshot.folders.begin()),
                                         std::make_move_iterator(snapshot.folders.end()));
@@ -138,7 +142,8 @@ void LibraryController::fetch_library_page(std::uint64_t generation, std::string
             if (generation != library_generation_)
                 return;
 
-            if (!accumulated->playlists.empty() || !accumulated->folders.empty()) {
+            if (!accumulated->playlists.empty() || !accumulated->mixes.empty()
+                || !accumulated->folders.empty()) {
                 apply(std::move(*accumulated));
                 return;
             }

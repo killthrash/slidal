@@ -34,9 +34,9 @@ import { VideoPage } from "pages/video-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
 import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
-import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, FolderPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
+import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, FolderPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -323,6 +323,7 @@ export component AppWindow inherits Window {
                         page: NavPage.radio;
 
                         retry => { Navigation.retry-radio(); }
+                        share(url) => { root.share-url(url); }
                     }
 
                     search-page := SearchResultsPage {
@@ -432,6 +433,29 @@ export component AppWindow inherits Window {
                             ConfirmDialog.destructive = true;
                             ConfirmDialog.visible = true;
                         }
+                    }
+
+                    library-mixes-page := LibraryCollectionPage {
+                        page: NavPage.library-mixes;
+                        page-title: "Mixes & Radio";
+                        empty-text: "No mixes saved yet.";
+                        filter-placeholder: "Search in mixes…";
+                        cards: LibraryMixesView.cards;
+                        filter-text <=> LibraryMixesView.filter;
+                        is-loading: LibraryMixesView.loading;
+                        load-error: LibraryMixesView.error;
+                        sort-options: root.playlist-sort-options;
+                        sort-field: LibraryMixesView.sort-field;
+                        sort-ascending: LibraryMixesView.sort-ascending;
+                        sort-disabled: LibraryMixesView.loading;
+
+                        filter-changed(text) => { LibraryMixesView.filter-changed(text); }
+                        sort-requested(field) => { LibraryMixesView.sort-requested(field); }
+                        play-card(id, title, shuffled) => {
+                            root.play-playlist-card(id, title, shuffled);
+                        }
+                        queue-card(id, title) => { root.queue-playlist-card(id, title); }
+                        copy-card-link(id) => { root.share-url("https://tidal.com/mix/" + id); }
                     }
 
                     folder-page := LibraryCollectionPage {

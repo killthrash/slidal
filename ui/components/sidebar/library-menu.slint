@@ -16,6 +16,7 @@ export component LibraryMenu inherits PopupPanel {
 
     private property <bool> hovered:
         panel-touch.has-hover
+        || mixes-item.has-hover
         || playlists-item.has-hover
         || albums-item.has-hover || tracks-item.has-hover
         || profiles-item.has-hover || videos-item.has-hover;
@@ -95,6 +96,16 @@ export component LibraryMenu inherits PopupPanel {
         menu-layout := VerticalLayout {
             padding: Theme.spacing-sm;
             spacing: Theme.spacing-xs;
+
+            mixes-item := MenuItem {
+                text: "Mixes & Radio";
+                icon-commands: Icons.mixes-radio;
+                icon-viewbox: 640;
+                clicked => {
+                    root.dismiss();
+                    root.selected(LibrarySection.mixes);
+                }
+            }
 
             playlists-item := MenuItem {
                 text: "Playlists";

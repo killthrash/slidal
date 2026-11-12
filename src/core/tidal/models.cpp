@@ -429,7 +429,10 @@ std::optional<LibrarySnapshot> parse_library(simdjson::dom::element root)
             Playlist playlist   = Playlist::from_v2(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta"))
                 playlist.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
-            snapshot.playlists.push_back(std::move(playlist));
+            if (playlist.playlist_type == "MIX")
+                snapshot.mixes.push_back(std::move(playlist));
+            else
+                snapshot.playlists.push_back(std::move(playlist));
         } else if (type == "userCollectionFolders") {
             if (const auto resource = resolve(included, type, id)) {
                 Folder folder = Folder::from_v2(*resource, included);
