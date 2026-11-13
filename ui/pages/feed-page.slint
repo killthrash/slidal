@@ -3,11 +3,10 @@ import { ArtistRef, HomeModuleRef, HomeRowRef } from "../models/index.slint";
 import { MediaKind, PlaybackContext } from "../enums/index.slint";
 import { Layout, Navigation, Player } from "../states/index.slint";
 import { ModuleFeed } from "../components/feed/module-feed.slint";
-import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { ScrollArea } from "../components/primitives/list-view.slint";
 
-export component FeedPage inherits PageSurface {
+export component FeedPage inherits Rectangle {
     in property <[HomeModuleRef]> modules: [];
     in property <bool> is-loading: false;
     in property <string> load-error: "";
@@ -30,7 +29,7 @@ export component FeedPage inherits PageSurface {
             min-height: self.preferred-height;
             padding-left: Theme.spacing-xl;
             padding-right: Theme.spacing-xl;
-            padding-top: Theme.spacing-xl;
+            padding-top: Theme.spacing-sm;
             spacing: 0;
             alignment: start;
 

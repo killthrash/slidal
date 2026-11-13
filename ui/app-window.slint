@@ -19,9 +19,7 @@ import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
 import { NotificationToast } from "components/overlays/notification-toast.slint";
 import { LoginOverlay } from "components/overlays/login-overlay.slint";
 import { PlaylistPage } from "pages/playlist-page.slint";
-import { HomePage } from "pages/home-page.slint";
-import { ExplorePage } from "pages/explore-page.slint";
-import { UploadsPage } from "pages/uploads-page.slint";
+import { MusicPage } from "pages/music-page.slint";
 import { AlbumPage } from "pages/album-page.slint";
 import { ArtistPage } from "pages/artist-page.slint";
 import { RadioPage } from "pages/radio-page.slint";
@@ -33,10 +31,10 @@ import { SettingsPage } from "pages/settings-page.slint";
 import { VideoPage } from "pages/video-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
-import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
-import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, FolderPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, SidebarState, SettingsView } from "states/index.slint";
+import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, MusicTab, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
+import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, FolderPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, MusicView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, NavPage, NavTransition, LibrarySection, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
+export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, NavPage, NavTransition, LibrarySection, MusicTab, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, MusicView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -85,6 +83,7 @@ export component AppWindow inherits Window {
     callback logout();
     callback share-url(string);
     callback activate-section(SidebarSection);
+    callback music-tab-selected(MusicTab);
     callback search-requested(string);
     callback search-cleared();
     callback search-hit(MediaKind, string);
@@ -263,16 +262,10 @@ export component AppWindow inherits Window {
                         }
                     ]
 
-                    home-page := HomePage {
-                        page: NavPage.home;
-                    }
+                    music-page := MusicPage {
+                        page: NavPage.music;
 
-                    explore-page := ExplorePage {
-                        page: NavPage.explore;
-                    }
-
-                    uploads-page := UploadsPage {
-                        page: NavPage.uploads;
+                        tab-selected(tab) => { root.music-tab-selected(tab); }
                     }
 
                     playlist-page := PlaylistPage {

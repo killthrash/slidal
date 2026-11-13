@@ -2,7 +2,7 @@ import { LibrarySection, MediaKind, NavPage, NavTransition } from "../enums/inde
 import { Song } from "../models/index.slint";
 
 export global Navigation {
-    in-out property <NavPage> page: NavPage.home;
+    in-out property <NavPage> page: NavPage.music;
     in-out property <bool> can-go-back: false;
     in-out property <bool> can-go-forward: false;
     in-out property <NavTransition> transition: NavTransition.refresh;

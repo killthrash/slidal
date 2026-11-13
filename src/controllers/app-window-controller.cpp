@@ -272,9 +272,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       radio_(client_, favorites_, covers_, window_),
       lyrics_(client_, window_),
       mixes_(client_, covers_),
-      home_(client_, covers_, window_, "HOME_STATIC", NavPage::Home),
-      explore_(client_, covers_, window_, "HOME_FREE", NavPage::Explore),
-      uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Uploads),
+      home_(client_, covers_, window_, "HOME_STATIC", NavPage::Music),
+      explore_(client_, covers_, window_, "HOME_FREE", NavPage::Music),
+      uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Music),
       settings_(settings_store_, player_, window_)
 {
     apply_window_chrome();
@@ -307,11 +307,14 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->on_share_url([](const slint::SharedString &url) { copy_text_to_clipboard(url); });
     window_->on_activate_section([this](SidebarSection section) {
         switch (section) {
-        case SidebarSection::Music: open_entry({NavEntry::Home}, true); break;
-        case SidebarSection::Explore: open_entry({NavEntry::Explore}, true); break;
-        case SidebarSection::Uploads: open_entry({NavEntry::Uploads}, true); break;
+        case SidebarSection::Music:
+            open_entry({NavEntry::Music, {}, window_->global<MusicView>().get_tab()}, true);
+            break;
         case SidebarSection::Settings: open_entry({NavEntry::Settings}, true); break;
         }
+    });
+    window_->on_music_tab_selected([this](MusicTab tab) {
+        open_entry({NavEntry::Music, {}, tab}, true);
     });
     auto &nav = window_->global<Navigation>();
     nav.on_open_album([this](int album_id) {
@@ -352,7 +355,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             open_entry({NavEntry::Search, std::string{query}}, true);
         });
     nav.on_open_library([this](LibrarySection section) {
-        open_entry({NavEntry::LibraryCollection, {}, section}, true);
+        open_entry({NavEntry::LibraryCollection, {}, MusicTab::Home, section}, true);
     });
     nav.on_open_playlist([this](const slint::SharedString &id) {
         open_entry({NavEntry::Playlist, std::string{id}}, true);
@@ -625,16 +628,16 @@ void AppWindowController::restore_session()
             if (authenticated) {
                 library_.refresh();
                 favorites_.hydrate();
-                open_home();
+                open_music();
             } else if (!error.empty()) {
                 window_->global<Notifier>().invoke_show(slint::SharedString{error});
             }
         });
 }
 
-void AppWindowController::open_home()
+void AppWindowController::open_music()
 {
-    open_entry({NavEntry::Home}, true);
+    open_entry({NavEntry::Music, {}, MusicTab::Home}, true);
 }
 
 void AppWindowController::sign_in()
@@ -685,7 +688,7 @@ void AppWindowController::sign_in()
                                               if (authenticated) {
                                                   library_.refresh();
                                                   favorites_.hydrate();
-                                                  open_home();
+                                                  open_music();
                                               }
                                           });
                                   });
@@ -769,7 +772,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
         if (entry.kind != NavEntry::Search && history_cursor_ >= 0) {
             const NavEntry &current_entry = history_[static_cast<size_t>(history_cursor_)];
             if (current_entry.kind == entry.kind && current_entry.str_param == entry.str_param
-                && current_entry.section == entry.section)
+                && current_entry.tab == entry.tab && current_entry.section == entry.section)
                 return;
         }
 
@@ -804,15 +807,20 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
     navigation.set_tick(navigation.get_tick() + 1);
 
     switch (entry.kind) {
-    case NavEntry::Home:
-        home_.open();
-        mixes_.load([this] { home_.set_prefix(mixes_.modules()); });
-        break;
-    case NavEntry::Explore:
-        explore_.open();
-        break;
-    case NavEntry::Uploads:
-        uploads_.open();
+    case NavEntry::Music:
+        window_->global<MusicView>().set_tab(entry.tab);
+        switch (entry.tab) {
+        case MusicTab::Home:
+            home_.open();
+            mixes_.load([this] { home_.set_prefix(mixes_.modules()); });
+            break;
+        case MusicTab::Explore:
+            explore_.open();
+            break;
+        case MusicTab::Uploads:
+            uploads_.open();
+            break;
+        }
         break;
     case NavEntry::Album:
         albums_.open(entry.str_param);
@@ -881,10 +889,10 @@ void AppWindowController::forget_playlist(const slint::SharedString &id)
         return entry.kind == NavEntry::Playlist
             && std::string_view(entry.str_param) == playlist_id;
     });
-    if (!history_.empty() && history_.back().kind == NavEntry::Home)
+    if (!history_.empty() && history_.back().kind == NavEntry::Music)
         history_.pop_back();
     history_cursor_ = static_cast<int>(history_.size()) - 1;
-    open_entry({NavEntry::Home}, true);
+    open_entry({NavEntry::Music, {}, MusicTab::Home}, true);
 }
 
 void AppWindowController::sign_out()
@@ -913,7 +921,7 @@ void AppWindowController::sign_out()
     window_->global<Navigation>().set_transition(NavTransition::Refresh);
     window_->global<Navigation>().set_armed(false);
     window_->global<Navigation>().set_tick(window_->global<Navigation>().get_tick() + 1);
-    window_->global<Navigation>().set_page(NavPage::Home);
+    window_->global<Navigation>().set_page(NavPage::Music);
     window_->global<Navigation>().set_can_go_back(false);
     window_->global<Navigation>().set_can_go_forward(false);
     window_->set_is_logged_in(false);

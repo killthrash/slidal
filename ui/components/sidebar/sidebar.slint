@@ -71,32 +71,10 @@ export component Sidebar inherits Rectangle {
             title: "Music";
             icon-commands: Icons.music-note;
             compact: root.collapsed;
-            is-selected: Navigation.page == NavPage.home;
+            is-selected: Navigation.page == NavPage.music;
             activated => {
                 SideRail.dismiss();
                 root.activate-section(SidebarSection.music);
-            }
-        }
-
-        SideRow {
-            title: "Explore";
-            icon-commands: Icons.explore;
-            compact: root.collapsed;
-            is-selected: Navigation.page == NavPage.explore;
-            activated => {
-                SideRail.dismiss();
-                root.activate-section(SidebarSection.explore);
-            }
-        }
-
-        SideRow {
-            title: "Uploads";
-            icon-commands: Icons.uploads;
-            compact: root.collapsed;
-            is-selected: Navigation.page == NavPage.uploads;
-            activated => {
-                SideRail.dismiss();
-                root.activate-section(SidebarSection.uploads);
             }
         }
 

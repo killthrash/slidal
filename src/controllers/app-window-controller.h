@@ -42,9 +42,7 @@ public:
 private:
     struct NavEntry {
         enum Kind {
-            Home,
-            Explore,
-            Uploads,
+            Music,
             Album,
             Artist,
             ArtistTopTracks,
@@ -56,8 +54,9 @@ private:
             Settings,
             Video,
         };
-        Kind kind{Home};
+        Kind kind{Music};
         std::string str_param;
+        MusicTab tab{MusicTab::Home};
         LibrarySection section{LibrarySection::Tracks};
     };
 
@@ -66,7 +65,7 @@ private:
     void activate_window();
     void restore_window_geometry();
     void save_window_geometry();
-    void open_home();
+    void open_music();
     void sign_in();
     void open_profile();
     void sign_out();
