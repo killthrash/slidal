@@ -1,4 +1,4 @@
-# slidal
+# Slidal
 
 A native TIDAL desktop client built with C++20 and [Slint](https://slint.dev) for the UI, with a custom audio pipeline on top of [miniaudio](https://miniaud.io).
 
@@ -11,6 +11,10 @@ A native TIDAL desktop client built with C++20 and [Slint](https://slint.dev) fo
 - Queue with playback history
 - HiFi and HiRes playback: DASH streaming, fMP4 demuxing, AAC and FLAC decoding, gapless-friendly buffer management
 - OAuth login through the system browser, tokens stored in the OS credential store
+
+## Discord Rich Presence
+
+Slidal has no built-in Discord status, and we plan to keep it that way. [Music Presence](https://github.com/ungive/discord-music-presence) shows what you play on Discord and works with Slidal out of the box. It supports Windows, macOS, and Linux. Install it once and any player you use gets a presence, not just this one.
 
 ## Platform support
 

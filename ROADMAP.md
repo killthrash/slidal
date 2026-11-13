@@ -86,7 +86,6 @@ Priority legend:
 - [ ] [P1] Check for updates (Ctrl+U in official)
 - [X] [P1] Clear cache UI (cover cache dir exists, no purge)
 - [ ] [P1] App logs / diagnostics surface (official: Help → Troubleshooting → email logs)
-- [ ] [EXC] Discord Rich Presence: Music Presence (3.6k★) exists for this gap; an SMTC-based approach needs no Tidal API
 - [ ] [EXC] Last.fm / ListenBrainz scrobbling: official's is widely reported broken; slidal's would work
 - [ ] [EXC] Toast/notification settings (official desktop notifications are unstoppable)
 
@@ -104,6 +103,7 @@ Priority legend:
 - Dolby Atmos playback: not on official desktop; badge-only is correct
 - Local file playback: official doesn't support it either
 - Sleep timer parity note: moved up as an exceed feature instead
+- Discord Rich Presence: [Music Presence](https://github.com/ungive/discord-music-presence) (3.6k★) already does this. It reads the Windows media session (SMTC) that slidal publishes, so it works with no Tidal API calls and no Discord pipe client in our codebase. Decision made 2026-11-14 after evaluating native RPC; see README for the user-facing note.
 
 ## Backlog (revisit later, not now)
 
