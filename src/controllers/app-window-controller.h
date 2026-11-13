@@ -9,6 +9,7 @@
 #include "controllers/library_controller.h"
 #include "controllers/library_pages_controller.h"
 #include "controllers/lyrics_controller.h"
+#include "controllers/personal_mixes_loader.h"
 #include "controllers/player_controller.h"
 #include "controllers/playlist_controller.h"
 #include "controllers/radio_controller.h"
@@ -98,6 +99,7 @@ private:
     PlayerController player_;
     RadioController radio_;
     LyricsController lyrics_;
+    PersonalMixesLoader mixes_;
     FeedController<HomeView> home_;
     FeedController<ExploreView> explore_;
     FeedController<UploadsView> uploads_;

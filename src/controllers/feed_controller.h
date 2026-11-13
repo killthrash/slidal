@@ -35,6 +35,14 @@ public:
                    [this](slint::SharedString error) { fail(std::move(error)); });
     }
 
+    // Rows prepended above the feed modules (home personal mixes).
+    void set_prefix(std::shared_ptr<slint::Model<HomeModuleRef>> prefix)
+    {
+        prefix_ = std::move(prefix);
+        if (last_feed_)
+            publish(last_feed_);
+    }
+
     void clear()
     {
         feed_.clear();
@@ -53,8 +61,21 @@ private:
 
     void publish(std::shared_ptr<slint::Model<HomeModuleRef>> modules)
     {
+        last_feed_ = modules;
+
+        std::shared_ptr<slint::Model<HomeModuleRef>> combined = modules;
+        if (prefix_ && prefix_->row_count() > 0) {
+            std::vector<HomeModuleRef> rows;
+            rows.reserve(prefix_->row_count() + modules->row_count());
+            for (std::size_t i = 0; i < prefix_->row_count(); ++i)
+                rows.push_back(prefix_->row_data(i).value());
+            for (std::size_t i = 0; i < modules->row_count(); ++i)
+                rows.push_back(modules->row_data(i).value());
+            combined = std::make_shared<slint::VectorModel<HomeModuleRef>>(std::move(rows));
+        }
+
         auto &view = window_->global<View>();
-        view.set_modules(std::move(modules));
+        view.set_modules(std::move(combined));
         view.set_loading(false);
         view.set_error(slint::SharedString{});
     }
@@ -76,6 +97,8 @@ private:
     DynamicFeedLoader feed_;
     slint::ComponentHandle<AppWindow> window_;
     NavPage page_;
+    std::shared_ptr<slint::Model<HomeModuleRef>> prefix_;
+    std::shared_ptr<slint::Model<HomeModuleRef>> last_feed_;
 };
 
 } // namespace slidal

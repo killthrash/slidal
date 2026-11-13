@@ -35,6 +35,7 @@ add_executable(slidal WIN32
     src/core/image/image_store.cpp
     src/controllers/cover_loader.cpp
     src/controllers/dynamic_feed_loader.cpp
+    src/controllers/personal_mixes_loader.cpp
     src/controllers/library_controller.cpp
     src/controllers/library_pages_controller.cpp
     src/controllers/album_controller.cpp

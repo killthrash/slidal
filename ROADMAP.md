@@ -13,10 +13,8 @@ Priority legend:
 
 - [X] [P0] Track radio: "Go to track radio" opens the radio/mix page (`tracks/{id}/relationships/radio` returns the TRACK_MIX playlist; tracks without a generated mix fall back to the artist's mix)
 - [X] [P0] Artist radio: radio action on artist page opens the mix page (`artists/{id}/relationships/radio` returns the ARTIST_MIX playlist)
-- [X] [P0] Autoplay: keep playing similar tracks when queue ends (radio rels can seed); official has a settings toggle
-- [ ] [P0] My Mix: up to 8 personal mixes on Home + Collection (`userDailyMixes/{id}`)
-- [ ] [P0] My New Arrivals / Discovery mix: new releases from followed artists (`userDiscoveryMixes`, `userNewReleaseMixes`)
-- [ ] [P0] My Video Mix: personalized video shelf (recommendation blocks)
+- [=] [P0] Autoplay: keep playing similar tracks when queue ends (radio rels can seed); official has a settings toggle (implementation to revisit)
+- [X] [P0] My Mix + New Arrivals/Discovery: one "Custom Mixes" shelf on Home, discovery/new-release mixes first, then My Mix 1..8 (`userDailyMixes/me`, `userDiscoveryMixes/me`, `userNewReleaseMixes/me` → playlists, open via `m:{id}` radio page; shelf title hardcoded — no server-side string exists)
 - [ ] [EXC] True/smart shuffle: official shuffle repeats the same 3–4 songs; community asks yearly
 - [ ] [P2] New-release notifications for followed artists (no API endpoint; feed-based only)
 
@@ -106,3 +104,8 @@ Priority legend:
 - Dolby Atmos playback: not on official desktop; badge-only is correct
 - Local file playback: official doesn't support it either
 - Sleep timer parity note: moved up as an exceed feature instead
+
+## Backlog (revisit later, not now)
+
+- My Video Mix [P0]: probed and shelved on 2026-11-13. Video mixes don't behave like audio mixes: `playlists/{id}/relationships/items` 404s on them; items live only at v1 `mixes/{id}/items` (one page, videos as `items[].item`). The shelf itself comes from v1 `pages/videos`, module type `MIX_LIST`, title "Custom mixes" (server-side string), 8 `VIDEO_DAILY_MIX` entries with ready image URLs. `userRecommendationBlocks` is a blocklist, not a feed. Ship shape: parse the MIX_LIST module, keep audio mix cards kind `Mix`, add a v2→v1 items fallback in `RadioController` (video rows already play through the player's video path).
+

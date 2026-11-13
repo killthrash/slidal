@@ -60,6 +60,21 @@ inline Route user_artists()
     return {openapi_base, "userCollectionArtists/me/relationships/items", jsonapi_accept, true};
 }
 
+    inline Route user_daily_mixes()
+    {
+        return {openapi_base, "userDailyMixes/me/relationships/items", jsonapi_accept, true};
+    }
+
+    inline Route user_discovery_mixes()
+    {
+        return {openapi_base, "userDiscoveryMixes/me/relationships/items", jsonapi_accept, true};
+    }
+
+    inline Route user_new_release_mixes()
+    {
+        return {openapi_base, "userNewReleaseMixes/me/relationships/items", jsonapi_accept, true};
+    }
+
     inline Route me_user()
     {
         return {openapi_base, "users/me", jsonapi_accept, true};

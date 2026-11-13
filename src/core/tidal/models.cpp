@@ -511,6 +511,25 @@ std::optional<std::string> parse_radio_playlist_id(simdjson::dom::element root)
     return id;
 }
 
+std::optional<std::vector<std::string>> parse_playlist_ids(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const auto data = json::array(root, "data");
+    if (!data)
+        return std::nullopt;
+
+    std::vector<std::string> ids;
+    for (auto entry : *data)
+        if (json::str(entry, "type") == "playlists") {
+            const std::string id = json::str(entry, "id");
+            if (!id.empty())
+                ids.push_back(id);
+        }
+    return ids;
+}
+
 std::optional<PlaylistItemsAddResult> parse_playlist_items_add(simdjson::dom::element root)
 {
     if (!root.is_object())

@@ -271,6 +271,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
       radio_(client_, favorites_, covers_, window_),
       lyrics_(client_, window_),
+      mixes_(client_, covers_),
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Home),
       explore_(client_, covers_, window_, "HOME_FREE", NavPage::Explore),
       uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Uploads),
@@ -805,6 +806,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
     switch (entry.kind) {
     case NavEntry::Home:
         home_.open();
+        mixes_.load([this] { home_.set_prefix(mixes_.modules()); });
         break;
     case NavEntry::Explore:
         explore_.open();
@@ -901,6 +903,8 @@ void AppWindowController::sign_out()
     artists_.clear();
     search_.clear();
     lyrics_.reset();
+    mixes_.clear();
+    home_.set_prefix(nullptr);
     home_.clear();
     explore_.clear();
     uploads_.clear();
