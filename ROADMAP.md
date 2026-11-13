@@ -13,8 +13,8 @@ Priority legend:
 
 - [X] [P0] Track radio: "Go to track radio" opens the radio/mix page (`tracks/{id}/relationships/radio` returns the TRACK_MIX playlist; tracks without a generated mix fall back to the artist's mix)
 - [X] [P0] Artist radio: radio action on artist page opens the mix page (`artists/{id}/relationships/radio` returns the ARTIST_MIX playlist)
-- [=] [P0] Autoplay: keep playing similar tracks when queue ends (radio rels can seed); official has a settings toggle (implementation to revisit)
-- [X] [P0] My Mix + New Arrivals/Discovery: one "Custom Mixes" shelf on Home, discovery/new-release mixes first, then My Mix 1..8 (`userDailyMixes/me`, `userDiscoveryMixes/me`, `userNewReleaseMixes/me` → playlists, open via `m:{id}` radio page; shelf title hardcoded — no server-side string exists)
+- [=] [P0] Autoplay: keep playing similar tracks when queue ends (radio rels can seed); official has a settings toggle (implementation TBD)
+- [X] [P0] My Mix + New Arrivals/Discovery: one "Custom Mixes" shelf on Home, discovery/new-release mixes first, then My Mix 1..8 (`userDailyMixes/me`, `userDiscoveryMixes/me`, `userNewReleaseMixes/me` → playlists, open via `m:{id}` radio page; shelf title hardcoded, no server-side string exists)
 - [X] [EXC] True/smart shuffle: official shuffle repeats the same 3–4 songs; community asks yearly (seeded random + artist-gap interleave with feasible-gap fallback ladder, best-of-3 freshness scoring against session history; also fixes #3 shuffle button always playing track #1)
 - [ ] [P2] New-release notifications for followed artists (no API endpoint; feed-based only)
 
@@ -28,7 +28,7 @@ Priority legend:
 - [ ] [EXC] Built-in EQ (parametric, even basic): the oldest standing community audio request; official never shipped one
 - [ ] [EXC] Crossfade with slider 0–12s + a real OFF toggle (official ships it but users can't reliably disable it)
 - [ ] [EXC] Sleep timer (official added it ~2025, mobile-first only)
-- [ ] [EXC] Perceptual/logarithmic volume curve ("too loud at 1% on Windows" complaints)
+- [X] [EXC] Perceptual/logarithmic volume curve ("too loud at 1% on Windows" complaints): dB curve, −60 dB floor, 0.6 dB/step via `perceptual_volume()` in PlayerController. Stored value stays linear 0–100, curve applies only at the engine boundary, audio and video engines both. Official client is linear, which is why the complaint exists.
 - [ ] [EXC] Queue reorder: drag & drop in queue panel (official: clunky drag; slidal: remove-only)
 - [ ] [P0] Playlist track reorder: needs drag & drop infra in Slint lists (no DnD anywhere in ui/ today)
 - [ ] [P0] Mini player / compact mode: resizable floating player with art, transport, seek, lyrics (possibly something to skip, never ever saw someone use this for more than 5 minutes)
@@ -37,7 +37,7 @@ Priority legend:
 ## Context Menus (item-by-item)
 
 - [X] [P0] Track context menu: "Go to track radio" item
-- [ ] [P0] Track context menu: "Add to My Collection" (favorite) — menu has no favorite on album/artist/search/feed rows
+- [ ] [P0] Track context menu: "Add to My Collection" (favorite); menu has no favorite on album/artist/search/feed rows
 - [ ] [P1] Track context menu: plain "Play" item
 - [X] [P1] Artist page: Radio button next to Play/Shuffle
 - [ ] [P1] Album/artist card context menus (right-click / "…" on cards: share, favorite, radio family)
@@ -96,7 +96,7 @@ Priority legend:
 - [X] [P1] Autoplay toggle (lands with Autoplay feature)
 - [ ] [P1] Normalization toggle + output device section (land with their features)
 - [ ] [P2] Theme editor (5 themes exist; tidal-hifi and SONE both ship editors)
-- [ ] [P2] Reduce-motion user toggle (`Theme.reduce-motion` flag exists, no UI; stub - possibly solved with Slint 1.19 automatically)
+- [ ] [P2] Reduce-motion user toggle (`Theme.reduce-motion` flag exists, no UI; stub; Slint 1.19 may solve it automatically)
 
 ## Explicitly Out of Scope (correct to skip: do not implement)
 
