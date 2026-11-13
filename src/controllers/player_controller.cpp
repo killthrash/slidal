@@ -336,6 +336,11 @@ int freshness_penalty(const std::vector<Track> &order,
     return penalty;
 }
 
+float perceptual_volume(int percent)
+{
+    return std::pow(10.0f, (std::clamp(percent, 0, 100) - 100) * 0.03f);
+}
+
 } // namespace
 
 PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
@@ -400,9 +405,9 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         {
             muted_ = !muted_;
             if (video_active_)
-                video_engine_.set_muted(muted_);
+                video_engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
             else
-                engine_.set_volume(muted_ ? 0.0f : volume_ / 100.0f);
+                engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
             window_->global<Player>().set_is_muted(muted_);
         });
     player.on_seek(
@@ -428,9 +433,9 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         {
             volume_ = volume;
             if (video_active_)
-                video_engine_.set_volume(muted_ ? 0 : volume);
+                video_engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume));
             else
-                engine_.set_volume(muted_ ? 0.0f : volume / 100.0f);
+                engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume));
             settings_timer_.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(400),
                                   [this] { settings_.set_volume(volume_); });
         });
@@ -496,7 +501,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             sync_history_model();
         });
 
-    engine_.set_volume(volume_ / 100.0f);
+    engine_.set_volume(perceptual_volume(volume_));
     engine_.set_on_finished([this] { on_finished(); });
     engine_.set_on_advanced([this] { on_advanced(); });
     engine_.set_on_error(
@@ -1719,7 +1724,7 @@ void PlayerController::on_video_manifest(const std::string &video_id, std::strin
                 fail_video(video_engine_.error());
                 return;
             }
-            video_engine_.set_volume(muted_ ? 0 : volume_);
+            video_engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
             video_frame_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(33),
                                      [this] { apply_video_frame(); });
         },

@@ -412,10 +412,10 @@ void VideoEngine::seek_ms(std::uint64_t milliseconds)
         impl_->engine->SetCurrentTime(static_cast<double>(milliseconds) / 1000.0);
 }
 
-void VideoEngine::set_volume(int percent)
+void VideoEngine::set_volume(float amplitude)
 {
     if (impl_->engine)
-        impl_->engine->SetVolume(std::clamp(percent, 0, 100) / 100.0);
+        impl_->engine->SetVolume(static_cast<double>(std::clamp(amplitude, 0.0f, 1.0f)));
 }
 
 void VideoEngine::set_muted(bool muted)

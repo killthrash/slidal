@@ -54,7 +54,7 @@ public:
     void play();
     void pause();
     void seek_ms(std::uint64_t milliseconds);
-    void set_volume(int percent);
+    void set_volume(float amplitude);
     void set_muted(bool muted);
 
     [[nodiscard]] std::uint64_t position_ms() const;
