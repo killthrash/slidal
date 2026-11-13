@@ -74,7 +74,7 @@ export component ArtistPage inherits PageSurface {
                 clicked => { root.play-artist(); }
             }
 
-            ActionButton {
+            artist-shuffle := ActionButton {
                 label: "Shuffle";
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;

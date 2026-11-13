@@ -92,7 +92,7 @@ export component AlbumPage inherits PageSurface {
                 clicked => { root.play-album(); }
             }
 
-            ActionButton {
+            album-shuffle := ActionButton {
                 label: "Shuffle";
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;

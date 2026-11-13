@@ -59,6 +59,8 @@ private:
     void notify_video_page(const Track &track);
     void begin_track_from_queue_front();
     void refill_context();
+    void smart_shuffle(std::vector<Track>::iterator first, std::vector<Track>::iterator last,
+                       const Track *previous_track = nullptr);
     void remove_context_track(int track_id);
     void go_back();
     void skip_forward();

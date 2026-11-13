@@ -114,7 +114,8 @@ export component MediaInfo inherits HorizontalLayout {
                 horizontal-stretch: 0;
                 min-width: 0;
                 vertical-alignment: center;
-                accessible-role: none;
+                accessible-role: text;
+                accessible-label: root.title;
             }
 
             if root.is-explicit : Badge {
@@ -153,7 +154,8 @@ export component MediaInfo inherits HorizontalLayout {
             color: root.subtitle-color;
             overflow: elide;
             vertical-alignment: center;
-            accessible-role: none;
+            accessible-role: text;
+            accessible-label: root.subtitle;
         }
     }
 }

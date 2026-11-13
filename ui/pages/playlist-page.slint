@@ -177,7 +177,7 @@ export component PlaylistPage inherits PageSurface {
                 clicked => { root.play-playlist(); }
             }
 
-            ActionButton {
+            playlist-shuffle := ActionButton {
                 label: "Shuffle";
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;
