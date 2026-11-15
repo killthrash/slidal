@@ -21,7 +21,7 @@ constexpr int k_card_cover_size   = 160;
 constexpr std::size_t k_top_tracks_cap  = 10;
 constexpr std::size_t k_shelf_cap       = 25;
 constexpr std::size_t k_album_pages_cap = 10;
-constexpr std::size_t k_biography_limit = 300;
+constexpr std::size_t k_biography_limit = 240;
 
 std::string compact(double value)
 {
