@@ -1,6 +1,7 @@
 #include "settings_controller.h"
 
 #include "controllers/player_controller.h"
+#include "core/autostart.h"
 
 #include <algorithm>
 #include <format>
@@ -131,6 +132,12 @@ void SettingsController::set_autoplay(bool enabled)
     publish();
 }
 
+void SettingsController::set_launch_at_login(bool enabled)
+{
+    autostart::set_enabled(enabled);
+    publish();
+}
+
 void SettingsController::set_normalization_mode(NormalizationMode mode)
 {
     settings_.set_normalization_mode(to_core_normalization_mode(mode));
@@ -174,6 +181,7 @@ void SettingsController::publish()
     window_->global<SettingsView>().set_normalization_target(
         settings_.get().normalization_target);
     window_->global<SettingsView>().set_autoplay(settings_.get().autoplay);
+    window_->global<SettingsView>().set_launch_at_login(autostart::enabled());
 }
 
 } // namespace slidal

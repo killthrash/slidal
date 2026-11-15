@@ -35,6 +35,21 @@ export component SettingsPage inherits PageSurface {
 
             Rectangle { height: Theme.spacing-xl; }
 
+            SectionHeader { title: "General"; }
+
+            Rectangle { height: Theme.spacing-md; }
+
+            SettingsToggle {
+                title: "Open at login";
+                description: "Start slidal automatically when you sign in";
+                icon: Icons.power;
+                icon-viewbox: 640;
+                checked: SettingsView.launch-at-login;
+                toggled(enabled) => { SettingsView.launch-at-login-changed(enabled); }
+            }
+
+            Rectangle { height: Theme.spacing-xl; }
+
             SectionHeader { title: "Playback"; }
 
             Rectangle { height: Theme.spacing-md; }

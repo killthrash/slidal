@@ -82,7 +82,7 @@ Priority legend:
 - [X] [P1] Remember window size/position
 - [ ] [P1] Tray icon + close-to-tray (official's option regressed away in 2024)
 - [ ] [EXC] Always-on-top toggle (official has only a random bug that does it)
-- [ ] [P1] Startup toggle ("open after login")
+- [X] [P1] Startup toggle ("open after login")
 - [ ] [P1] Check for updates (Ctrl+U in official)
 - [X] [P1] Clear cache UI (cover cache dir exists, no purge)
 - [ ] [P1] App logs / diagnostics surface (official: Help → Troubleshooting → email logs)

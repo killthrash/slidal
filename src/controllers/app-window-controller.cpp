@@ -586,6 +586,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->global<SettingsView>().on_autoplay_changed(
         [this](bool enabled) { settings_.set_autoplay(enabled); });
 
+    window_->global<SettingsView>().on_launch_at_login_changed(
+        [this](bool enabled) { settings_.set_launch_at_login(enabled); });
+
     window_->global<SettingsView>().on_quality_changed(
         [this](StreamingQuality quality) { settings_.set_quality(quality); });
 
