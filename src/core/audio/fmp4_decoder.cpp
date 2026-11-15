@@ -148,13 +148,17 @@ bool Fmp4Decoder::skip_to(std::uint64_t ticks)
 bool Fmp4Decoder::restart_at(std::size_t media_segment_index)
 {
     stream_->stop();
-    std::vector<std::string> remaining(segment_urls_.begin()
-                                           + static_cast<std::ptrdiff_t>(media_segment_index + 1),
-                                       segment_urls_.end());
+    std::vector<std::string> remaining;
+    remaining.reserve(segment_urls_.size() - media_segment_index);
+    remaining.push_back(segment_urls_.front());
+    remaining.insert(remaining.end(),
+                     segment_urls_.begin()
+                         + static_cast<std::ptrdiff_t>(media_segment_index + 1),
+                     segment_urls_.end());
     auto stream = std::make_shared<DashStream>(std::move(remaining));
     auto reader = std::make_unique<StreamReader>(*stream);
     auto demux = std::make_unique<Fmp4Demux>();
-    if (!demux->open_media(*reader))
+    if (!demux->open(*reader))
         return fail(demux->error());
     auto decoder = std::make_unique<AacDecoder>();
     if (!decoder->open(config_))
