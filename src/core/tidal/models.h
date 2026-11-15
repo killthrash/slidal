@@ -137,6 +137,7 @@ struct Artist {
 struct ArtistDetail {
     Artist artist;
     std::string biography;
+    std::string biography_preview;
 };
 
 enum class MediaCardKind { album, artist, playlist, mix, track, folder, video };

@@ -703,6 +703,111 @@ std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
     return detail;
 }
 
+std::string format_biography(std::string_view text, bool markdown)
+{
+    constexpr std::string_view open_tag  = "[wimpLink";
+    constexpr std::string_view close_tag = "[/wimpLink]";
+
+    std::string out;
+    out.reserve(text.size());
+
+    auto decode_entity = [&](std::size_t i) -> std::optional<std::pair<char, std::size_t>> {
+        struct Entity {
+            std::string_view name;
+            char value;
+        };
+        static constexpr Entity entities[] = {
+            {"&amp;", '&'},  {"&lt;", '<'},  {"&gt;", '>'},   {"&quot;", '"'},
+            {"&apos;", '\''}, {"&#39;", '\''}, {"&nbsp;", ' '},
+        };
+        for (const auto &entity : entities) {
+            if (text.compare(i, entity.name.size(), entity.name) == 0)
+                return std::pair{entity.value, entity.name.size()};
+        }
+        return std::nullopt;
+    };
+
+    for (std::size_t i = 0; i < text.size();) {
+        if (text.compare(i, open_tag.size(), open_tag) == 0) {
+            const std::size_t attrs_start = i + open_tag.size();
+            const std::size_t attrs_end   = text.find(']', attrs_start);
+            const std::size_t label_start = attrs_end == std::string_view::npos
+                                                ? std::string_view::npos
+                                                : attrs_end + 1;
+            const std::size_t label_end   = label_start == std::string_view::npos
+                                                ? std::string_view::npos
+                                                : text.find(close_tag, label_start);
+            if (label_end == std::string_view::npos) {
+                i = text.size();
+                break;
+            }
+            const std::string_view attrs = text.substr(attrs_start, attrs_end - attrs_start);
+            const std::string_view label = text.substr(label_start, label_end - label_start);
+
+            if (!markdown) {
+                out.append(label);
+                i = label_end + close_tag.size();
+                continue;
+            }
+
+            std::string_view kind;
+            std::string_view id;
+            for (const std::string_view key : {"artistId", "albumId"}) {
+                const std::size_t key_start = attrs.find(key);
+                if (key_start == std::string_view::npos)
+                    continue;
+                const std::size_t value_start = attrs.find('"', key_start + key.size());
+                const std::size_t value_end =
+                    value_start == std::string_view::npos
+                        ? std::string_view::npos
+                        : attrs.find('"', value_start + 1);
+                if (value_end == std::string_view::npos)
+                    continue;
+                kind = key;
+                id   = attrs.substr(value_start + 1, value_end - value_start - 1);
+                break;
+            }
+
+            if (kind.empty() || id.empty()) {
+                out.append(label);
+            } else {
+                out.push_back('[');
+                for (const char ch : label) {
+                    if (ch == '[' || ch == ']')
+                        out.push_back('\\');
+                    out.push_back(ch);
+                }
+                out.append("](slidal://" + std::string{kind} + '/' + std::string{id} + ')');
+            }
+            i = label_end + close_tag.size();
+            continue;
+        }
+        if (text.compare(i, 4, "<br/") == 0 || text.compare(i, 3, "<br") == 0) {
+            const std::size_t tag_end = text.find('>', i);
+            if (tag_end == std::string_view::npos) {
+                i = text.size();
+                break;
+            }
+            out.append(markdown ? "\n\n" : "\n");
+            i = tag_end + 1;
+            continue;
+        }
+        if (text[i] == '&') {
+            if (const auto entity = decode_entity(i)) {
+                out.push_back(entity->first);
+                i += entity->second;
+                continue;
+            }
+        }
+        out.push_back(text[i]);
+        ++i;
+    }
+
+    while (!out.empty() && (out.back() == '\n' || out.back() == ' '))
+        out.pop_back();
+    return out;
+}
+
 std::optional<ArtistDetail> parse_artist_detail(simdjson::dom::element root)
 {
     if (!root.is_object())
@@ -717,8 +822,11 @@ std::optional<ArtistDetail> parse_artist_detail(simdjson::dom::element root)
     detail.artist = Artist::from_v2(*data, included);
 
     if (const auto biography = relationship_first(*data, "biography", included)) {
-        if (const auto attributes = json::field(*biography, "attributes"))
-            detail.biography = json::str(*attributes, "text");
+        if (const auto attributes = json::field(*biography, "attributes")) {
+            const std::string raw = json::str(*attributes, "text");
+            detail.biography         = format_biography(raw, true);
+            detail.biography_preview = format_biography(raw, false);
+        }
     }
 
     return detail;

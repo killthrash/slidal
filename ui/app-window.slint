@@ -16,6 +16,7 @@ import { CollaboratorsDialogView } from "components/overlays/collaborators-dialo
 import { InviteDialogView } from "components/overlays/invite-dialog.slint";
 import { JoinPlaylistDialogView } from "components/overlays/join-playlist-dialog.slint";
 import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
+import { ArtistBioDialogView } from "components/overlays/artist-bio-dialog.slint";
 import { NotificationToast } from "components/overlays/notification-toast.slint";
 import { LoginOverlay } from "components/overlays/login-overlay.slint";
 import { PlaylistPage } from "pages/playlist-page.slint";
@@ -99,6 +100,7 @@ export component AppWindow inherits Window {
     callback edit-playlist-card(string);
     callback remove-track-from-playlist(int, string);
     callback reload-playlist();
+    callback open-bio-link(string);
     callback sidebar-toggle-requested();
 
 
@@ -655,6 +657,10 @@ export component AppWindow inherits Window {
     join-playlist-dialog := JoinPlaylistDialogView {}
 
     confirm-dialog-view := ConfirmDialogView {}
+
+    artist-bio-dialog := ArtistBioDialogView {
+        bio-link(url) => { root.open-bio-link(url); }
+    }
 
     login-overlay := LoginOverlay {
         login-busy: root.login-busy;

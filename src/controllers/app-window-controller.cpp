@@ -375,6 +375,26 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             if (!playlist_id.empty())
                 library_.select(playlist_id);
         });
+    window_->on_open_bio_link(
+        [this](const slint::SharedString &url)
+        {
+            std::string_view link{url};
+            constexpr std::string_view scheme = "slidal://";
+            if (!link.starts_with(scheme))
+                return;
+            link.remove_prefix(scheme.size());
+            const std::size_t slash = link.find('/');
+            if (slash == std::string_view::npos)
+                return;
+            const std::string_view kind   = link.substr(0, slash);
+            const std::string_view id     = link.substr(slash + 1);
+            if (id.empty())
+                return;
+            if (kind == "artistId")
+                open_entry({NavEntry::Artist, std::string{id}}, true);
+            else if (kind == "albumId")
+                open_entry({NavEntry::Album, std::string{id}}, true);
+        });
     window_->on_search_requested(
         [this](const slint::SharedString &query) { search_.request(query); });
     window_->on_search_cleared([this]() { search_.clear(); });

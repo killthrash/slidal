@@ -20,7 +20,6 @@ export component ArtistPage inherits PageSurface {
     callback radio-artist;
     callback share(string);
 
-    private property <bool> bio-expanded: false;
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
 
     ScrollPage {
@@ -41,8 +40,8 @@ export component ArtistPage inherits PageSurface {
             }
 
             if ArtistView.biography-short != "" : Text {
-                text: root.bio-expanded ? ArtistView.biography : ArtistView.biography-short;
-                max-height: root.bio-expanded ? 100000px : 64px;
+                text: ArtistView.biography-short;
+                max-height: 64px;
                 font-size: Theme.small-size;
                 color: Theme.text-secondary;
                 wrap: word-wrap;
@@ -53,9 +52,9 @@ export component ArtistPage inherits PageSurface {
                 alignment: start;
 
                 LinkText {
-                    text: root.bio-expanded ? "Show less" : "Read more…";
+                    text: "Read more…";
                     font-weight: Theme.font-weight-semibold;
-                    clicked => { root.bio-expanded = !root.bio-expanded; }
+                    clicked => { ArtistView.bio-dialog-visible = true; }
                 }
             }
         }

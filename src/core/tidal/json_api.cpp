@@ -43,13 +43,19 @@ std::optional<simdjson::dom::element> relationship_first(simdjson::dom::element 
     const auto relation = json::field(*relationships, relationship);
     if (!relation)
         return std::nullopt;
-    const auto data = json::array(*relation, "data");
+    const auto data = json::field(*relation, "data");
     if (!data)
         return std::nullopt;
-    const auto reference = json::first(*data);
-    if (!reference)
-        return std::nullopt;
-    return resolve(map, json::str(*reference, "type"), json::str(*reference, "id"));
+    simdjson::dom::element reference;
+    if (data->is_array()) {
+        const auto items = json::first(*data);
+        if (!items)
+            return std::nullopt;
+        reference = *items;
+    } else {
+        reference = *data;
+    }
+    return resolve(map, json::str(reference, "type"), json::str(reference, "id"));
 }
 
 std::string relationship_reference_id(simdjson::dom::element resource,

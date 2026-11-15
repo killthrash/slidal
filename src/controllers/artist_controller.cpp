@@ -142,8 +142,11 @@ void ArtistController::apply_detail(tidal::ArtistDetail detail, std::uint64_t ge
     view.set_fan_count_text(slint::SharedString{fan_count_text(detail.artist.number_of_followers)});
 
     bool biography_expandable = false;
-    const std::string preview = shortened_biography(detail.biography, biography_expandable);
-    view.set_biography(slint::SharedString{detail.biography});
+    const std::string preview = shortened_biography(detail.biography_preview, biography_expandable);
+    if (auto styled = slint::StyledText::from_markdown(detail.biography))
+        view.set_biography(std::move(*styled));
+    else
+        view.set_biography(slint::StyledText::from_plain_text(detail.biography));
     view.set_biography_short(slint::SharedString{preview});
     view.set_biography_expandable(biography_expandable);
 
