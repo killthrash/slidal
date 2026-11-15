@@ -46,6 +46,24 @@ std::optional<VideoQualityTier> parse_video_quality(std::string_view name)
     return std::nullopt;
 }
 
+std::string_view loudness_mode_name(LoudnessMode mode)
+{
+    switch (mode) {
+    case LoudnessMode::off: return "off";
+    case LoudnessMode::track: return "track";
+    case LoudnessMode::album: return "album";
+    }
+    return "album";
+}
+
+std::optional<LoudnessMode> parse_normalization_mode(std::string_view name)
+{
+    if (name == "off") return LoudnessMode::off;
+    if (name == "track") return LoudnessMode::track;
+    if (name == "album") return LoudnessMode::album;
+    return std::nullopt;
+}
+
 std::optional<ThemeId> parse_theme_id(std::string_view name)
 {
     if (name == "amber-dark") return ThemeId::amber_dark;
@@ -99,6 +117,14 @@ void SettingsStore::load()
     if (const auto parsed = parse_video_quality(video_quality))
         settings_.video_quality = *parsed;
 
+    const auto normalization_mode = tidal::json::str(root, "normalization_mode");
+    if (const auto parsed = parse_normalization_mode(normalization_mode))
+        settings_.normalization_mode = *parsed;
+
+    const auto normalization_target = tidal::json::real(root, "normalization_target", -16.0);
+    if (normalization_target >= -60.0 && normalization_target <= 0.0)
+        settings_.normalization_target = static_cast<float>(normalization_target);
+
     const auto volume = tidal::json::integer(root, "volume", -1);
     if (volume >= 0 && volume <= 100)
         settings_.volume = static_cast<int>(volume);
@@ -140,6 +166,8 @@ void SettingsStore::save() const
         w.kv("version", k_version);
         w.kv("streaming_quality", tidal::quality_name(settings_.streaming_quality));
         w.kv("video_quality", video_quality_name(settings_.video_quality));
+        w.kv("normalization_mode", loudness_mode_name(settings_.normalization_mode));
+        w.kv("normalization_target", settings_.normalization_target);
         w.kv("volume", settings_.volume);
         w.kv("theme_kind", theme_id_name(settings_.theme_kind));
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
@@ -179,6 +207,22 @@ void SettingsStore::set_video_quality(VideoQualityTier quality)
     if (quality == settings_.video_quality)
         return;
     settings_.video_quality = quality;
+    save();
+}
+
+void SettingsStore::set_normalization_mode(LoudnessMode mode)
+{
+    if (mode == settings_.normalization_mode)
+        return;
+    settings_.normalization_mode = mode;
+    save();
+}
+
+void SettingsStore::set_normalization_target(float target)
+{
+    if (target < -60.0f || target > 0.0f || target == settings_.normalization_target)
+        return;
+    settings_.normalization_target = target;
     save();
 }
 

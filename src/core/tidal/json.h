@@ -46,6 +46,20 @@ namespace slidal::tidal::json {
     return fallback;
 }
 
+[[nodiscard]] inline double real(simdjson::dom::element object, std::string_view key,
+                                 double fallback = 0.0)
+{
+    if (auto value = field(object, key)) {
+        double number = 0;
+        if (value->get_double().get(number) == simdjson::SUCCESS)
+            return number;
+        std::int64_t integer_value = 0;
+        if (value->get_int64().get(integer_value) == simdjson::SUCCESS)
+            return static_cast<double>(integer_value);
+    }
+    return fallback;
+}
+
 [[nodiscard]] inline bool boolean(simdjson::dom::element object, std::string_view key,
                                   bool fallback = false)
 {

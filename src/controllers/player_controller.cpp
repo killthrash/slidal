@@ -341,6 +341,8 @@ float perceptual_volume(int percent)
     return std::pow(10.0f, (std::clamp(percent, 0, 100) - 100) * 0.03f);
 }
 
+constexpr float k_tidal_reference_lufs = -16.0f;
+
 } // namespace
 
 PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
@@ -1077,6 +1079,7 @@ void PlayerController::invalidate_prefetch()
         return;
     prefetched_index_.reset();
     prefetch_in_flight_ = false;
+    prefetched_loudness_ = {};
     pending_quality_label_.clear();
     engine_.abandon_next();
 }
@@ -1123,14 +1126,19 @@ void PlayerController::on_playback_info(std::string body, int track_id,
 
     const std::string label = tidal::format_quality(resolved->bit_depth,
                                                     resolved->sample_rate, resolved->bitrate);
+    Loudness loudness{resolved->track_gain_db, resolved->album_gain_db, resolved->track_peak,
+                      resolved->album_peak};
     auto decoder = make_decoder(*resolved);
     if (next) {
         if (!prefetch_in_flight_)
             return;
+        prefetched_loudness_ = loudness;
         pending_quality_label_ = label;
-        engine_.load_next(std::move(decoder));
+        engine_.load_next(std::move(decoder),
+                          normalization_gain_db(loudness, settings_.get().normalization_target));
         return;
     }
+    current_loudness_ = loudness;
     playing_generation_ = generation;
     pending_quality_label_.clear();
     window_->global<Player>().set_quality_label(slint::SharedString{label});
@@ -1139,7 +1147,8 @@ void PlayerController::on_playback_info(std::string body, int track_id,
         return;
     }
     engine_.resume();
-    engine_.load(std::move(decoder), true);
+    engine_.load(std::move(decoder), true,
+                 normalization_gain_db(loudness, settings_.get().normalization_target));
 }
 
 void PlayerController::fallback_or_stop(int track_id, tidal::StreamingQuality quality,
@@ -1402,6 +1411,8 @@ void PlayerController::on_advanced()
     playing_generation_ = generation_;
     prefetched_index_.reset();
     prefetch_in_flight_ = false;
+    current_loudness_ = prefetched_loudness_;
+    prefetched_loudness_ = {};
 
     const Track track = queue_.front();
     queue_.erase(queue_.begin());
@@ -1506,6 +1517,43 @@ void PlayerController::set_track_favorite(int track_id, bool favorite, bool is_v
 void PlayerController::apply_quality_change()
 {
     invalidate_prefetch();
+}
+
+float PlayerController::normalization_gain_db(const Loudness &loudness, float target_lufs) const
+{
+    const auto &settings = settings_.get();
+    std::optional<float> gain;
+    float peak = 1.0f;
+    switch (settings.normalization_mode) {
+    case LoudnessMode::off:
+        return 0.0f;
+    case LoudnessMode::track:
+        gain = loudness.track_gain_db;
+        peak = loudness.track_peak;
+        break;
+    case LoudnessMode::album:
+        if (loudness.album_gain_db) {
+            gain = loudness.album_gain_db;
+            peak = loudness.album_peak;
+        } else {
+            gain = loudness.track_gain_db;
+            peak = loudness.track_peak;
+        }
+        break;
+    }
+    if (!gain)
+        return 0.0f;
+    float total = *gain + (target_lufs - k_tidal_reference_lufs);
+    if (peak > 0.0f)
+        total = std::min(total, -20.0f * std::log10(peak));
+    return total;
+}
+
+void PlayerController::apply_normalization_change(float target_lufs)
+{
+    if (video_active_)
+        return;
+    engine_.set_gain_db(normalization_gain_db(current_loudness_, target_lufs));
 }
 
 void PlayerController::play_video_solo(std::string video_id)

@@ -17,6 +17,10 @@ struct ResolvedTrack {
     int bit_depth{0};
     int sample_rate{0};
     int bitrate{0};
+    std::optional<float> track_gain_db;
+    std::optional<float> album_gain_db;
+    float track_peak{1.0f};
+    float album_peak{1.0f};
     std::vector<std::string> dash_segments;
     std::vector<std::uint64_t> dash_segment_starts_ms;
     std::uint64_t dash_duration_ms{0};

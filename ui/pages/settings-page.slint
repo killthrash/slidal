@@ -5,7 +5,7 @@ import { CalmDark } from "../themes/calm-dark.slint";
 import { NeutralDark } from "../themes/neutral-dark.slint";
 import { MistLight } from "../themes/mist-light.slint";
 import { Icons } from "../icons.slint";
-import { StreamingQuality, VideoQuality, ConfirmAction } from "../enums/index.slint";
+import { StreamingQuality, VideoQuality, ConfirmAction, NormalizationMode } from "../enums/index.slint";
 import { Layout, SettingsView, ConfirmDialog } from "../states/index.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
@@ -13,6 +13,7 @@ import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SettingsAction } from "../components/settings/settings-action.slint";
 import { SettingsToggle } from "../components/settings/settings-toggle.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
+import { SettingsSlider } from "../components/settings/settings-slider.slint";
 import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
 export component SettingsPage inherits PageSurface {
@@ -92,6 +93,52 @@ export component SettingsPage inherits PageSurface {
                 icon-viewbox: 640;
                 checked: SettingsView.autoplay;
                 toggled(enabled) => { SettingsView.autoplay-changed(enabled); }
+            }
+
+            Rectangle { height: Theme.spacing-lg; }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsOption {
+                    title: "Normalization off";
+                    description: "Play tracks at their original loudness";
+                    icon: Icons.volume-muted;
+                    icon-viewbox: 16;
+                    selected: SettingsView.normalization-mode == NormalizationMode.off;
+                    chosen => { SettingsView.normalization-mode-changed(NormalizationMode.off); }
+                }
+
+                SettingsOption {
+                    title: "Normalize per track";
+                    description: "Each track hits the target loudness";
+                    icon: Icons.music-note;
+                    icon-viewbox: 16;
+                    selected: SettingsView.normalization-mode == NormalizationMode.track;
+                    chosen => { SettingsView.normalization-mode-changed(NormalizationMode.track); }
+                }
+
+                SettingsOption {
+                    title: "Normalize per album";
+                    description: "Albums keep their internal loudness balance";
+                    icon: Icons.albums;
+                    icon-viewbox: 640;
+                    selected: SettingsView.normalization-mode == NormalizationMode.album;
+                    chosen => { SettingsView.normalization-mode-changed(NormalizationMode.album); }
+                }
+
+                if SettingsView.normalization-mode != NormalizationMode.off : SettingsSlider {
+                    title: "Target loudness";
+                    description: "Recommended: -16 LUFS";
+                    icon: Icons.volume;
+                    icon-viewbox: 16;
+                    value: (SettingsView.normalization-target + 24) / 14;
+                    value-text: Math.round(SettingsView.normalization-target) + " LUFS";
+                    changed(value) => {
+                        SettingsView.normalization-target = -24 + value * 14;
+                        SettingsView.normalization-target-changed(SettingsView.normalization-target);
+                    }
+                }
             }
 
             Rectangle { height: Theme.spacing-xl; }

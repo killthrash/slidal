@@ -46,9 +46,17 @@ public:
     void set_track_sink(std::function<void(int)> sink);
     void set_video_page_sink(std::function<void(const std::string &)> sink);
     void apply_quality_change();
+    void apply_normalization_change(float target_lufs);
     void sign_out_reset();
 
 private:
+    struct Loudness {
+        std::optional<float> track_gain_db;
+        std::optional<float> album_gain_db;
+        float track_peak{1.0f};
+        float album_peak{1.0f};
+    };
+
     void play_context(std::shared_ptr<slint::Model<Song>> songs, int index, bool shuffled_request,
                       const PlayContext &context);
     void extend_radio();
@@ -105,6 +113,7 @@ private:
     void fail_video(const std::string &error_message);
     void apply_video_frame();
     [[nodiscard]] std::string video_quality_label(std::uint32_t height) const;
+    [[nodiscard]] float normalization_gain_db(const Loudness &loudness, float target_lufs) const;
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
@@ -146,6 +155,8 @@ private:
     int consecutive_failures_{0};
     std::optional<std::size_t> prefetched_index_;
     bool prefetch_in_flight_{false};
+    Loudness current_loudness_;
+    Loudness prefetched_loudness_;
     bool radio_extend_in_flight_{false};
     std::string pending_quality_label_;
     std::mt19937 random_{std::random_device{}()};

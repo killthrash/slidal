@@ -2,6 +2,7 @@
 
 #include "controllers/player_controller.h"
 
+#include <algorithm>
 #include <format>
 #include <utility>
 
@@ -49,6 +50,26 @@ VideoQuality to_ui_video_quality(VideoQualityTier quality)
     case VideoQualityTier::data_saver: return VideoQuality::DataSaver;
     }
     return VideoQuality::Best;
+}
+
+LoudnessMode to_core_normalization_mode(NormalizationMode mode)
+{
+    switch (mode) {
+    case NormalizationMode::Off: return LoudnessMode::off;
+    case NormalizationMode::Track: return LoudnessMode::track;
+    case NormalizationMode::Album: return LoudnessMode::album;
+    }
+    return LoudnessMode::album;
+}
+
+NormalizationMode to_ui_normalization_mode(LoudnessMode mode)
+{
+    switch (mode) {
+    case LoudnessMode::off: return NormalizationMode::Off;
+    case LoudnessMode::track: return NormalizationMode::Track;
+    case LoudnessMode::album: return NormalizationMode::Album;
+    }
+    return NormalizationMode::Album;
 }
 
 ThemeId to_theme_id(ThemeKind kind)
@@ -110,6 +131,19 @@ void SettingsController::set_autoplay(bool enabled)
     publish();
 }
 
+void SettingsController::set_normalization_mode(NormalizationMode mode)
+{
+    settings_.set_normalization_mode(to_core_normalization_mode(mode));
+    publish();
+    player_.apply_normalization_change(settings_.get().normalization_target);
+}
+
+void SettingsController::set_normalization_target(float target)
+{
+    settings_.set_normalization_target(std::clamp(target, -24.0f, -10.0f));
+    player_.apply_normalization_change(settings_.get().normalization_target);
+}
+
 void SettingsController::restore_theme()
 {
     window_->global<Theme>().set_kind(to_theme_kind(settings_.get().theme_kind));
@@ -135,6 +169,10 @@ void SettingsController::publish()
         to_ui_quality(settings_.get().streaming_quality));
     window_->global<SettingsView>().set_video_quality(
         to_ui_video_quality(settings_.get().video_quality));
+    window_->global<SettingsView>().set_normalization_mode(
+        to_ui_normalization_mode(settings_.get().normalization_mode));
+    window_->global<SettingsView>().set_normalization_target(
+        settings_.get().normalization_target);
     window_->global<SettingsView>().set_autoplay(settings_.get().autoplay);
 }
 

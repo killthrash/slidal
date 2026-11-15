@@ -313,6 +313,18 @@ std::optional<ResolvedTrack> parse_playback_info(const std::string &body)
 
     resolved->bit_depth = static_cast<int>(json::integer(root, "bitDepth"));
     resolved->sample_rate = static_cast<int>(json::integer(root, "sampleRate"));
+    if (auto value = json::field(root, "trackReplayGain")) {
+        double gain = 0;
+        if (value->get_double().get(gain) == simdjson::SUCCESS)
+            resolved->track_gain_db = static_cast<float>(gain);
+    }
+    if (auto value = json::field(root, "albumReplayGain")) {
+        double gain = 0;
+        if (value->get_double().get(gain) == simdjson::SUCCESS)
+            resolved->album_gain_db = static_cast<float>(gain);
+    }
+    resolved->track_peak = static_cast<float>(json::real(root, "trackPeakAmplitude", 1.0));
+    resolved->album_peak = static_cast<float>(json::real(root, "albumPeakAmplitude", 1.0));
     return resolved;
 }
 

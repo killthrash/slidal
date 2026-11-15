@@ -589,6 +589,12 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->global<SettingsView>().on_quality_changed(
         [this](StreamingQuality quality) { settings_.set_quality(quality); });
 
+    window_->global<SettingsView>().on_normalization_mode_changed(
+        [this](NormalizationMode mode) { settings_.set_normalization_mode(mode); });
+
+    window_->global<SettingsView>().on_normalization_target_changed(
+        [this](float target) { settings_.set_normalization_target(target); });
+
     window_->global<ConfirmDialog>().on_confirmed(
         [this]
         {

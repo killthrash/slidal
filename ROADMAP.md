@@ -20,7 +20,7 @@ Priority legend:
 
 ## Playback & Audio
 
-- [ ] [P0] Loudness normalization toggle + adjustable LUFS target
+- [x] [P0] Loudness normalization toggle + adjustable LUFS target
 - [ ] [EXC] ReplayGain-style per-track gain (up AND down; official only turns tracks down)
 - [ ] [P0] Output device picker in-app (slidal auto-follows default; official lists devices by name)
 - [ ] [P0] Exclusive Mode (WASAPI exclusive) + Force Volume

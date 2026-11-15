@@ -31,14 +31,15 @@ public:
     [[nodiscard]] bool ready() const { return init_ok_.load(std::memory_order_relaxed); }
     [[nodiscard]] std::string device_error();
 
-    void load(std::unique_ptr<AudioDecoder> decoder, bool play);
-    void load_next(std::unique_ptr<AudioDecoder> decoder);
+    void load(std::unique_ptr<AudioDecoder> decoder, bool play, float gain_db = 0.0f);
+    void load_next(std::unique_ptr<AudioDecoder> decoder, float gain_db = 0.0f);
     void abandon_next();
     void play();
     void pause();
     void stop();
     void seek_ms(std::uint64_t milliseconds);
     void set_volume(float volume);
+    void set_gain_db(float gain_db);
     void suspend();
     void resume();
     void invalidate_device();
@@ -62,6 +63,7 @@ private:
         bool play{false};
         std::uint64_t target_ms{0};
         float volume{0};
+        float gain_db{0};
         std::shared_ptr<std::promise<void>> done;
     };
 
@@ -132,6 +134,11 @@ private:
     std::atomic<std::uint64_t> consumed_{0};
     std::atomic<std::uint64_t> duration_ms_{0};
     std::atomic<float> volume_{1.0f};
+    std::atomic<float> gain_linear_{1.0f};
+    std::atomic<float> pending_gain_linear_{1.0f};
+    std::atomic<std::uint64_t> pending_gain_boundary_{0};
+    std::atomic<bool> pending_gain_swap_{false};
+    float next_gain_db_{0};
     std::atomic<bool> init_ok_{false};
     std::atomic<bool> device_error_reported_{false};
     std::string device_error_;
