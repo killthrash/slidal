@@ -8,8 +8,12 @@ namespace {
 
 int run_app(std::vector<std::string> args)
 {
+    slidal::SettingsStore settings;
+    if (!settings.get().hardware_acceleration)
+        slint::select_backend({.backend = "winit", .renderer = "skia-software"});
+
     auto ui = AppWindow::create();
-    slidal::AppWindowController logic(ui, std::move(args));
+    slidal::AppWindowController logic(ui, std::move(args), std::move(settings));
     if (logic.is_primary())
         ui->run();
     return 0;

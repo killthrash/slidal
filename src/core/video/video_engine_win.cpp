@@ -110,7 +110,7 @@ struct VideoEngine::Impl {
     std::mutex control_mutex;
     std::uint32_t desired_width{0};
     std::uint32_t desired_height{0};
-    bool reset_requested{false};
+    bool mf_started{false};
     std::uint64_t sequence{0};
     std::uint64_t delivered_sequence{0};
     std::shared_ptr<std::vector<unsigned char>> published;
@@ -128,12 +128,6 @@ struct VideoEngine::Impl {
             error = std::move(message);
         }
         failed = true;
-    }
-
-    void request_pipeline_reset()
-    {
-        std::lock_guard lock(control_mutex);
-        reset_requested = true;
     }
 
     // Buffers may only be taken out of the pool while their sole owner is the pool
@@ -156,10 +150,9 @@ struct VideoEngine::Impl {
         return std::make_shared<std::vector<unsigned char>>(size);
     }
 
-    void run_worker()
+    void run_worker(std::stop_token stop)
     {
         const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-        const std::stop_token stop = worker.get_stop_token();
         while (!stop.stop_requested()) {
             const auto next = std::chrono::steady_clock::now() + k_pull_interval;
             pull_step();
@@ -176,23 +169,10 @@ struct VideoEngine::Impl {
 
         std::uint32_t display_width = 0;
         std::uint32_t display_height = 0;
-        bool reset = false;
         {
             std::lock_guard lock(control_mutex);
-            reset = std::exchange(reset_requested, false);
             display_width = desired_width;
             display_height = desired_height;
-        }
-        if (reset) {
-            target.Reset();
-            staging.Reset();
-            frame_width = 0;
-            frame_height = 0;
-            pending = false;
-            render_failures = 0;
-            std::lock_guard lock(control_mutex);
-            published.reset();
-            ++sequence;
         }
 
         DWORD width = 0;
@@ -292,101 +272,128 @@ VideoEngine::VideoEngine()
 
 VideoEngine::~VideoEngine()
 {
+    unload();
+}
+
+void VideoEngine::unload()
+{
     if (impl_->worker.joinable()) {
         impl_->worker.request_stop();
         impl_->worker.join();
     }
-    const bool mf_started = impl_->engine != nullptr;
     if (impl_->engine)
         impl_->engine->Shutdown();
     impl_->engine.Reset();
     impl_->device_manager.Reset();
+    impl_->target.Reset();
+    impl_->staging.Reset();
+    if (impl_->context) {
+        impl_->context->ClearState();
+        impl_->context->Flush();
+    }
+    impl_->context.Reset();
     impl_->device.Reset();
-    if (mf_started)
+    impl_->published.reset();
+    impl_->pool.clear();
+    impl_->desired_width = 0;
+    impl_->desired_height = 0;
+    impl_->frame_width = 0;
+    impl_->frame_height = 0;
+    impl_->pending = false;
+    impl_->render_failures = 0;
+    impl_->state = State::stopped;
+    if (std::exchange(impl_->mf_started, false))
         MFShutdown();
 }
 
 bool VideoEngine::load(const std::string &url)
 {
+    unload();
     impl_->failed = false;
     {
         std::lock_guard lock(impl_->error_mutex);
         impl_->error.clear();
     }
-    impl_->request_pipeline_reset();
 
-    if (!impl_->engine) {
-        HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
-        if (FAILED(hr)) {
-            impl_->set_error("Media Foundation init failed");
-            return false;
-        }
+    HRESULT hr = MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET);
+    if (FAILED(hr)) {
+        impl_->set_error("Media Foundation init failed");
+        return false;
+    }
 
-        hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
-                               D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-                               nullptr, 0, D3D11_SDK_VERSION, &impl_->device, nullptr,
-                               &impl_->context);
-        if (FAILED(hr)) {
-            impl_->set_error("Direct3D device creation failed");
-            MFShutdown();
-            return false;
-        }
-        ComPtr<ID3D11Multithread> multithread;
-        if (SUCCEEDED(impl_->context.As(&multithread)))
-            multithread->SetMultithreadProtected(TRUE);
+    impl_->mf_started = true;
 
-        hr = MFCreateDXGIDeviceManager(&impl_->reset_token, &impl_->device_manager);
-        if (SUCCEEDED(hr))
-            hr = impl_->device_manager->ResetDevice(impl_->device.Get(), impl_->reset_token);
-        if (FAILED(hr)) {
-            impl_->set_error("DXGI device manager failed");
-            MFShutdown();
-            return false;
-        }
+    hr = D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
+                           D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                           nullptr, 0, D3D11_SDK_VERSION, &impl_->device, nullptr,
+                           &impl_->context);
+    if (FAILED(hr)) {
+        impl_->set_error("Direct3D device creation failed");
+        unload();
+        return false;
+    }
+    ComPtr<ID3D11Multithread> multithread;
+    if (SUCCEEDED(impl_->context.As(&multithread)))
+        multithread->SetMultithreadProtected(TRUE);
 
-        ComPtr<IMFAttributes> attributes;
-        MFCreateAttributes(&attributes, 4);
-        attributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, impl_->device_manager.Get());
-        ComPtr<EngineNotify> notify;
-        notify.Attach(new EngineNotify(
-            [this] {
-                std::function<void()> ended;
-                {
-                    std::lock_guard lock(impl_->error_mutex);
-                    ended = impl_->on_ended;
-                }
-                impl_->state = State::stopped;
-                if (ended)
-                    ended();
-            },
-            [this](std::string message) { impl_->set_error(std::move(message)); }));
-        attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, notify.Get());
-        attributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM);
+    hr = MFCreateDXGIDeviceManager(&impl_->reset_token, &impl_->device_manager);
+    if (SUCCEEDED(hr))
+        hr = impl_->device_manager->ResetDevice(impl_->device.Get(), impl_->reset_token);
+    if (FAILED(hr)) {
+        impl_->set_error("DXGI device manager failed");
+        unload();
+        return false;
+    }
 
-        ComPtr<IMFMediaEngineClassFactory> factory;
-        hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER,
-                              IID_PPV_ARGS(&factory));
-        if (FAILED(hr)
-            || FAILED(factory->CreateInstance(0, attributes.Get(), &impl_->engine))) {
-            impl_->set_error("Media engine creation failed");
-            MFShutdown();
-            return false;
-        }
+    ComPtr<IMFAttributes> attributes;
+    hr = MFCreateAttributes(&attributes, 4);
+    if (FAILED(hr)) {
+        impl_->set_error("Media engine attributes creation failed");
+        unload();
+        return false;
+    }
+    attributes->SetUnknown(MF_MEDIA_ENGINE_DXGI_MANAGER, impl_->device_manager.Get());
+    ComPtr<EngineNotify> notify;
+    notify.Attach(new EngineNotify(
+        [this] {
+            std::function<void()> ended;
+            {
+                std::lock_guard lock(impl_->error_mutex);
+                ended = impl_->on_ended;
+            }
+            impl_->state = State::stopped;
+            if (ended)
+                ended();
+        },
+        [this](std::string message) { impl_->set_error(std::move(message)); }));
+    attributes->SetUnknown(MF_MEDIA_ENGINE_CALLBACK, notify.Get());
+    attributes->SetUINT32(MF_MEDIA_ENGINE_VIDEO_OUTPUT_FORMAT, DXGI_FORMAT_B8G8R8A8_UNORM);
+
+    ComPtr<IMFMediaEngineClassFactory> factory;
+    hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER,
+                          IID_PPV_ARGS(&factory));
+    if (FAILED(hr)
+        || FAILED(factory->CreateInstance(0, attributes.Get(), &impl_->engine))) {
+        impl_->set_error("Media engine creation failed");
+        unload();
+        return false;
     }
 
     const std::wstring wide_url(url.begin(), url.end());
     const BSTR source = SysAllocString(wide_url.c_str());
-    const HRESULT hr = impl_->engine->SetSource(source);
+    hr = impl_->engine->SetSource(source);
     SysFreeString(source);
     if (FAILED(hr)) {
         impl_->set_error("Video source rejected");
+        unload();
         return false;
     }
 
     impl_->engine->Play();
     impl_->state = State::playing;
-    if (!impl_->worker.joinable())
-        impl_->worker = std::jthread([impl = impl_.get()] { impl->run_worker(); });
+    impl_->worker = std::jthread([impl = impl_.get()](std::stop_token stop) {
+        impl->run_worker(stop);
+    });
     return true;
 }
 

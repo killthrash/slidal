@@ -28,6 +28,7 @@ struct Settings {
     int window_width{0};
     int window_height{0};
     bool autoplay{true};
+    bool hardware_acceleration{true};
 
     [[nodiscard]] bool window_geometry_valid() const { return window_width > 0 && window_height > 0; }
 };
@@ -46,6 +47,7 @@ public:
     void set_theme_kind(ThemeId kind);
     void set_sidebar_collapsed(bool collapsed);
     void set_autoplay(bool enabled);
+    void set_hardware_acceleration(bool enabled);
     void set_window_maximized(bool maximized);
     void set_window_geometry(int x, int y, int width, int height);
 

@@ -464,17 +464,6 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     engine_.set_on_error(
         [this](std::string message) { on_engine_error(std::move(message)); });
 
-    video_engine_.set_on_ended(
-        [this]
-        {
-            dispatch_to_ui(
-                [this]
-                {
-                    if (video_active_)
-                        finish_video();
-                });
-        });
-
     progress_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(250),
                           [this] { tick(); });
 }
@@ -1537,7 +1526,18 @@ void PlayerController::play_video(std::string video_id)
     engine_.stop();
     engine_.suspend();
     video_frame_timer_.stop();
-    video_engine_.pause();
+    video_engine_.unload();
+    video_engine_.set_on_ended(
+        [this, generation]
+        {
+            dispatch_to_ui(
+                [this, generation]
+                {
+                    if (video_active_ && generation_ == generation)
+                        finish_video();
+                });
+        });
+
     last_pip_frame_ = {};
     video_active_ = true;
     video_error_shown_ = false;
@@ -1798,9 +1798,9 @@ std::string PlayerController::video_quality_label(std::uint32_t height) const
 
 void PlayerController::end_video(const std::string &error_message)
 {
-    video_engine_.pause();
     video_active_ = false;
     video_frame_timer_.stop();
+    video_engine_.unload();
     auto &player = window_->global<Player>();
     player.set_is_video(false);
     player.set_video_chrome_hidden(false);

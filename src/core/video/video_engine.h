@@ -51,6 +51,7 @@ public:
     VideoEngine &operator=(const VideoEngine &) = delete;
 
     [[nodiscard]] bool load(const std::string &url);
+    void unload();
     void play();
     void pause();
     void seek_ms(std::uint64_t milliseconds);

@@ -48,6 +48,17 @@ export component SettingsPage inherits PageSurface {
                 toggled(enabled) => { SettingsView.launch-at-login-changed(enabled); }
             }
 
+            Rectangle { height: Theme.spacing-sm; }
+
+            SettingsToggle {
+                title: "Hardware acceleration";
+                description: "Use GPU rendering. Restart to apply.";
+                icon: Icons.settings;
+                icon-viewbox: 640;
+                checked: SettingsView.hardware-acceleration;
+                toggled(enabled) => { SettingsView.hardware-acceleration-changed(enabled); }
+            }
+
             Rectangle { height: Theme.spacing-xl; }
 
             SectionHeader { title: "Playback"; }

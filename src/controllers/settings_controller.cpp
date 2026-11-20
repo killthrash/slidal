@@ -132,6 +132,12 @@ void SettingsController::set_autoplay(bool enabled)
     publish();
 }
 
+void SettingsController::set_hardware_acceleration(bool enabled)
+{
+    settings_.set_hardware_acceleration(enabled);
+    window_->global<SettingsView>().set_hardware_acceleration(settings_.get().hardware_acceleration);
+}
+
 void SettingsController::set_launch_at_login(bool enabled)
 {
     autostart::set_enabled(enabled);
@@ -181,6 +187,7 @@ void SettingsController::publish()
     window_->global<SettingsView>().set_normalization_target(
         settings_.get().normalization_target);
     window_->global<SettingsView>().set_autoplay(settings_.get().autoplay);
+    window_->global<SettingsView>().set_hardware_acceleration(settings_.get().hardware_acceleration);
     window_->global<SettingsView>().set_launch_at_login(autostart::enabled());
 }
 

@@ -11,6 +11,8 @@ export global SettingsView {
     callback normalization-target-changed(float);
     in-out property <bool> autoplay: true;
     callback autoplay-changed(bool);
+    in-out property <bool> hardware-acceleration: true;
+    callback hardware-acceleration-changed(bool);
     in-out property <bool> launch-at-login: false;
     callback launch-at-login-changed(bool);
 }

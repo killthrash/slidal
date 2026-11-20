@@ -250,7 +250,7 @@ void AppWindowController::save_window_geometry()
 }
 
 AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window,
-                                         std::vector<std::string> launch_args)
+                                         std::vector<std::string> launch_args, SettingsStore settings)
     : instance_guard_(std::move(launch_args),
           [this](std::vector<std::string> args)
           {
@@ -258,7 +258,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
           }),
       window_(std::move(window)),
       tokens_(),
-      settings_store_(),
+      settings_store_(std::move(settings)),
       client_(tokens_, dispatch_to_ui),
       favorites_(client_),
       covers_(dispatch_to_ui),
@@ -606,6 +606,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
 
     window_->global<SettingsView>().on_autoplay_changed(
         [this](bool enabled) { settings_.set_autoplay(enabled); });
+
+    window_->global<SettingsView>().on_hardware_acceleration_changed(
+        [this](bool enabled) { settings_.set_hardware_acceleration(enabled); });
 
     window_->global<SettingsView>().on_launch_at_login_changed(
         [this](bool enabled) { settings_.set_launch_at_login(enabled); });

@@ -31,7 +31,8 @@ namespace slidal {
 
 class AppWindowController {
 public:
-    AppWindowController(slint::ComponentHandle<AppWindow> window, std::vector<std::string> launch_args);
+    AppWindowController(slint::ComponentHandle<AppWindow> window, std::vector<std::string> launch_args,
+                        SettingsStore settings);
     ~AppWindowController();
 
     AppWindowController(const AppWindowController &) = delete;
