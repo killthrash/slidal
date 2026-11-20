@@ -8,26 +8,14 @@ export component SideClickable inherits Clickable {
     in property <string> rail-text: "";
 
     private property <int> rail-token: 0;
+    private property <bool> rail-hovered: root.compact && root.rail-enabled && root.has-hover;
 
-    changed has-hover => {
-        if (root.compact && root.rail-enabled) {
-            if (root.has-hover || root.has-focus) {
-                rail-token = SideRail.token + 1;
-                SideRail.show(root.rail-text, root.absolute-position.y + (root.height - Theme.control-sm) / 2);
-            } else {
-                SideRail.hide(rail-token);
-            }
-        }
-    }
-
-    changed has-focus => {
-        if (root.compact && root.rail-enabled) {
-            if (root.has-hover || root.has-focus) {
-                rail-token = SideRail.token + 1;
-                SideRail.show(root.rail-text, root.absolute-position.y + (root.height - Theme.control-sm) / 2);
-            } else {
-                SideRail.hide(rail-token);
-            }
+    changed rail-hovered => {
+        if (root.rail-hovered) {
+            rail-token = SideRail.token + 1;
+            SideRail.show(root.rail-text, root.absolute-position.y + (root.height - Theme.control-sm) / 2);
+        } else {
+            SideRail.hide(rail-token);
         }
     }
 }

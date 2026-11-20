@@ -4,25 +4,32 @@ import "../resources/fonts/Quicksand-Bold.ttf";
 import "../resources/fonts/JetbrainsMono-SemiBold.ttf";
 
 import { ThemeColors, ThemeKind } from "./themes/types.slint";
-import { AmberDark } from "./themes/amber-dark.slint";
-import { OceanDark } from "./themes/ocean-dark.slint";
-import { CalmDark } from "./themes/calm-dark.slint";
-import { NeutralDark } from "./themes/neutral-dark.slint";
-import { MistLight } from "./themes/mist-light.slint";
+import { PlumDark } from "./themes/plum-dark.slint";
+import { OliveDark } from "./themes/olive-dark.slint";
+import { EspressoDark } from "./themes/espresso-dark.slint";
+import { GraphiteDark } from "./themes/graphite-dark.slint";
+import { CobaltDark } from "./themes/cobalt-dark.slint";
+import { HoneyDark } from "./themes/honey-dark.slint";
+import { LinenLight } from "./themes/linen-light.slint";
+import { LinenDark } from "./themes/linen-dark.slint";
+import { CobaltLight } from "./themes/cobalt-light.slint";
 
 export global Theme {
-    in-out property <ThemeKind> kind: amber-dark;
+    in-out property <ThemeKind> kind: cobalt-dark;
     callback theme-changed(ThemeKind);
 
     changed kind => { root.theme-changed(root.kind); }
 
     private property <ThemeColors> current:
-        root.kind == amber-dark ? AmberDark.palette
-        : root.kind == ocean-dark ? OceanDark.palette
-        : root.kind == calm-dark ? CalmDark.palette
-        : root.kind == neutral-dark ? NeutralDark.palette
-        : root.kind == mist-light ? MistLight.palette
-        : AmberDark.palette;
+         root.kind == plum-dark ? PlumDark.palette
+        : root.kind == olive-dark ? OliveDark.palette
+        : root.kind == espresso-dark ? EspressoDark.palette
+        : root.kind == graphite-dark ? GraphiteDark.palette
+        : root.kind == honey-dark ? HoneyDark.palette
+        : root.kind == linen-light ? LinenLight.palette
+        : root.kind == linen-dark ? LinenDark.palette
+        : root.kind == cobalt-light ? CobaltLight.palette
+        : CobaltDark.palette;
 
     out property <color> app-bg:               root.current.app-bg;
     out property <color> page-bg:              root.current.page-bg;

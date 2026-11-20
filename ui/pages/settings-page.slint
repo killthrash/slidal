@@ -1,9 +1,13 @@
 import { Theme } from "../theme.slint";
-import { AmberDark } from "../themes/amber-dark.slint";
-import { OceanDark } from "../themes/ocean-dark.slint";
-import { CalmDark } from "../themes/calm-dark.slint";
-import { NeutralDark } from "../themes/neutral-dark.slint";
-import { MistLight } from "../themes/mist-light.slint";
+import { PlumDark } from "../themes/plum-dark.slint";
+import { OliveDark } from "../themes/olive-dark.slint";
+import { EspressoDark } from "../themes/espresso-dark.slint";
+import { GraphiteDark } from "../themes/graphite-dark.slint";
+import { CobaltDark } from "../themes/cobalt-dark.slint";
+import { HoneyDark } from "../themes/honey-dark.slint";
+import { LinenLight } from "../themes/linen-light.slint";
+import { LinenDark } from "../themes/linen-dark.slint";
+import { CobaltLight } from "../themes/cobalt-light.slint";
 import { Icons } from "../icons.slint";
 import { StreamingQuality, VideoQuality, ConfirmAction, NormalizationMode } from "../enums/index.slint";
 import { Layout, SettingsView, ConfirmDialog } from "../states/index.slint";
@@ -220,11 +224,15 @@ export component SettingsPage inherits PageSurface {
 
             ThemeGrid {
                 items: [
-                    { title: "Amber Dark", description: "Default", preview: AmberDark.palette, kind: amber-dark },
-                    { title: "Ocean Dark", description: "Cool blue", preview: OceanDark.palette, kind: ocean-dark },
-                    { title: "Calm Dark", description: "Soft slate", preview: CalmDark.palette, kind: calm-dark },
-                    { title: "Neutral Dark", description: "Pure grayscale", preview: NeutralDark.palette, kind: neutral-dark },
-                    { title: "Mist Light", description: "Soft daylight", preview: MistLight.palette, kind: mist-light },
+                    { title: "Cobalt Dark", description: "Near-black and electric blue", preview: CobaltDark.palette, kind: cobalt-dark },
+                    { title: "Cobalt Light", description: "Soft gray and electric blue", preview: CobaltLight.palette, kind: cobalt-light },
+                    { title: "Plum Dark", description: "Plum and blush ivory", preview: PlumDark.palette, kind: plum-dark },
+                    { title: "Olive Dark", description: "Olive and linen", preview: OliveDark.palette, kind: olive-dark },
+                    { title: "Espresso Dark", description: "Espresso and parchment", preview: EspressoDark.palette, kind: espresso-dark },
+                    { title: "Graphite Dark", description: "Graphite and pale blue", preview: GraphiteDark.palette, kind: graphite-dark },
+                    { title: "Honey Dark", description: "Warm brown and amber", preview: HoneyDark.palette, kind: honey-dark },
+                    { title: "Linen Light", description: "Warm sand and ink", preview: LinenLight.palette, kind: linen-light },
+                    { title: "Linen Dark", description: "Warm ink and flax", preview: LinenDark.palette, kind: linen-dark },
                 ];
                 chosen(kind) => { Theme.kind = kind; }
             }

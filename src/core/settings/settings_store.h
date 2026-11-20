@@ -8,7 +8,17 @@
 
 namespace slidal {
 
-enum class ThemeId { amber_dark, ocean_dark, calm_dark, neutral_dark, mist_light };
+enum class ThemeId {
+    plum_dark,
+    olive_dark,
+    espresso_dark,
+    graphite_dark,
+    cobalt_dark,
+    honey_dark,
+    linen_light,
+    linen_dark,
+    cobalt_light,
+};
 
 enum class VideoQualityTier { best, medium, data_saver };
 
@@ -20,7 +30,7 @@ struct Settings {
     LoudnessMode normalization_mode{LoudnessMode::album};
     float normalization_target{-16.0f};
     int volume{70};
-    ThemeId theme_kind{ThemeId::amber_dark};
+    ThemeId theme_kind{ThemeId::cobalt_dark};
     bool sidebar_collapsed{false};
     bool window_maximized{false};
     int window_x{0};

@@ -76,25 +76,33 @@ NormalizationMode to_ui_normalization_mode(LoudnessMode mode)
 ThemeId to_theme_id(ThemeKind kind)
 {
     switch (kind) {
-    case ThemeKind::AmberDark: return ThemeId::amber_dark;
-    case ThemeKind::OceanDark: return ThemeId::ocean_dark;
-    case ThemeKind::CalmDark: return ThemeId::calm_dark;
-    case ThemeKind::NeutralDark: return ThemeId::neutral_dark;
-    case ThemeKind::MistLight: return ThemeId::mist_light;
+    case ThemeKind::PlumDark: return ThemeId::plum_dark;
+    case ThemeKind::OliveDark: return ThemeId::olive_dark;
+    case ThemeKind::EspressoDark: return ThemeId::espresso_dark;
+    case ThemeKind::GraphiteDark: return ThemeId::graphite_dark;
+    case ThemeKind::CobaltDark: return ThemeId::cobalt_dark;
+    case ThemeKind::HoneyDark: return ThemeId::honey_dark;
+    case ThemeKind::LinenLight: return ThemeId::linen_light;
+    case ThemeKind::LinenDark: return ThemeId::linen_dark;
+    case ThemeKind::CobaltLight: return ThemeId::cobalt_light;
     }
-    return ThemeId::amber_dark;
+    return ThemeId::cobalt_dark;
 }
 
 ThemeKind to_theme_kind(ThemeId id)
 {
     switch (id) {
-    case ThemeId::amber_dark: return ThemeKind::AmberDark;
-    case ThemeId::ocean_dark: return ThemeKind::OceanDark;
-    case ThemeId::calm_dark: return ThemeKind::CalmDark;
-    case ThemeId::neutral_dark: return ThemeKind::NeutralDark;
-    case ThemeId::mist_light: return ThemeKind::MistLight;
+    case ThemeId::plum_dark: return ThemeKind::PlumDark;
+    case ThemeId::olive_dark: return ThemeKind::OliveDark;
+    case ThemeId::espresso_dark: return ThemeKind::EspressoDark;
+    case ThemeId::graphite_dark: return ThemeKind::GraphiteDark;
+    case ThemeId::cobalt_dark: return ThemeKind::CobaltDark;
+    case ThemeId::honey_dark: return ThemeKind::HoneyDark;
+    case ThemeId::linen_light: return ThemeKind::LinenLight;
+    case ThemeId::linen_dark: return ThemeKind::LinenDark;
+    case ThemeId::cobalt_light: return ThemeKind::CobaltLight;
     }
-    return ThemeKind::AmberDark;
+    return ThemeKind::CobaltDark;
 }
 }
 

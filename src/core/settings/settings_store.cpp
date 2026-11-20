@@ -19,13 +19,17 @@ constexpr std::string_view k_version = "1";
 std::string_view theme_id_name(ThemeId id)
 {
     switch (id) {
-    case ThemeId::amber_dark: return "amber-dark";
-    case ThemeId::ocean_dark: return "ocean-dark";
-    case ThemeId::calm_dark: return "calm-dark";
-    case ThemeId::neutral_dark: return "neutral-dark";
-    case ThemeId::mist_light: return "mist-light";
+    case ThemeId::plum_dark: return "plum-dark";
+    case ThemeId::olive_dark: return "olive-dark";
+    case ThemeId::espresso_dark: return "espresso-dark";
+    case ThemeId::graphite_dark: return "graphite-dark";
+    case ThemeId::cobalt_dark: return "cobalt-dark";
+    case ThemeId::honey_dark: return "honey-dark";
+    case ThemeId::linen_light: return "linen-light";
+    case ThemeId::linen_dark: return "linen-dark";
+    case ThemeId::cobalt_light: return "cobalt-light";
     }
-    return "amber-dark";
+    return "cobalt-dark";
 }
 
 std::string_view video_quality_name(VideoQualityTier quality)
@@ -66,11 +70,15 @@ std::optional<LoudnessMode> parse_normalization_mode(std::string_view name)
 
 std::optional<ThemeId> parse_theme_id(std::string_view name)
 {
-    if (name == "amber-dark") return ThemeId::amber_dark;
-    if (name == "ocean-dark") return ThemeId::ocean_dark;
-    if (name == "calm-dark") return ThemeId::calm_dark;
-    if (name == "neutral-dark") return ThemeId::neutral_dark;
-    if (name == "mist-light") return ThemeId::mist_light;
+    if (name == "plum-dark") return ThemeId::plum_dark;
+    if (name == "olive-dark") return ThemeId::olive_dark;
+    if (name == "espresso-dark") return ThemeId::espresso_dark;
+    if (name == "graphite-dark") return ThemeId::graphite_dark;
+    if (name == "cobalt-dark") return ThemeId::cobalt_dark;
+    if (name == "honey-dark") return ThemeId::honey_dark;
+    if (name == "linen-light") return ThemeId::linen_light;
+    if (name == "linen-dark") return ThemeId::linen_dark;
+    if (name == "cobalt-light") return ThemeId::cobalt_light;
     return std::nullopt;
 }
 
