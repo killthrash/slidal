@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../../theme.slint";
 import { Format } from "../../format.slint";
-import { DialogShell } from "./dialog-shell.slint";
+import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
 import { PlaylistRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { PlaylistPicker } from "../../states/index.slint";
@@ -15,8 +15,6 @@ export component PlaylistPickerDialog inherits DialogShell {
     panel-label: "Add to playlist";
     panel-subtitle: PlaylistPicker.track-title;
     dismissed => { PlaylistPicker.visible = false; }
-    opened => { search.focus(); }
-    closed => { search.blur(); }
 
     pure function matches(playlist: PlaylistRef) -> bool {
         let query = PlaylistPicker.filter.to-lowercase();
@@ -24,15 +22,18 @@ export component PlaylistPickerDialog inherits DialogShell {
     }
 
     VerticalLayout {
+        DialogInitialFocus { focus-target => { search.focus(); } }
+
         padding-left: Theme.spacing-lg;
         padding-right: Theme.spacing-lg;
         padding-bottom: Theme.spacing-lg;
         spacing: Theme.spacing-md;
 
         search := SearchBar {
+
             placeholder-text: "Search playlists…";
             text <=> PlaylistPicker.filter;
-            dismissed => { PlaylistPicker.visible = false; }
+            dismissed => { root.request-dismiss(); }
         }
 
         if PlaylistPicker.loading : Text {

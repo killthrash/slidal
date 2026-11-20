@@ -130,6 +130,13 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
     window_->global<PlaylistPicker>().on_copy_opened(
         [this](const slint::SharedString &source_id, const slint::SharedString &title)
         { open_copy_playlist_picker(std::string{source_id}, std::string{title}); });
+    window_->global<PlaylistPicker>().on_radio_copy_opened([this] { open_radio_copy_picker(); });
+    auto &confirm = window_->global<ConfirmDialog>();
+    confirm.on_skip_confirmed([this] {
+        if (window_->global<ConfirmDialog>().get_action() == ConfirmAction::CopyAddAll)
+            finish_playlist_copy(true);
+    });
+    confirm.on_canceled([this] { cancel_confirm(); });
     window_->global<PlaylistPicker>().on_choose(
         [this](const slint::SharedString &playlist_id)
         { choose_playlist(std::string{playlist_id}); });
@@ -145,6 +152,9 @@ void PlaylistController::clear()
 {
     ++picker_generation_;
     picker_model_.reset();
+    picker_radio_refs_.reset();
+    cancel_confirm();
+    window_->global<ConfirmDialog>().set_visible(false);
     invite_share_ = {};
     invite_playlist_id_.clear();
 
@@ -559,7 +569,7 @@ void PlaylistController::open_playlist_picker(int track_id, std::string title, b
     picker.set_is_video(is_video);
     picker.set_copy_from(slint::SharedString{});
     picker.set_track_title(slint::SharedString{title});
-    begin_picker_session(std::move(title));
+    begin_picker_session();
 }
 
 void PlaylistController::open_copy_playlist_picker(std::string source_id, std::string title)
@@ -569,12 +579,35 @@ void PlaylistController::open_copy_playlist_picker(std::string source_id, std::s
     picker.set_is_video(false);
     picker.set_copy_from(slint::SharedString{source_id});
     picker.set_track_title(slint::SharedString{title});
-    begin_picker_session(std::move(title));
+    begin_picker_session();
 }
 
-void PlaylistController::begin_picker_session(std::string title)
+void PlaylistController::open_radio_copy_picker()
+{
+    const auto &radio = window_->global<RadioView>();
+    const auto songs = radio.get_songs();
+    if (!radio.get_complete() || !songs)
+        return;
+
+    auto refs = std::make_shared<ItemRefs>();
+    const auto count = songs->row_count();
+    refs->reserve(count);
+    for (std::size_t index = 0; index < count; ++index)
+        if (const auto song = songs->row_data(index))
+            refs->emplace_back(std::to_string(song->track.id), song->track.is_video);
+
+    auto &picker = window_->global<PlaylistPicker>();
+    picker.set_track_id(0);
+    picker.set_is_video(false);
+    picker.set_copy_from(slint::SharedString{});
+    picker.set_track_title(radio.get_title());
+    begin_picker_session(std::move(refs));
+}
+
+void PlaylistController::begin_picker_session(std::shared_ptr<ItemRefs> radio_refs)
 {
     auto &picker = window_->global<PlaylistPicker>();
+    picker_radio_refs_ = std::move(radio_refs);
     picker.set_filter(slint::SharedString{});
     picker_model_ = std::make_shared<slint::VectorModel<PlaylistRef>>();
     picker.set_playlists(picker_model_);
@@ -655,14 +688,14 @@ void PlaylistController::add_track_to_playlist(std::string playlist_id, int trac
     client_.mutate_json<tidal::PlaylistItemsAddResult>(
         tidal::http_method::post, tidal::routes::playlist_items(playlist_id), {}, body,
         tidal::parse_playlist_items_add,
-        [this, playlist_id](tidal::PlaylistItemsAddResult result)
+        [this, playlist_id, track_id, is_video](tidal::PlaylistItemsAddResult result)
         {
             window_->global<PlaylistPicker>().set_visible(false);
 
             if (result.already_present) {
                 duplicate_playlist_id_ = playlist_id;
-                duplicate_track_id_    = window_->global<PlaylistPicker>().get_track_id();
-                duplicate_is_video_    = window_->global<PlaylistPicker>().get_is_video();
+                duplicate_track_id_    = track_id;
+                duplicate_is_video_    = is_video;
                 auto &confirm          = window_->global<ConfirmDialog>();
                 confirm.set_action(ConfirmAction::AddDuplicate);
                 confirm.set_title("Already in playlist");
@@ -688,6 +721,16 @@ void PlaylistController::add_track_to_playlist(std::string playlist_id, int trac
 void PlaylistController::choose_playlist(std::string playlist_id)
 {
     auto &picker = window_->global<PlaylistPicker>();
+    if (playlist_id.empty())
+        return;
+
+    if (picker_radio_refs_) {
+        picker.set_visible(false);
+        prepare_playlist_copy(std::move(playlist_id), ++picker_generation_,
+                              std::exchange(picker_radio_refs_, {}));
+        return;
+    }
+
     const std::string copy_from{picker.get_copy_from()};
     if (!copy_from.empty()) {
         picker.set_visible(false);
@@ -698,7 +741,7 @@ void PlaylistController::choose_playlist(std::string playlist_id)
 
     const int track_id = picker.get_track_id();
     const bool is_video = picker.get_is_video();
-    if (track_id <= 0 || playlist_id.empty())
+    if (track_id <= 0)
         return;
 
     add_track_to_playlist(std::move(playlist_id), track_id, false, is_video);
@@ -713,31 +756,39 @@ void PlaylistController::copy_playlist(std::string source_id, std::string target
     }
 
     const std::uint64_t generation = ++picker_generation_;
-    auto refs = std::make_shared<std::vector<std::pair<std::string, bool>>>();
-    auto target_refs = std::make_shared<std::vector<std::pair<std::string, bool>>>();
+    auto refs = std::make_shared<ItemRefs>();
     fetch_playlist_refs(source_id, generation, {}, refs,
-                        [this, generation, target_id, refs, target_refs]
+                        [this, generation, target_id = std::move(target_id), refs]
                         {
-                            fetch_playlist_refs(target_id, generation, {}, target_refs,
-                                                [this, target_id, refs, target_refs]
-                                                {
-                                                    plan_playlist_copy(target_id, refs,
-                                                                       target_refs);
-                                                });
+                            prepare_playlist_copy(target_id, generation, refs);
+                        });
+}
+
+void PlaylistController::prepare_playlist_copy(std::string target_id, std::uint64_t generation,
+                                               std::shared_ptr<ItemRefs> refs)
+{
+    if (refs->empty()) {
+        window_->global<Notifier>().invoke_show(slint::SharedString{"Nothing to copy"});
+        return;
+    }
+
+    auto target_refs = std::make_shared<ItemRefs>();
+    fetch_playlist_refs(target_id, generation, {}, target_refs,
+                        [this, target_id, refs = std::move(refs), target_refs]
+                        {
+                            plan_playlist_copy(target_id, refs, target_refs);
                         });
 }
 
 void PlaylistController::plan_playlist_copy(
-    const std::string &target_id, std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
-    const std::shared_ptr<std::vector<std::pair<std::string, bool>>> &target_refs)
+    const std::string &target_id, std::shared_ptr<ItemRefs> refs,
+    const std::shared_ptr<ItemRefs> &target_refs)
 {
-    std::set<std::string> existing;
-    for (const auto &[id, is_video] : *target_refs)
-        existing.insert(id);
+    const std::set existing(target_refs->begin(), target_refs->end());
 
     std::size_t duplicates = 0;
-    for (const auto &[id, is_video] : *refs)
-        if (existing.count(id) != 0)
+    for (const auto &ref : *refs)
+        if (existing.contains(ref))
             ++duplicates;
 
     const std::size_t total = refs->size();
@@ -757,23 +808,21 @@ void PlaylistController::plan_playlist_copy(
         + " tracks are already in this playlist. Add them anyway, skip the"
           " duplicated tracks, or cancel?"});
     confirm.set_confirm_label("Add anyway");
-    confirm.set_skip_label("Skip duplicates");
     confirm.set_destructive(false);
     confirm.set_visible(true);
 }
 
 void PlaylistController::finish_playlist_copy(bool skip_duplicates)
 {
-    const auto refs = pending_copy_refs_;
-    pending_copy_refs_.reset();
-    if (!refs)
-        return;
-    post_playlist_copy(pending_copy_target_id_, refs, skip_duplicates);
+    auto refs = std::exchange(pending_copy_refs_, {});
+    auto target_id = std::exchange(pending_copy_target_id_, {});
+    if (refs)
+        post_playlist_copy_batch(target_id, std::move(refs), skip_duplicates, 0);
 }
 
 void PlaylistController::fetch_playlist_refs(
     const std::string &playlist_id, std::uint64_t generation, std::string cursor,
-    std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+    std::shared_ptr<ItemRefs> refs,
     std::function<void()> on_done)
 {
     tidal::Params params = {{"include", "items"}};
@@ -790,7 +839,7 @@ void PlaylistController::fetch_playlist_refs(
             for (const auto &track : page.tracks)
                 refs->emplace_back(std::to_string(track.id), track.is_video);
 
-            if (!page.tracks.empty() && !page.next_cursor.empty()) {
+            if (!page.next_cursor.empty()) {
                 fetch_playlist_refs(playlist_id, generation, std::move(page.next_cursor), refs,
                                     std::move(on_done));
                 return;
@@ -798,22 +847,14 @@ void PlaylistController::fetch_playlist_refs(
 
             on_done();
         },
-        [this](tidal::Error error) { notify_failure(error, "Could not read playlist"); });
-}
-
-void PlaylistController::post_playlist_copy(
-    const std::string &target_id, std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
-    bool skip_duplicates)
-{
-    if (refs->empty()) {
-        window_->global<Notifier>().invoke_show(slint::SharedString{"Nothing to copy"});
-        return;
-    }
-    post_playlist_copy_batch(target_id, std::move(refs), skip_duplicates, 0);
+        [this, generation](tidal::Error error) {
+            if (generation == picker_generation_)
+                notify_failure(error, "Could not read playlist");
+        });
 }
 
 void PlaylistController::post_playlist_copy_batch(
-    const std::string &target_id, std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+    const std::string &target_id, std::shared_ptr<ItemRefs> refs,
     bool skip_duplicates, std::size_t begin)
 {
     constexpr std::size_t max_batch = 50;
@@ -841,9 +882,12 @@ void PlaylistController::post_playlist_copy_batch(
         {
             if (end < refs->size())
                 post_playlist_copy_batch(target_id, refs, skip_duplicates, end);
-            else
+            else {
+                library_.reload_items(target_id);
+                library_pages_.refresh_current();
                 window_->global<Notifier>().invoke_show(
                     slint::SharedString{"Playlist tracks copied"});
+            }
         },
         [this](tidal::Error error) { notify_failure(error, "Could not copy tracks"); });
 }
@@ -988,6 +1032,14 @@ void PlaylistController::confirm_duplicate_add()
     add_track_to_playlist(playlist_id, track_id, true, duplicate_is_video_);
 }
 
+void PlaylistController::cancel_confirm()
+{
+    duplicate_playlist_id_.clear();
+    duplicate_track_id_ = 0;
+    pending_copy_target_id_.clear();
+    pending_copy_refs_.reset();
+}
+
 void PlaylistController::handle_confirm()
 {
     switch (window_->global<ConfirmDialog>().get_action()) {
@@ -995,7 +1047,7 @@ void PlaylistController::handle_confirm()
     case ConfirmAction::AddDuplicate: confirm_duplicate_add(); break;
     case ConfirmAction::DeleteFolder: confirm_folder_delete(); break;
     case ConfirmAction::CopyAddAll: finish_playlist_copy(false); break;
-    case ConfirmAction::CopySkipDuplicates: finish_playlist_copy(true); break;
+    case ConfirmAction::ClearCoverCache:
     case ConfirmAction::None: break;
     }
 }
@@ -1203,7 +1255,7 @@ void PlaylistController::join_with_code(std::string code)
 void PlaylistController::refresh_views()
 {
     library_.refresh();
-    library_pages_.refresh_current();
+    library_pages_.refresh_folder();
 }
 
 void PlaylistController::edit_playlist(std::string playlist_id, bool was_public, std::string name,

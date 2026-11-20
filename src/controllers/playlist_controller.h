@@ -39,6 +39,10 @@ public:
     void handle_confirm();
 
 private:
+    using ItemRefs = std::vector<std::pair<std::string, bool>>;
+
+    void open_radio_copy_picker();
+    void cancel_confirm();
     void open_invite_dialog();
     void create_invite();
     void revoke_invite();
@@ -57,21 +61,20 @@ private:
                          bool is_public, std::string cover_path);
     void edit_playlist(std::string playlist_id, bool was_public, std::string name,
                        std::string description, bool is_public, std::string cover_path);
-    void begin_picker_session(std::string title);
+    void begin_picker_session(std::shared_ptr<ItemRefs> radio_refs = {});
     void copy_playlist(std::string source_id, std::string target_id);
+    void prepare_playlist_copy(std::string target_id, std::uint64_t generation,
+                               std::shared_ptr<ItemRefs> refs);
     void plan_playlist_copy(const std::string &target_id,
-                            std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
-                            const std::shared_ptr<std::vector<std::pair<std::string, bool>>> &target_refs);
+                            std::shared_ptr<ItemRefs> refs,
+                            const std::shared_ptr<ItemRefs> &target_refs);
     void finish_playlist_copy(bool skip_duplicates);
     void fetch_playlist_refs(const std::string &playlist_id, std::uint64_t generation,
                              std::string cursor,
-                             std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+                             std::shared_ptr<ItemRefs> refs,
                              std::function<void()> on_done);
-    void post_playlist_copy(const std::string &target_id,
-                            std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
-                            bool skip_duplicates);
     void post_playlist_copy_batch(const std::string &target_id,
-                                  std::shared_ptr<std::vector<std::pair<std::string, bool>>> refs,
+                                  std::shared_ptr<ItemRefs> refs,
                                   bool skip_duplicates, std::size_t begin);
     void upload_cover(const std::string &playlist_id, const std::string &path,
                       std::function<void()> on_done,
@@ -108,11 +111,12 @@ private:
     std::uint64_t picker_generation_{0};
     std::uint64_t folder_op_generation_{0};
     std::shared_ptr<slint::VectorModel<PlaylistRef>> picker_model_;
+    std::shared_ptr<ItemRefs> picker_radio_refs_;
     std::string duplicate_playlist_id_;
     int duplicate_track_id_{0};
     bool duplicate_is_video_{false};
     std::string pending_copy_target_id_;
-    std::shared_ptr<std::vector<std::pair<std::string, bool>>> pending_copy_refs_;
+    std::shared_ptr<ItemRefs> pending_copy_refs_;
     tidal::PlaylistShare invite_share_;
     std::string invite_playlist_id_;
     std::jthread cover_io_;

@@ -17,7 +17,6 @@ import { DetailHeader } from "../components/media/detail-header.slint";
 export component AlbumPage inherits PageSurface {
     callback play-album;
     callback shuffle-album;
-    callback share(string);
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-label:
@@ -116,7 +115,6 @@ export component AlbumPage inherits PageSurface {
                 copy-label: "Copy album link";
                 share-url: AlbumView.share-url;
 
-                share(url) => { root.share(url); }
             }
         }
 

@@ -1,0 +1,21 @@
+import { ScrollArea } from "../primitives/list-view.slint";
+
+export component DialogBody inherits Rectangle {
+    min-height: 0px;
+    preferred-height: content.preferred-height;
+    vertical-stretch: 1;
+
+    ScrollArea {
+        width: 100%;
+        height: 100%;
+        content-width: self.width;
+        content-height: content.preferred-height;
+
+        content := VerticalLayout {
+            width: parent.width;
+            height: self.preferred-height;
+
+            @children
+        }
+    }
+}

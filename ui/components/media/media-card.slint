@@ -18,7 +18,7 @@ export component MediaCard inherits Clickable {
     clicked => { root.activated(); }
 
     pointer-event(event) => {
-        if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+        if (root.menu-enabled && event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
             root.menu-requested();
         }
     }

@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
-import { DialogShell } from "./dialog-shell.slint";
+import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogBody } from "./dialog-body.slint";
 import { DialogFooter } from "./dialog-footer.slint";
 import { JoinPlaylistDialog } from "../../states/index.slint";
 import { ActionButton } from "../primitives/action-button.slint";
@@ -7,37 +8,41 @@ import { InputField } from "../primitives/input-field.slint";
 
 export component JoinPlaylistDialogView inherits DialogShell {
     open: JoinPlaylistDialog.visible;
+    busy: JoinPlaylistDialog.busy;
     panel-label: "Join a playlist";
     panel-subtitle: "Paste the invite link you received.";
     panel-closable: false;
     dismissed => { JoinPlaylistDialog.visible = false; }
-    opened => { code-field.focus-input(); }
-    closed => { code-field.clear-focus-input(); }
 
     VerticalLayout {
-        VerticalLayout {
-            padding-left: Theme.spacing-lg;
-            padding-right: Theme.spacing-lg;
-            padding-bottom: Theme.spacing-md;
-            spacing: Theme.spacing-md;
+        DialogInitialFocus { focus-target => { code-field.focus-input(); } }
 
-            code-field := InputField {
-                placeholder: "Invite link";
-                text <=> JoinPlaylistDialog.code;
-                enabled: !JoinPlaylistDialog.busy;
-                label: "Invite link";
-                accepted => {
-                    if (!JoinPlaylistDialog.busy) {
-                        JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+        DialogBody {
+            VerticalLayout {
+                padding-left: Theme.spacing-lg;
+                padding-right: Theme.spacing-lg;
+                padding-bottom: Theme.spacing-md;
+                spacing: Theme.spacing-md;
+
+                code-field := InputField {
+
+                    placeholder: "Invite link";
+                    text <=> JoinPlaylistDialog.code;
+                    enabled: !JoinPlaylistDialog.busy;
+                    label: "Invite link";
+                    accepted => {
+                        if (!JoinPlaylistDialog.busy) {
+                            JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+                        }
                     }
                 }
-            }
 
-            if JoinPlaylistDialog.error != "" : Text {
-                text: JoinPlaylistDialog.error;
-                font-size: Theme.small-size;
-                color: Theme.danger;
-                wrap: word-wrap;
+                if JoinPlaylistDialog.error != "" : Text {
+                    text: JoinPlaylistDialog.error;
+                    font-size: Theme.small-size;
+                    color: Theme.danger;
+                    wrap: word-wrap;
+                }
             }
         }
 
@@ -45,7 +50,7 @@ export component JoinPlaylistDialogView inherits DialogShell {
             ActionButton {
                 label: "Cancel";
                 is-disabled: JoinPlaylistDialog.busy;
-                clicked => { JoinPlaylistDialog.visible = false; }
+                clicked => { root.request-dismiss(); }
             }
 
             ActionButton {

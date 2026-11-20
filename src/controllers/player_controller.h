@@ -98,6 +98,7 @@ private:
     void on_engine_error(std::string message);
     void handle_playback_failure(std::string reason, bool skip);
     void apply_track(const Track &track, std::uint64_t generation);
+    void toggle_playback();
     void ensure_media_controls();
     void update_media_metadata(const Track &track);
     void push_media_metadata(std::vector<std::byte> thumbnail);

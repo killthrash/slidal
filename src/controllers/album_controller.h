@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +26,7 @@ public:
     void clear();
     void set_track_favorite(int track_id, bool favorite);
     void set_album_favorite(const std::string &album_id, bool favorite);
-    void refresh_favorites();
+    void refresh_favorites(tidal::fav_kind kind);
 
 private:
     void apply_detail(tidal::AlbumDetail detail, std::uint64_t generation);
@@ -38,7 +39,7 @@ private:
                           std::shared_ptr<std::vector<tidal::MediaCard>> accumulated);
     void apply_more_albums(std::vector<tidal::MediaCard> cards, std::uint64_t generation);
     std::shared_ptr<slint::VectorModel<MediaCardRef>>
-    build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t generation);
+    build_cards(std::span<const tidal::MediaCard> cards, std::uint64_t generation);
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;

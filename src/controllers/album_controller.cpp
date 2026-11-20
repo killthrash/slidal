@@ -1,5 +1,6 @@
 #include "album_controller.h"
 
+#include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
 #include "core/tidal/routes.h"
 
@@ -19,7 +20,6 @@ namespace slidal {
 namespace {
 
 constexpr int k_album_cover_size = 640;
-constexpr int k_card_cover_size  = 160;
 constexpr std::size_t k_shelf_cap       = 25;
 constexpr std::size_t k_album_pages_cap = 10;
 
@@ -251,7 +251,7 @@ void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album 
                 if (generation != generation_)
                     return;
                 auto &view = window_->global<AlbumView>();
-                view.set_related_albums(build_cards(std::move(cards), generation));
+                view.set_related_albums(build_cards(cards, generation));
                 view.set_related_albums_loading(false);
             },
             [this, generation](tidal::Error)
@@ -283,7 +283,7 @@ void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album 
             if (generation != generation_)
                 return;
             auto &view = window_->global<AlbumView>();
-            view.set_related_artists(build_cards(std::move(cards), generation));
+            view.set_related_artists(build_cards(cards, generation));
             view.set_related_artists_loading(false);
         },
         [this, generation](tidal::Error)
@@ -321,7 +321,7 @@ void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album 
                 versions.push_back(std::move(card));
             }
             auto &view = window_->global<AlbumView>();
-            view.set_other_versions(build_cards(std::move(versions), generation));
+            view.set_other_versions(build_cards(versions, generation));
             view.set_versions_loading(false);
         },
         [this, generation](tidal::Error)
@@ -378,53 +378,15 @@ void AlbumController::apply_more_albums(std::vector<tidal::MediaCard> cards,
     }
 
     auto &view = window_->global<AlbumView>();
-    view.set_more_albums(build_cards(std::move(unique), generation));
+    view.set_more_albums(build_cards(unique, generation));
     view.set_more_albums_loading(false);
 }
 
 std::shared_ptr<slint::VectorModel<MediaCardRef>>
-AlbumController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t generation)
+AlbumController::build_cards(std::span<const tidal::MediaCard> cards, std::uint64_t generation)
 {
-    if (cards.size() > k_shelf_cap)
-        cards.resize(k_shelf_cap);
-
-    std::vector<MediaCardRef> rows;
-    rows.reserve(cards.size());
-    for (const auto &card : cards) {
-        MediaCardRef row;
-        row.id       = slint::SharedString{card.id};
-        row.title    = slint::SharedString{card.title};
-        row.subtitle = slint::SharedString{card.subtitle};
-        row.kind     = to_media_kind(card.kind);
-        rows.push_back(std::move(row));
-    }
-
-    auto model = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
-
-    for (std::size_t index = 0; index < cards.size(); ++index) {
-        const std::string url = tidal::cover_url(cards[index].cover, k_card_cover_size);
-        if (url.empty())
-            continue;
-
-        if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
-            MediaCardRef row = model->row_data(index).value();
-            row.cover        = cached;
-            model->set_row_data(index, row);
-            continue;
-        }
-
-        covers_.when_ready(url,
-                           [this, model, index, generation](slint::Image image)
-                           {
-                               if (generation != generation_)
-                                   return;
-                               MediaCardRef row = model->row_data(index).value();
-                               row.cover        = std::move(image);
-                               model->set_row_data(index, row);
-                           });
-    }
-
-    return model;
+    return build_card_model(covers_, cards.first(std::min(cards.size(), k_shelf_cap)),
+                            [this, generation] { return generation == generation_; });
 }
 
 void AlbumController::set_track_favorite(int track_id, bool favorite)
@@ -440,14 +402,16 @@ void AlbumController::set_album_favorite(const std::string &album_id, bool favor
         view.set_is_favorite(favorite);
 }
 
-void AlbumController::refresh_favorites()
+void AlbumController::refresh_favorites(tidal::fav_kind kind)
 {
     auto &view = window_->global<AlbumView>();
-    const std::string album_id{view.get_album_id()};
-    if (!album_id.empty())
-        view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::album, album_id));
-    if (auto model = song_vector_model(view.get_songs()))
-        seed_track_favorites(*model, favorites_);
+    if (kind == tidal::fav_kind::album) {
+        const auto album_id = view.get_album_id();
+        if (!album_id.empty())
+            view.set_is_favorite(favorites_.is_favorite(kind, album_id));
+    } else if (auto model = song_vector_model(view.get_songs())) {
+        seed_track_favorites(*model, favorites_, kind);
+    }
 }
 
 } // namespace slidal

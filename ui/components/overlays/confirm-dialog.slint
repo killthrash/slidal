@@ -1,6 +1,7 @@
 import { Theme } from "../../theme.slint";
 import { ActionButton } from "../primitives/action-button.slint";
-import { DialogShell } from "./dialog-shell.slint";
+import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogBody } from "./dialog-body.slint";
 import { DialogFooter } from "./dialog-footer.slint";
 import { ConfirmDialog } from "../../states/index.slint";
 
@@ -10,42 +11,41 @@ export component ConfirmDialogView inherits DialogShell {
     panel-closable: false;
     panel-label: ConfirmDialog.title;
     dismissed => {
-        root.close-dialog();
         ConfirmDialog.canceled();
-    }
-    opened => { cancel.focus(); }
-
-    function close-dialog() {
         ConfirmDialog.visible = false;
-        ConfirmDialog.cancel-primary = false;
     }
 
     VerticalLayout {
-        VerticalLayout {
-            padding-left: Theme.spacing-lg;
-            padding-right: Theme.spacing-lg;
-            padding-bottom: Theme.spacing-md;
+        DialogInitialFocus { focus-target => { cancel.focus(); } }
 
-            Text {
-                text: ConfirmDialog.message;
-                font-size: Theme.small-size;
-                color: Theme.text-secondary;
-                wrap: word-wrap;
+        DialogBody {
+            VerticalLayout {
+                padding-left: Theme.spacing-lg;
+                padding-right: Theme.spacing-lg;
+                padding-bottom: Theme.spacing-md;
+
+                Text {
+                    text: ConfirmDialog.message;
+                    font-size: Theme.small-size;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
             }
         }
 
         DialogFooter {
             cancel := ActionButton {
+
                 label: "Cancel";
                 primary: ConfirmDialog.cancel-primary;
-                clicked => { root.dismissed(); }
+                clicked => { root.request-dismiss(); }
             }
 
             if ConfirmDialog.skip-label != "" : ActionButton {
                 label: ConfirmDialog.skip-label;
                 clicked => {
                     ConfirmDialog.skip-confirmed();
-                    root.close-dialog();
+                    ConfirmDialog.visible = false;
                 }
             }
 
@@ -54,7 +54,7 @@ export component ConfirmDialogView inherits DialogShell {
                 danger: ConfirmDialog.destructive;
                 clicked => {
                     ConfirmDialog.confirmed();
-                    root.close-dialog();
+                    ConfirmDialog.visible = false;
                 }
             }
         }

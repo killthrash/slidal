@@ -1,5 +1,6 @@
 #include "dynamic_feed_loader.h"
 
+#include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
 #include "core/tidal/routes.h"
 
@@ -14,7 +15,6 @@ namespace slidal {
 namespace {
 
 constexpr std::string_view k_free_page_type = "HOME_FREE";
-constexpr int k_card_cover_size             = 160;
 constexpr int k_row_cover_size              = 80;
 
 // Keep the page include free of modules.items.albums: hydrating album resources
@@ -44,16 +44,6 @@ struct PendingCover {
     CoverTarget target{CoverTarget::card};
     std::string url;
 };
-
-MediaCardRef to_card_ref(const tidal::MediaCard &card)
-{
-    MediaCardRef ref;
-    ref.id       = slint::SharedString{card.id};
-    ref.title    = slint::SharedString{card.title};
-    ref.subtitle = slint::SharedString{card.subtitle};
-    ref.kind     = to_media_kind(card.kind);
-    return ref;
-}
 
 std::string joined_artists(const std::vector<tidal::TrackArtist> &artists)
 {

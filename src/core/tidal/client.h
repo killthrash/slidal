@@ -51,34 +51,8 @@ public:
     void mutate_json(http_method method, Route route, Params params, std::string body, Parse parse,
                      std::function<void(T)> on_ok, std::function<void(Error)> on_err)
     {
-        const std::string idempotency_key = generate_uuid();
-        submit([this, method, route, params = std::move(params), body = std::move(body),
-                idempotency_key, parse = std::move(parse), on_ok = std::move(on_ok),
-                on_err = std::move(on_err)](cpr::Session &session) mutable
-        {
-            Fetched fetched = fetch(session, route, params, route.authenticated, method, body,
-                                    idempotency_key);
-            if (fetched.status / 100 != 2) {
-                Error error = make_error(fetched);
-                post([on_err, error] { on_err(error); });
-                return;
-            }
-
-            simdjson::dom::parser parser;
-            simdjson::dom::element root;
-            if (parser.parse(fetched.body).get(root) != simdjson::SUCCESS) {
-                post([on_err] { on_err(Error{0, "parse", "Invalid response"}); });
-                return;
-            }
-
-            auto value = parse(root);
-            if (!value) {
-                post([on_err] { on_err(Error{0, "parse", "Unexpected response shape"}); });
-                return;
-            }
-
-            post([on_ok, value = std::move(*value)]() mutable { on_ok(std::move(value)); });
-        });
+        request_json(method, std::move(route), std::move(params), std::move(body), generate_uuid(),
+                     true, std::move(parse), std::move(on_ok), std::move(on_err));
     }
 
     void get_raw(Route route, Params params, std::function<void(std::string)> on_ok,
@@ -90,6 +64,11 @@ public:
                     std::function<void(Error)> on_err);
 
 private:
+    template<class T, class Parse>
+    void request_json(http_method method, Route route, Params params, std::string body,
+                      std::string idempotency_key, bool accept_any_2xx, Parse parse,
+                      std::function<void(T)> on_ok, std::function<void(Error)> on_err);
+
     struct Fetched {
         long status{0};
         std::string body;
@@ -97,13 +76,24 @@ private:
     };
 
     [[nodiscard]] Fetched fetch(cpr::Session &session, const Route &route, const Params &params,
-                                bool authenticated, http_method method = http_method::get,
+                                std::uint64_t auth_session, http_method method = http_method::get,
                                 const std::string &body = {},
                                 const std::string &idempotency_key = {});
     [[nodiscard]] static Error make_error(const Fetched &fetched);
     void submit(std::function<void(cpr::Session &)> task);
     void run();
     void post(std::function<void()> fn);
+    void post_response(const Route &route, std::uint64_t auth_session, std::function<void()> fn)
+    {
+        if (!route.authenticated) {
+            post(std::move(fn));
+            return;
+        }
+        post([this, auth_session, fn = std::move(fn)] {
+            if (tokens_.session() == auth_session)
+                fn();
+        });
+    }
 
     TokenStore &tokens_;
     Dispatcher dispatch_;
@@ -118,31 +108,47 @@ template<class T, class Parse>
 void TidalClient::get_json(Route route, Params params, Parse parse, std::function<void(T)> on_ok,
                            std::function<void(Error)> on_err)
 {
+    request_json(http_method::get, std::move(route), std::move(params), {}, {}, false,
+                 std::move(parse), std::move(on_ok), std::move(on_err));
+}
+
+template<class T, class Parse>
+void TidalClient::request_json(http_method method, Route route, Params params, std::string body,
+                               std::string idempotency_key, bool accept_any_2xx, Parse parse,
+                               std::function<void(T)> on_ok, std::function<void(Error)> on_err)
+{
     submit(
-        [this, route, params = std::move(params), parse = std::move(parse),
+        [this, method, route = std::move(route), params = std::move(params), body = std::move(body),
+         idempotency_key = std::move(idempotency_key), accept_any_2xx,
+         auth_session = tokens_.session(), parse = std::move(parse),
          on_ok = std::move(on_ok), on_err = std::move(on_err)](cpr::Session &session) mutable
         {
-            Fetched fetched = fetch(session, route, params, route.authenticated);
-            if (fetched.status != 200) {
+            const Fetched fetched = fetch(session, route, params, auth_session, method, body,
+                                          idempotency_key);
+            const bool success = accept_any_2xx ? fetched.status / 100 == 2 : fetched.status == 200;
+            if (!success) {
                 Error error = make_error(fetched);
-                post([on_err, error] { on_err(error); });
+                post_response(route, auth_session, [on_err, error] { on_err(error); });
                 return;
             }
 
             simdjson::dom::parser parser;
             simdjson::dom::element root;
             if (parser.parse(fetched.body).get(root) != simdjson::SUCCESS) {
-                post([on_err] { on_err(Error{0, "parse", "Invalid response"}); });
+                post_response(route, auth_session,
+                              [on_err] { on_err(Error{0, "parse", "Invalid response"}); });
                 return;
             }
 
             auto value = parse(root);
             if (!value) {
-                post([on_err] { on_err(Error{0, "parse", "Unexpected response shape"}); });
+                post_response(route, auth_session,
+                              [on_err] { on_err(Error{0, "parse", "Unexpected response shape"}); });
                 return;
             }
 
-            post([on_ok, value = std::move(*value)]() mutable { on_ok(std::move(value)); });
+            post_response(route, auth_session,
+                          [on_ok, value = std::move(*value)]() mutable { on_ok(std::move(value)); });
         });
 }
 

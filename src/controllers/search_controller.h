@@ -47,8 +47,6 @@ private:
     void set_top_result(tidal::MediaCard card, std::uint64_t generation);
     std::shared_ptr<slint::VectorModel<MediaCardRef>>
     build_hits(std::vector<tidal::MediaCard> cards);
-    std::shared_ptr<slint::VectorModel<MediaCardRef>>
-    build_cards(std::vector<tidal::MediaCard> cards);
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;

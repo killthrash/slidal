@@ -1,5 +1,6 @@
 #include "app-window-controller.h"
 
+#include "controllers/song_rows.h"
 #include "controllers/ui_dispatch.h"
 #include "core/clipboard.h"
 #include "core/tidal/auth.h"
@@ -263,7 +264,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       covers_(dispatch_to_ui),
       collator_(std::make_shared<TextCollator>("en-US")),
       library_(client_, favorites_, covers_, collator_, window_),
-      library_pages_(client_, favorites_, covers_, collator_, window_),
+      library_pages_(client_, favorites_, library_, covers_, collator_, window_),
       playlists_(client_, window_, library_, library_pages_, covers_),
       albums_(client_, favorites_, covers_, window_),
       artists_(client_, favorites_, covers_, window_),
@@ -304,7 +305,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->on_open_login([this]() { sign_in(); });
     window_->on_open_profile([this]() { open_profile(); });
     window_->on_logout([this]() { sign_out(); });
-    window_->on_share_url([](const slint::SharedString &url) { copy_text_to_clipboard(url); });
+    window_->global<LinkClipboard>().on_write([this](const slint::SharedString &url) {
+        return copy_text_to_clipboard(window_->window().win32_hwnd(), url);
+    });
     window_->on_activate_section([this](SidebarSection section) {
         switch (section) {
         case SidebarSection::Music:
@@ -421,7 +424,10 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                     tidal::Params{{"include", "albums,albums.coverArt,artists"}},
                     tidal::parse_track,
                     [this](tidal::Track track) { player_.play_track(std::move(track)); },
-                    [](tidal::Error) {});
+                    [this](tidal::Error)
+                    {
+                        window_->global<Notifier>().invoke_show(slint::SharedString{"Could not load track"});
+                    });
             }
             break;
         case MediaKind::Video: play_video_and_open(std::string{id}); break;
@@ -475,33 +481,37 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         });
     nav.on_back([this] { dismiss_search(); go_back(); });
     nav.on_forward([this] { dismiss_search(); go_forward(); });
+    library_.set_on_collection_page(
+        [this](const tidal::LibrarySnapshot &page, bool reset) {
+            library_pages_.collection_page(page, reset);
+        });
     auto &library_view = window_->global<Library>();
     library_view.on_toggle_track_favorite([this](int track_id) {
-        favorites_.toggle(tidal::fav_kind::track, std::to_string(track_id), favorite_done());
+        toggle_favorite(tidal::fav_kind::track, std::to_string(track_id));
     });
     library_view.on_toggle_video_favorite([this](int track_id) {
-        favorites_.toggle(tidal::fav_kind::video, std::to_string(track_id), favorite_done());
+        toggle_favorite(tidal::fav_kind::video, std::to_string(track_id));
     });
     library_view.on_toggle_album_favorite([this] {
-        favorites_.toggle(tidal::fav_kind::album,
-                          std::string{window_->global<AlbumView>().get_album_id()},
-                          favorite_done());
+        toggle_favorite(tidal::fav_kind::album,
+                        std::string{window_->global<AlbumView>().get_album_id()});
     });
     library_view.on_toggle_artist_follow([this] {
-        favorites_.toggle(tidal::fav_kind::artist,
-                          std::string{window_->global<ArtistView>().get_artist_id()},
-                          favorite_done());
+        toggle_favorite(tidal::fav_kind::artist,
+                        std::string{window_->global<ArtistView>().get_artist_id()});
     });
     library_view.on_toggle_playlist_favorite([this] {
-        favorites_.toggle(tidal::fav_kind::playlist,
-                          std::string{window_->global<PlaylistView>().get_playlist_id()},
-                          favorite_done());
+        toggle_favorite(tidal::fav_kind::playlist,
+                        std::string{window_->global<PlaylistView>().get_playlist_id()});
     });
     library_view.on_toggle_radio_favorite([this] {
-        favorites_.toggle(tidal::fav_kind::playlist,
-                          std::string{window_->global<RadioView>().get_mix_id()},
-                          favorite_done());
+        toggle_favorite(tidal::fav_kind::playlist,
+                        std::string{window_->global<RadioView>().get_mix_id()});
     });
+    auto &song_filter = window_->global<SongFilter>();
+    song_filter.on_project(filter_songs);
+    song_filter.on_source_index(unfiltered_song_index);
+
     window_->global<PlaylistView>().on_sort_tracks(
         [this](SongSort column, bool ascending) { library_.sort_tracks(column, ascending); });
     window_->global<LibraryTracksView>().on_sort_tracks(
@@ -520,6 +530,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 search_.set_track_favorite(*track_id, favorite);
                 library_.set_track_favorite(*track_id, favorite);
                 library_pages_.set_track_favorite(*track_id, favorite);
+                radio_.set_song_favorite(*track_id, favorite);
                 player_.set_track_favorite(*track_id, favorite);
                 break;
             }
@@ -528,6 +539,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                 if (!track_id)
                     return;
                 library_.set_video_favorite(*track_id, favorite);
+                radio_.set_song_favorite(*track_id, favorite, true);
                 player_.set_track_favorite(*track_id, favorite, true);
                 break;
             }
@@ -545,60 +557,49 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             }
         });
     favorites_.set_on_hydrated(
-        [this](tidal::fav_kind)
+        [this](tidal::fav_kind kind)
         {
-            albums_.refresh_favorites();
-            artists_.refresh_favorites();
-            search_.refresh_favorites();
-            library_.refresh_favorites();
-            library_pages_.refresh_favorites();
-            player_.refresh_favorite();
-            radio_.refresh_favorite();
+            switch (kind) {
+            case tidal::fav_kind::track:
+                albums_.refresh_favorites(kind);
+                artists_.refresh_favorites(kind);
+                search_.refresh_favorites();
+                [[fallthrough]];
+            case tidal::fav_kind::video:
+                library_.refresh_favorites(kind);
+                player_.refresh_favorite();
+                radio_.refresh_favorites(kind);
+                break;
+            case tidal::fav_kind::album:
+                albums_.refresh_favorites(kind);
+                break;
+            case tidal::fav_kind::artist:
+                artists_.refresh_favorites(kind);
+                break;
+            case tidal::fav_kind::playlist:
+                library_.refresh_favorites(kind);
+                radio_.refresh_favorites(kind);
+                break;
+            }
         });
     favorites_.set_on_hydrate_failed(
         [this](const tidal::Error &error) { notify_favorite_error(error); });
 
-    window_->global<LibraryAlbumsView>().on_filter_changed(
-        [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::ViewKind::albums, std::string{text});
+    using ViewKind = LibraryPagesController::ViewKind;
+    const auto bind_collection_controls = [this](auto &view, ViewKind kind) {
+        view.on_filter_changed([this, kind](const slint::SharedString &text) {
+            library_pages_.set_filter(kind, std::string{text});
         });
-    window_->global<LibraryProfilesView>().on_filter_changed(
-        [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::ViewKind::profiles, std::string{text});
+        view.on_sort_requested([this, kind](CollectionSort field) {
+            library_pages_.set_sort(kind, field);
         });
-    window_->global<LibraryPlaylistsView>().on_filter_changed(
-        [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::ViewKind::playlists, std::string{text});
-        });
-    window_->global<LibraryFolderView>().on_filter_changed(
-        [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::ViewKind::folder, std::string{text});
-        });
-    window_->global<LibraryVideosView>().on_filter_changed(
-        [this](const slint::SharedString &text) {
-            library_pages_.set_filter(LibraryPagesController::ViewKind::videos, std::string{text});
-        });
-
-    window_->global<LibraryAlbumsView>().on_sort_requested(
-        [this](CollectionSort field) {
-            library_pages_.set_sort(LibraryPagesController::ViewKind::albums, field);
-        });
-    window_->global<LibraryProfilesView>().on_sort_requested(
-        [this](CollectionSort field) {
-            library_pages_.set_sort(LibraryPagesController::ViewKind::profiles, field);
-        });
-    window_->global<LibraryPlaylistsView>().on_sort_requested(
-        [this](CollectionSort field) {
-            library_pages_.set_sort(LibraryPagesController::ViewKind::playlists, field);
-        });
-    window_->global<LibraryFolderView>().on_sort_requested(
-        [this](CollectionSort field) {
-            library_pages_.set_sort(LibraryPagesController::ViewKind::folder, field);
-        });
-    window_->global<LibraryVideosView>().on_sort_requested(
-        [this](CollectionSort field) {
-            library_pages_.set_sort(LibraryPagesController::ViewKind::videos, field);
-        });
+    };
+    bind_collection_controls(window_->global<LibraryAlbumsView>(), ViewKind::albums);
+    bind_collection_controls(window_->global<LibraryProfilesView>(), ViewKind::profiles);
+    bind_collection_controls(window_->global<LibraryPlaylistsView>(), ViewKind::playlists);
+    bind_collection_controls(window_->global<LibraryMixesView>(), ViewKind::mixes);
+    bind_collection_controls(window_->global<LibraryFolderView>(), ViewKind::folder);
+    bind_collection_controls(window_->global<LibraryVideosView>(), ViewKind::videos);
 
     window_->global<SettingsView>().on_video_quality_changed(
         [this](VideoQuality quality) { settings_.set_video_quality(quality); });
@@ -757,13 +758,25 @@ void AppWindowController::open_profile()
         });
 }
 
-std::function<void(std::optional<tidal::Error>)> AppWindowController::favorite_done()
+void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
 {
-    return [this](std::optional<tidal::Error> error)
+    const auto done = [this, kind, id](std::optional<tidal::Error> error)
     {
-        if (error)
+        if (error) {
             notify_favorite_error(*error);
+            return;
+        }
+        if (kind == tidal::fav_kind::track) {
+            if (const auto track_id = parse_track_id(id))
+                library_pages_.commit_track_favorite(*track_id, favorites_.is_favorite(kind, id));
+        } else if (kind == tidal::fav_kind::playlist) {
+            library_.refresh();
+            library_pages_.refresh_folder();
+        } else {
+            library_pages_.refresh_favorite_collection(kind);
+        }
     };
+    favorites_.toggle(kind, std::move(id), done);
 }
 
 void AppWindowController::notify_favorite_error(const tidal::Error &error)
@@ -930,11 +943,8 @@ void AppWindowController::sign_out()
     favorites_.clear();
     player_.sign_out_reset();
     library_.clear();
-    library_pages_.reset_cards(LibraryPagesController::ViewKind::albums);
-    library_pages_.reset_cards(LibraryPagesController::ViewKind::profiles);
-    library_pages_.reset_cards(LibraryPagesController::ViewKind::playlists);
-    library_pages_.reset_cards(LibraryPagesController::ViewKind::folder);
-    library_pages_.reset_cards(LibraryPagesController::ViewKind::videos);
+    library_pages_.clear();
+    radio_.clear();
     playlists_.clear();
     albums_.clear();
     artists_.clear();

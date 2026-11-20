@@ -5,7 +5,7 @@ import { SongRow } from "song-row.slint";
 
 export component SongListRow inherits VerticalLayout {
     in property <Song> song;
-    in property <bool> shown: true;
+    in property <int> source-index;
     in property <int> number: 1;
     in property <bool> is-current: false;
     in property <bool> is-playing: false;
@@ -26,13 +26,11 @@ export component SongListRow inherits VerticalLayout {
     callback remove(string);
 
     spacing: 0;
-    height: root.shown
-        ? SongColumns.row-height
-            + (root.shows-disc-header && root.song.track.disc-start ? SongColumns.disc-header-height : 0px)
-            + root.bottom-inset
-        : root.bottom-inset;
+    height: SongColumns.row-height
+        + (root.shows-disc-header && root.song.track.disc-start ? SongColumns.disc-header-height : 0px)
+        + root.bottom-inset;
 
-    if root.shown && root.shows-disc-header && root.song.track.disc-start : HorizontalLayout {
+    if root.shows-disc-header && root.song.track.disc-start : HorizontalLayout {
         height: SongColumns.disc-header-height;
         padding-left: SongColumns.padding-left;
         spacing: 0;
@@ -48,7 +46,7 @@ export component SongListRow inherits VerticalLayout {
         }
     }
 
-    if root.shown : SongRow {
+    SongRow {
         song: root.song;
         number: root.number;
         alternate: root.alternate;

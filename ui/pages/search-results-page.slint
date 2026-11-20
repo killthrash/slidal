@@ -16,7 +16,7 @@ export component SearchResultsPage inherits PageSurface {
 
     private property <bool> loaded: !SearchResultsView.loading && SearchResultsView.error == "";
     private property <bool> has-results: SearchResultsView.top-result.id != "" || SearchResultsView.tracks.length > 0
-        || SearchResultsView.albums.length > 0 || SearchResultsView.artists.length > 0 || SearchResultsView.playlists.length > 0;
+        || SearchResultsView.videos.length > 0 || SearchResultsView.albums.length > 0 || SearchResultsView.artists.length > 0 || SearchResultsView.playlists.length > 0;
 
     ScrollPage {
         bottom-inset: Layout.page-bottom-inset;
@@ -41,7 +41,7 @@ export component SearchResultsPage inherits PageSurface {
 
         Rectangle { height: Theme.spacing-lg; }
 
-        if SearchResultsView.loading || SearchResultsView.error != "" || (root.loaded && !root.has-results) : LoadState {
+        if SearchResultsView.loading || SearchResultsView.error != "" || (root.loaded && !root.has-results) : search-status := LoadState {
             height: 96px;
             loading: SearchResultsView.loading;
             loading-text: "Searching…";

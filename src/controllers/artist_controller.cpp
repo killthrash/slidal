@@ -1,15 +1,15 @@
 #include "artist_controller.h"
 
+#include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
+#include "core/tidal/config.h"
 #include "core/tidal/routes.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <iomanip>
-#include <iterator>
 #include <memory>
 #include <sstream>
-#include <unordered_set>
 #include <utility>
 
 namespace slidal {
@@ -17,10 +17,9 @@ namespace slidal {
 namespace {
 
 constexpr int k_artist_cover_size = 480;
-constexpr int k_card_cover_size   = 160;
 constexpr std::size_t k_top_tracks_cap  = 10;
 constexpr std::size_t k_shelf_cap       = 25;
-constexpr std::size_t k_album_pages_cap = 10;
+constexpr int k_discography_section_cap = 3;
 constexpr std::size_t k_biography_limit = 240;
 
 std::string compact(double value)
@@ -60,6 +59,16 @@ std::string shortened_biography(std::string_view text, bool &expandable)
            (preview.back() == ' ' || preview.back() == '\n' || preview.back() == '\r'))
         preview.pop_back();
     return preview + "…";
+}
+
+tidal::Params dynamic_client_params()
+{
+    return {
+        {"deviceType", "DESKTOP"},
+        {"systemType", "DESKTOP"},
+        {"clientVersion", std::string{tidal::config::client_version}},
+        {"locale", "en-US"},
+    };
 }
 
 } // namespace
@@ -166,8 +175,7 @@ void ArtistController::apply_detail(tidal::ArtistDetail detail, std::uint64_t ge
 
     const std::string artist_id = detail.artist.id;
     load_top_tracks(artist_id, generation);
-    load_albums(artist_id, generation);
-    load_similar(artist_id, generation);
+    load_discography(artist_id, generation);
 }
 
 void ArtistController::open_top_tracks(std::string_view artist_id)
@@ -263,132 +271,169 @@ void ArtistController::load_top_tracks(const std::string &artist_id, std::uint64
         });
 }
 
-void ArtistController::load_albums(const std::string &artist_id, std::uint64_t generation)
+void ArtistController::load_discography(const std::string &artist_id, std::uint64_t generation)
 {
-    load_albums_page(artist_id, generation, {}, 1,
-                     std::make_shared<std::vector<tidal::MediaCard>>());
+    auto load         = std::make_shared<DiscographyLoad>();
+    load->generation  = generation;
+
+    tidal::Params params = dynamic_client_params();
+    params.emplace_back("filter[pageType]", "ARTIST");
+    params.emplace_back("filter[subject]", "artists:" + artist_id);
+    params.emplace_back("include", "modules");
+
+    client_.get_json<tidal::DynamicPage>(
+        tidal::routes::dynamic_pages(), std::move(params), tidal::parse_dynamic_page,
+        [this, load](tidal::DynamicPage page)
+        {
+            if (load->generation != generation_)
+                return;
+            walk_discography_sections(page.id, load, {}, 0);
+        },
+        [this, load](tidal::Error)
+        {
+            if (load->generation != generation_)
+                return;
+            settle_discography(load);
+        });
 }
 
-void ArtistController::load_albums_page(const std::string &artist_id, std::uint64_t generation,
-                                        std::string cursor, std::size_t page,
-                                        std::shared_ptr<std::vector<tidal::MediaCard>> accumulated)
+void ArtistController::walk_discography_sections(const std::string &page_id,
+                                                 std::shared_ptr<DiscographyLoad> load,
+                                                 std::string cursor, int section)
 {
-    tidal::Params params = {{"include", "albums.coverArt,albums.artists"}};
+    tidal::Params params = dynamic_client_params();
+    params.emplace_back("include",
+                        "modules.items,modules.items.coverArt,modules.items.thumbnailArt,"
+                        "modules.items.profileArt,modules.items.artists");
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
 
-    client_.get_json<tidal::MediaCardPage>(
-        tidal::routes::artist_albums(artist_id), std::move(params), tidal::parse_artist_albums_page,
-        [this, artist_id, generation, page, accumulated](tidal::MediaCardPage result)
+    client_.get_json<tidal::DynamicModulesPage>(
+        tidal::routes::dynamic_page_modules(page_id), std::move(params),
+        tidal::parse_dynamic_modules_page,
+        [this, page_id, load, section](tidal::DynamicModulesPage page)
         {
-            if (generation != generation_)
+            if (load->generation != generation_)
                 return;
 
-            accumulated->insert(accumulated->end(),
-                                std::make_move_iterator(result.cards.begin()),
-                                std::make_move_iterator(result.cards.end()));
+            for (auto &module : page.modules) {
+                if (module.items.empty())
+                    continue;
+                const tidal::MediaCardKind kind = module.items.front().is_track
+                    ? tidal::MediaCardKind::track
+                    : module.items.front().card.kind;
+                if (kind == tidal::MediaCardKind::track)
+                    continue;
 
-            if (!result.next_cursor.empty() && page < k_album_pages_cap) {
-                load_albums_page(artist_id, generation, std::move(result.next_cursor), page + 1,
-                                 accumulated);
-                return;
+                DiscographyShelf shelf;
+                shelf.id          = module.id;
+                shelf.title       = module.title;
+                shelf.next_cursor = module.items_next_cursor;
+                shelf.cards.reserve(module.items.size());
+                for (auto &item : module.items)
+                    shelf.cards.push_back(std::move(item.card));
+                load->shelves.push_back(std::move(shelf));
             }
 
-            apply_albums(std::move(*accumulated), artist_id, generation);
-        },
-        [this, artist_id, generation, accumulated](tidal::Error)
-        {
-            if (generation != generation_)
+            if (section + 1 < k_discography_section_cap && !page.next_cursor.empty()) {
+                walk_discography_sections(page_id, load, std::move(page.next_cursor), section + 1);
                 return;
-            apply_albums(std::move(*accumulated), artist_id, generation);
+            }
+            settle_discography(load);
+        },
+        [this, load](tidal::Error)
+        {
+            if (load->generation != generation_)
+                return;
+            settle_discography(load);
         });
 }
 
-void ArtistController::apply_albums(std::vector<tidal::MediaCard> cards,
-                                    const std::string &artist_id, std::uint64_t generation)
+void ArtistController::settle_discography(const std::shared_ptr<DiscographyLoad> &load)
 {
-    std::vector<tidal::MediaCard> albums;
-    std::vector<tidal::MediaCard> eps;
-    std::unordered_set<std::string> seen;
+    if (load->settled)
+        return;
+    load->settled = true;
 
-    for (auto &card : cards) {
-        if (card.artist_id != 0 && std::to_string(card.artist_id) != artist_id)
+    for (std::size_t index = 0; index < load->shelves.size(); ++index) {
+        DiscographyShelf &shelf = load->shelves[index];
+        if (shelf.next_cursor.empty() || shelf.cards.size() >= k_shelf_cap)
             continue;
-        if (!seen.insert(card.title + "|" + card.album_type).second)
-            continue;
-        if (card.album_type == "EP" || card.album_type == "SINGLE")
-            eps.push_back(std::move(card));
-        else
-            albums.push_back(std::move(card));
+        fetch_more_shelf_items(load, index, std::move(shelf.next_cursor));
     }
 
-    auto &view = window_->global<ArtistView>();
-    view.set_albums(build_cards(std::move(albums), generation));
-    view.set_eps_singles(build_cards(std::move(eps), generation));
+    if (load->pending == 0)
+        publish_shelves(*load);
 }
 
-void ArtistController::load_similar(const std::string &artist_id, std::uint64_t generation)
+void ArtistController::fetch_more_shelf_items(const std::shared_ptr<DiscographyLoad> &load,
+                                              std::size_t index, std::string cursor)
 {
-    client_.get_json<std::vector<tidal::MediaCard>>(
-        tidal::routes::artist_similar(artist_id), {{"include", "similarArtists.profileArt"}},
-        tidal::parse_similar_artists,
-        [this, generation](std::vector<tidal::MediaCard> cards)
+    if (index >= load->shelves.size())
+        return;
+
+    tidal::Params params = dynamic_client_params();
+    params.emplace_back("include", "items.coverArt,items.thumbnailArt,items.profileArt,items.artists");
+    params.emplace_back("page[cursor]", std::move(cursor));
+
+    ++load->pending;
+    client_.get_json<tidal::DynamicItemsPage>(
+        tidal::routes::dynamic_module_items(load->shelves[index].id), std::move(params),
+        tidal::parse_dynamic_items_page,
+        [this, load, index](tidal::DynamicItemsPage page)
         {
-            if (generation != generation_)
+            if (load->generation != generation_)
                 return;
-            window_->global<ArtistView>().set_similar_artists(
-                build_cards(std::move(cards), generation));
+
+            DiscographyShelf &shelf = load->shelves[index];
+            for (auto &item : page.items) {
+                if (item.is_track || shelf.cards.size() >= k_shelf_cap)
+                    continue;
+                shelf.cards.push_back(std::move(item.card));
+            }
+
+            if (!page.next_cursor.empty() && shelf.cards.size() < k_shelf_cap) {
+                fetch_more_shelf_items(load, index, std::move(page.next_cursor));
+                return;
+            }
+            finish_shelf_page(load);
         },
-        [this, generation](tidal::Error)
+        [this, load](tidal::Error)
         {
-            if (generation != generation_)
+            if (load->generation != generation_)
                 return;
+            finish_shelf_page(load);
         });
 }
 
-std::shared_ptr<slint::VectorModel<MediaCardRef>>
-ArtistController::build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t generation)
+void ArtistController::finish_shelf_page(const std::shared_ptr<DiscographyLoad> &load)
 {
-    if (cards.size() > k_shelf_cap)
-        cards.resize(k_shelf_cap);
+    if (load->pending > 0)
+        --load->pending;
+    if (load->pending == 0)
+        publish_shelves(*load);
+}
 
-    std::vector<MediaCardRef> rows;
-    rows.reserve(cards.size());
-    for (const auto &card : cards) {
-        MediaCardRef row;
-        row.id       = slint::SharedString{card.id};
-        row.title    = slint::SharedString{card.title};
-        row.subtitle = slint::SharedString{card.subtitle};
-        row.kind     = to_media_kind(card.kind);
+void ArtistController::publish_shelves(const DiscographyLoad &load)
+{
+    std::vector<DiscographyShelfRef> rows;
+    rows.reserve(load.shelves.size());
+    for (const auto &shelf : load.shelves) {
+        DiscographyShelfRef row;
+        row.title = slint::SharedString{shelf.title};
+        row.items = build_cards(shelf.cards, load.generation);
         rows.push_back(std::move(row));
     }
 
-    auto model = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
+    window_->global<ArtistView>().set_discography(
+        std::make_shared<slint::VectorModel<DiscographyShelfRef>>(std::move(rows)));
+}
 
-    for (std::size_t index = 0; index < cards.size(); ++index) {
-        const std::string url = tidal::cover_url(cards[index].cover, k_card_cover_size);
-        if (url.empty())
-            continue;
-
-        if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
-            MediaCardRef row = model->row_data(index).value();
-            row.cover        = cached;
-            model->set_row_data(index, row);
-            continue;
-        }
-
-        covers_.when_ready(url,
-                           [this, model, index, generation](slint::Image image)
-                           {
-                               if (generation != generation_)
-                                   return;
-                               MediaCardRef row = model->row_data(index).value();
-                               row.cover        = std::move(image);
-                               model->set_row_data(index, row);
-                           });
-    }
-
-    return model;
+std::shared_ptr<slint::VectorModel<MediaCardRef>>
+ArtistController::build_cards(std::span<const tidal::MediaCard> cards, std::uint64_t generation)
+{
+    return build_card_model(covers_, cards.first(std::min(cards.size(), k_shelf_cap)),
+                            [this, generation] { return generation == generation_; });
 }
 
 std::shared_ptr<slint::VectorModel<Song>>
@@ -420,16 +465,19 @@ void ArtistController::set_following(const std::string &artist_id, bool followin
         view.set_is_following(following);
 }
 
-void ArtistController::refresh_favorites()
+void ArtistController::refresh_favorites(tidal::fav_kind kind)
 {
     auto &view = window_->global<ArtistView>();
-    const std::string artist_id{view.get_artist_id()};
-    if (!artist_id.empty())
-        view.set_is_following(favorites_.is_favorite(tidal::fav_kind::artist, artist_id));
+    if (kind == tidal::fav_kind::artist) {
+        const auto artist_id = view.get_artist_id();
+        if (!artist_id.empty())
+            view.set_is_following(favorites_.is_favorite(kind, artist_id));
+        return;
+    }
     if (auto model = song_vector_model(view.get_top_tracks()))
-        seed_track_favorites(*model, favorites_);
+        seed_track_favorites(*model, favorites_, kind);
     if (auto model = song_vector_model(window_->global<ArtistTopTracksView>().get_songs()))
-        seed_track_favorites(*model, favorites_);
+        seed_track_favorites(*model, favorites_, kind);
 }
 
 } // namespace slidal

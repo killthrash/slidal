@@ -74,6 +74,7 @@ void RadioController::retry()
 
 void RadioController::start_load()
 {
+    songs_.reset();
     ++generation_;
     const std::uint64_t generation = generation_;
 
@@ -101,8 +102,8 @@ void RadioController::load_mix(const std::string &mix_id, std::uint64_t generati
     auto &view = window_->global<RadioView>();
     view.set_mix_id(slint::SharedString{mix_id});
     refresh_favorite();
-    const auto model = std::make_shared<slint::VectorModel<Song>>();
-    view.set_songs(model);
+    songs_ = std::make_shared<slint::VectorModel<Song>>();
+    view.set_songs(songs_);
     const auto duration = std::make_shared<int>(0);
 
     client_.get_json<tidal::Playlist>(
@@ -128,7 +129,7 @@ void RadioController::load_mix(const std::string &mix_id, std::uint64_t generati
         },
         [this, generation](const tidal::Error &) {});
 
-    load_items_page(mix_id, {}, generation, model, duration);
+    load_items_page(mix_id, {}, generation, songs_, duration);
 }
 
 void RadioController::load_items_page(const std::string &mix_id, std::string cursor,
@@ -147,23 +148,48 @@ void RadioController::load_items_page(const std::string &mix_id, std::string cur
                 return;
             const std::size_t first_row = model->row_count();
             for (const auto &track : page.tracks) {
-                model->push_back(to_song(track));
+                const auto kind = track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
+                model->push_back(to_song(track, favorites_.is_favorite(kind, std::to_string(track.id))));
                 *duration += std::max(track.duration, 0);
             }
             attach_song_covers(covers_, model, first_row);
             auto &view = window_->global<RadioView>();
             view.set_duration_seconds(*duration);
             view.set_loading(false);
-            if (!page.tracks.empty() && !page.next_cursor.empty())
+            if (page.next_cursor.empty())
+                view.set_complete(true);
+            else
                 load_items_page(mix_id, std::move(page.next_cursor), generation, model, duration);
         },
         [this, generation](const tidal::Error &error) { fail(error, generation); });
 }
 
+void RadioController::clear()
+{
+    ++generation_;
+    seed_.reset();
+    songs_.reset();
+    window_->global<RadioView>().invoke_clear();
+}
+
+void RadioController::set_song_favorite(int track_id, bool favorite, bool is_video)
+{
+    if (songs_)
+        apply_track_favorite(*songs_, track_id, favorite, is_video);
+}
+
+void RadioController::refresh_favorites(tidal::fav_kind kind)
+{
+    if (kind == tidal::fav_kind::playlist)
+        refresh_favorite();
+    else if (songs_)
+        seed_track_favorites(*songs_, favorites_, kind);
+}
+
 void RadioController::refresh_favorite()
 {
     auto &view = window_->global<RadioView>();
-    const std::string_view mix_id = view.get_mix_id();
+    const auto mix_id = view.get_mix_id();
     if (mix_id.empty())
         return;
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::playlist, mix_id));

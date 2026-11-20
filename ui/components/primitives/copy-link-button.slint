@@ -1,29 +1,60 @@
 import { Icons } from "../../icons.slint";
+import { Navigation, Notifier } from "../../states/index.slint";
 import { ActionButton } from "action-button.slint";
+
+export global LinkClipboard {
+    callback write(string) -> bool;
+
+    public function copy(url: string) -> bool {
+        if url == "" {
+            return false;
+        }
+        if root.write(url) {
+            return true;
+        }
+        Notifier.show("Could not copy link");
+        return false;
+    }
+
+    public function copy-with-toast(url: string) {
+        if root.copy(url) {
+            Notifier.show("Link copied");
+        }
+    }
+}
 
 export component CopyLinkButton inherits ActionButton {
     in property <string> copy-label: "Copy link";
     in property <string> share-url;
 
-    callback share(string);
-
     private property <bool> copied: false;
-
-    public function copy() {
-        root.copied = true;
-        root.share(root.share-url);
-    }
+    private property <int> navigation-tick: Navigation.tick;
 
     icon-only: true;
     icon-commands: root.copied ? Icons.check : Icons.share;
     label: root.copied ? "Link copied" : root.copy-label;
     is-active: root.copied;
+    is-disabled: root.share-url == "";
 
-    clicked => { root.copy(); }
+    changed share-url => { root.reset-feedback(); }
+    changed navigation-tick => { root.reset-feedback(); }
 
-    Timer {
+    function reset-feedback() {
+        feedback-timer.stop();
+        root.copied = false;
+    }
+
+    clicked => {
+        root.reset-feedback();
+        if LinkClipboard.copy(root.share-url) {
+            root.copied = true;
+            feedback-timer.start();
+        }
+    }
+
+    feedback-timer := Timer {
         interval: 2s;
-        running: root.copied;
-        triggered => { root.copied = false; }
+        running: false;
+        triggered => { root.reset-feedback(); }
     }
 }

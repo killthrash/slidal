@@ -14,7 +14,6 @@ import { DetailHeader } from "../components/media/detail-header.slint";
 
 export component RadioPage inherits PageSurface {
     callback retry;
-    callback share(string);
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-count-text:
@@ -118,7 +117,6 @@ export component RadioPage inherits PageSurface {
                 copy-label: "Copy mix link";
                 share-url: "https://tidal.com/mix/" + RadioView.mix-id;
 
-                share(url) => { root.share(url); }
             }
 
             if RadioView.mix-id != "" && RadioView.songs.length > 0 : more-menu-wrap := Rectangle {
@@ -129,6 +127,7 @@ export component RadioPage inherits PageSurface {
                     icon-only: true;
                     icon-commands: Icons.more-horizontal;
                     label: "More actions";
+                    is-disabled: !RadioView.complete;
                     is-active: more-popup.is-open;
                     clicked => { more-popup.show(); }
                 }
@@ -152,8 +151,8 @@ export component RadioPage inherits PageSurface {
                                 text: "Add to playlist…";
                                 icon-commands: Icons.plus;
                                 clicked => {
-                                    PlaylistPicker.open-copy(RadioView.mix-id, RadioView.title);
                                     more-popup.close();
+                                    PlaylistPicker.radio-copy-opened();
                                 }
                             }
                         }

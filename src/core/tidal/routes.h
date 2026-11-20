@@ -195,6 +195,20 @@ inline Route user_artists()
                 jsonapi_accept, true};
     }
 
+    inline Route dynamic_page_modules(std::string_view page_id)
+    {
+        return {openapi_base,
+                "dynamicPages/" + std::string{page_id} + "/relationships/modules",
+                jsonapi_accept, true};
+    }
+
+    inline Route dynamic_module_items(std::string_view module_id)
+    {
+        return {openapi_base,
+                "dynamicModules/" + std::string{module_id} + "/relationships/items",
+                jsonapi_accept, true};
+    }
+
     inline Route video(std::string_view id)
     {
         return {openapi_base, "videos/" + std::string{id}, jsonapi_accept, true};

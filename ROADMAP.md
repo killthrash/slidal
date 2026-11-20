@@ -46,8 +46,8 @@ Priority legend:
 
 - [ ] [P0] Credits on album/track pages (`/credits/{id}` exists; official shows static credits since 2025)
 - [ ] [EXC] Clickable/interactive credits (official removed them in 2025; restore them)
-- [ ] [P1] Artist discography: Compilations / "Appears on" grouping (official has 4 discography tabs, slidal 2)
-- [ ] [P1] Artist page videos section
+- [X] [P1] Artist discography: Compilations / "Appears on" grouping (official has 4 discography tabs, slidal 2) — page composed from `dynamicPages` ARTIST modules: every non-empty module is a shelf, tracks-typed modules skipped (top tracks has its own list), titles are server display data; shelves capped at 25 items (preview + item pages)
+- [X] [P1] Artist page videos section (module items, no `relationships/videos` call)
 - [ ] [P1] Search filter tabs (tracks/albums/artists/playlists/videos)
 - [X] [P1] Search history / recent searches (`searchHistoryEntries` API incl. DELETE)
 - [ ] [P2] Home: dedicated For You / Editorial sections, My Activity / history row
@@ -61,18 +61,6 @@ Priority legend:
 - [ ] [EXC] Genre/mood filters in Collection; favorite-vs-collection organization (official: "a huge pile")
 - [ ] [EXC] Exact-match search mode / remix exclusion (official search fails exact names, yearly complaints)
 - [ ] [EXC] Local listening stats page + per-track play counts (slidal keeps a 50-entry history already; official: none)
-
-## Keyboard Shortcuts (official set; none exist in slidal today)
-
-- [ ] [P0] Space = play/pause
-- [ ] [P0] Ctrl+Left/Right = prev/next track
-- [ ] [P0] Ctrl+Up/Down = volume
-- [ ] [P0] Shift+Ctrl+Left/Right = seek ±10 s
-- [ ] [P0] Ctrl+S = shuffle · Ctrl+R = repeat
-- [ ] [P0] Ctrl+F = focus search · Ctrl+H = home · Ctrl+P = settings
-- [ ] [P1] Backspace / Shift+Backspace = back/forward
-- [ ] [P1] Ctrl+L = logout
-- [ ] [EXC] Configurable GLOBAL (OS-level) hotkeys: third-party clients ship them; official refuses
 
 ## System Integration & App Shell
 

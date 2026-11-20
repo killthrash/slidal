@@ -13,12 +13,44 @@
 #include <format>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 namespace slidal {
+
+inline auto filter_songs(std::shared_ptr<slint::Model<Song>> songs, const slint::SharedString &query)
+    -> std::shared_ptr<slint::Model<Song>>
+{
+    if (!songs || query.empty())
+        return songs;
+
+    return std::make_shared<slint::FilterModel<Song>>(std::move(songs),
+        [needle = query.to_lowercase()](const Song &song) {
+            const auto matches = [&needle](const slint::SharedString &value) {
+                return std::string_view(value.to_lowercase()).find(needle) != std::string_view::npos;
+            };
+            if (matches(song.track.title) || matches(song.track.album))
+                return true;
+            const auto &artists = song.track.artists;
+            if (artists) {
+                for (std::size_t index = 0; index < artists->row_count(); ++index)
+                    if (const auto artist = artists->row_data(index); artist && matches(artist->name))
+                        return true;
+            }
+            return false;
+        });
+}
+
+inline int unfiltered_song_index(const std::shared_ptr<slint::Model<Song>> &songs, int index)
+{
+    const auto filtered = std::dynamic_pointer_cast<slint::FilterModel<Song>>(songs);
+    return filtered && index >= 0 && static_cast<std::size_t>(index) < filtered->row_count()
+        ? filtered->unfiltered_row(index)
+        : index;
+}
 
 inline constexpr int k_song_cover_size = 80;
 
@@ -27,47 +59,42 @@ inline ArtistRef to_artist_ref(const tidal::TrackArtist &artist)
     return ArtistRef{artist.id, slint::SharedString{artist.name}};
 }
 
-inline MediaKind to_media_kind(tidal::MediaCardKind kind)
+template<class OnMiss>
+void attach_song_covers(CoverLoader &covers,
+                        const std::shared_ptr<slint::VectorModel<Song>> &model,
+                        std::size_t first_row, OnMiss on_miss)
 {
-    switch (kind) {
-    case tidal::MediaCardKind::album: return MediaKind::Album;
-    case tidal::MediaCardKind::artist: return MediaKind::Artist;
-    case tidal::MediaCardKind::playlist: return MediaKind::Playlist;
-    case tidal::MediaCardKind::mix: return MediaKind::Mix;
-    case tidal::MediaCardKind::track: return MediaKind::Track;
-    case tidal::MediaCardKind::folder: return MediaKind::Folder;
-    case tidal::MediaCardKind::video: return MediaKind::Video;
+    for (std::size_t index = first_row; index < model->row_count(); ++index) {
+        auto row = model->row_data(index).value();
+        const std::string url{row.track.cover_url};
+        if (url.empty() || row.cover.size().width > 0)
+            continue;
+
+        if (auto cached = covers.get(url); cached.size().width > 0) {
+            row.cover = std::move(cached);
+            model->set_row_data(index, row);
+            continue;
+        }
+
+        covers.when_ready(url, on_miss(index, row));
     }
-    return MediaKind::None;
 }
 
 inline void attach_song_covers(CoverLoader &covers,
                                const std::shared_ptr<slint::VectorModel<Song>> &model,
                                std::size_t first_row)
 {
-    for (std::size_t index = first_row; index < model->row_count(); ++index) {
-        const Song row = model->row_data(index).value();
-        const std::string url{row.track.cover_url};
-        if (url.empty() || row.cover.size().width > 0)
-            continue;
-
-        if (const slint::Image cached = covers.get(url); cached.size().width > 0) {
-            Song updated  = row;
-            updated.cover = cached;
-            model->set_row_data(index, updated);
-            continue;
-        }
-
-        covers.when_ready(url,
-                          [model, index](slint::Image image)
-                          {
-                              if (index >= model->row_count())
-                                  return;
-                              Song updated = model->row_data(index).value();
-                              updated.cover = std::move(image);
-                              model->set_row_data(index, updated);
-                          });
-    }
+    attach_song_covers(covers, model, first_row, [weak = std::weak_ptr{model}](std::size_t index,
+                                                                            const Song &) {
+        return [weak, index](slint::Image image) {
+            if (const auto rows = weak.lock()) {
+                if (auto song = rows->row_data(index)) {
+                    song->cover = std::move(image);
+                    rows->set_row_data(index, *song);
+                }
+            }
+        };
+    });
 }
 
 inline std::chrono::local_time<std::chrono::seconds>
@@ -91,32 +118,39 @@ inline std::string format_added_date(std::int64_t unix_seconds)
     return format_ymd(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(local)});
 }
 
-inline Song to_song(const tidal::Track &track, bool favorited = false)
+inline Track to_track(const tidal::Track &track)
 {
     std::vector<ArtistRef> artists;
     artists.reserve(track.artists.size());
     for (const auto &artist : track.artists)
         artists.push_back(to_artist_ref(artist));
 
+    Track row;
+    row.id = track.id;
+    row.title = slint::SharedString{track.title};
+    row.version = slint::SharedString{track.version};
+    row.artists = std::make_shared<slint::VectorModel<ArtistRef>>(std::move(artists));
+    row.album = slint::SharedString{track.album};
+    row.album_id = track.album_id;
+    row.cover_url = slint::SharedString{tidal::cover_url(track.cover, k_song_cover_size)};
+    row.duration = track.duration;
+    row.is_explicit = track.is_explicit;
+    row.is_dolby_atmos = track.is_dolby_atmos;
+    row.is_video = track.is_video;
+    row.track_number = track.track_number;
+    row.disc_number = track.disc_number;
+    row.disc_start = track.disc_start;
+    return row;
+}
+
+inline Song to_song(const tidal::Track &track, bool favorited = false)
+{
     Song song;
-    song.track.id           = track.id;
-    song.track.title        = slint::SharedString{track.title};
-    song.track.version      = slint::SharedString{track.version};
-    song.track.artists      = std::make_shared<slint::VectorModel<ArtistRef>>(std::move(artists));
-    song.track.album        = slint::SharedString{track.album};
-    song.track.album_id     = track.album_id;
-    song.track.cover_url    = slint::SharedString{tidal::cover_url(track.cover, k_song_cover_size)};
-    song.track.duration     = track.duration;
-    song.track.is_explicit     = track.is_explicit;
-    song.track.is_dolby_atmos  = track.is_dolby_atmos;
-    song.track.is_uploaded     = track.is_uploaded;
-    song.track.is_video        = track.is_video;
-    song.track.track_number = track.track_number;
-    song.track.disc_number  = track.disc_number;
-    song.track.disc_start   = track.disc_start;
-    song.item_id            = slint::SharedString{track.item_id};
-    song.is_favorite        = favorited;
-    song.added_at           = static_cast<int>(track.added_at);
+    song.track = to_track(track);
+    song.track.is_uploaded = track.is_uploaded;
+    song.item_id = slint::SharedString{track.item_id};
+    song.is_favorite = favorited;
+    song.added_at = static_cast<int>(track.added_at);
     if (track.added_at > 0)
         song.date_added = slint::SharedString{format_added_date(track.added_at)};
     return song;
@@ -209,21 +243,41 @@ inline void apply_track_favorite(slint::VectorModel<Song> &model, int track_id, 
 }
 
 inline void seed_track_favorites(slint::VectorModel<Song> &model,
-                                 const tidal::FavoritesService &favorites)
+                                 const tidal::FavoritesService &favorites,
+                                 std::optional<tidal::fav_kind> only = std::nullopt)
 {
+    const auto seed = [&](Song &row) {
+        const auto kind = row.track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
+        if (only && *only != kind)
+            return false;
+
+        const bool favorited = favorites.is_favorite(kind, std::to_string(row.track.id));
+        return std::exchange(row.is_favorite, favorited) != favorited;
+    };
+
+    constexpr std::size_t batch_threshold = 64;
+    std::vector<std::pair<std::size_t, Song>> changes;
     for (std::size_t index = 0; index < model.row_count(); ++index) {
-        if (const auto row = model.row_data(index); row) {
-            const tidal::fav_kind kind =
-                row->track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
-            const bool favorited =
-                favorites.is_favorite(kind, std::to_string(row->track.id));
-            if (row->is_favorite != favorited) {
-                Song updated = *row;
-                updated.is_favorite = favorited;
-                model.set_row_data(index, updated);
+        auto row = model.row_data(index).value();
+        if (!seed(row))
+            continue;
+
+        changes.emplace_back(index, std::move(row));
+        if (changes.size() == batch_threshold) {
+            std::vector<Song> rows;
+            rows.reserve(model.row_count());
+            for (std::size_t index = 0; index < model.row_count(); ++index) {
+                auto row = model.row_data(index).value();
+                seed(row);
+                rows.push_back(std::move(row));
             }
+            model.set_vector(std::move(rows));
+            return;
         }
     }
+
+    for (const auto &[index, row] : changes)
+        model.set_row_data(index, row);
 }
 
 } // namespace slidal

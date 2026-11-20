@@ -18,7 +18,6 @@ export component ArtistPage inherits PageSurface {
     callback play-artist;
     callback shuffle-artist;
     callback radio-artist;
-    callback share(string);
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
 
@@ -106,7 +105,6 @@ export component ArtistPage inherits PageSurface {
                 copy-label: "Copy artist link";
                 share-url: ArtistView.share-url;
 
-                share(url) => { root.share(url); }
             }
         }
 
@@ -153,25 +151,18 @@ export component ArtistPage inherits PageSurface {
             }
         }
 
-        if ArtistView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if ArtistView.albums.length > 0 : CardShelf {
-            title: "Albums";
-            items: ArtistView.albums;
-            activated(index) => { Navigation.open-card(ArtistView.albums[index].kind, ArtistView.albums[index].id); }
-        }
+        for shelf[i] in ArtistView.discography : VerticalLayout {
+            vertical-stretch: 0;
+            padding-top: Theme.spacing-lg;
+            spacing: 0;
 
-        if ArtistView.eps-singles.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if ArtistView.eps-singles.length > 0 : CardShelf {
-            title: "EPs & Singles";
-            items: ArtistView.eps-singles;
-            activated(index) => { Navigation.open-card(ArtistView.eps-singles[index].kind, ArtistView.eps-singles[index].id); }
-        }
-
-        if ArtistView.similar-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if ArtistView.similar-artists.length > 0 : CardShelf {
-            title: "Fans also like";
-            items: ArtistView.similar-artists;
-            activated(index) => { Navigation.open-card(ArtistView.similar-artists[index].kind, ArtistView.similar-artists[index].id); }
+            CardShelf {
+                title: shelf.title;
+                items: shelf.items;
+                activated(index) => {
+                    Navigation.open-card(shelf.items[index].kind, shelf.items[index].id);
+                }
+            }
         }
     }
 }

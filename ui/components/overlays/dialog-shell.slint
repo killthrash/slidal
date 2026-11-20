@@ -5,140 +5,162 @@ import { IconButton } from "../primitives/icon-button.slint";
 export component DialogShell inherits Rectangle {
     in property <bool> open;
     in property <length> panel-width: 440px;
-    in property <length> panel-height: panel-body.preferred-height;
-    in property <length> panel-max-height: root.height - 2 * Theme.spacing-lg;
+    in property <length> panel-height: 0px;
     in property <string> panel-label;
     in property <string> panel-subtitle;
     in property <bool> panel-header: true;
     in property <bool> panel-closable: true;
     in property <bool> return-dismisses: false;
+    in property <bool> busy: false;
     callback dismissed();
-    callback opened();
-    callback closed();
 
     width: 100%;
     height: 100%;
-    background: Theme.scrim;
-    visible: root.open || root.opacity > 0;
-
-    states [
-        hidden when !root.open : {
-            opacity: 0;
-            panel.transform-scale: 1.05;
-        }
-        shown when root.open : {
-            opacity: 1;
-            panel.transform-scale: 1;
-            in {
-                animate opacity { duration: Theme.duration-dialog-fade; easing: linear; }
-                animate panel.transform-scale { duration: Theme.duration-dialog-enter; easing: cubic-bezier(0, 0, 0, 1); }
-            }
-            out {
-                animate opacity { duration: Theme.duration-dialog-fade; easing: linear; }
-                animate panel.transform-scale { duration: Theme.duration-dialog-exit; easing: cubic-bezier(0, 0, 0, 1); }
-            }
-        }
-    ]
-
-    TouchArea {
-        width: 100%;
-        height: 100%;
-        clicked => {
-            if (root.open) {
-                let inside-panel = self.mouse-x >= panel.x && self.mouse-x <= panel.x + panel.width
-                    && self.mouse-y >= panel.y && self.mouse-y <= panel.y + panel.height;
-                if (!inside-panel) {
-                    root.dismissed();
-                }
-            }
+    public function request-dismiss() {
+        if root.open && !root.busy {
+            root.dismissed();
         }
     }
 
-    shell-keys := FocusScope {
-        width: 100%;
-        height: 100%;
-
-        key-pressed(event) => {
-            if (!root.open) {
-                reject
-            } else if (event.text == Key.Escape
-                || (root.return-dismisses && event.text == Key.Return)) {
-                root.dismissed();
-                accept
-            } else {
-                reject
-            }
-        }
-
-        panel := Rectangle {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: root.panel-width;
-            height: min(root.panel-height, root.panel-max-height);
-            border-radius: Theme.radius-xl;
-            clip: true;
-            background: Theme.panel-bg;
-            border-width: 1px;
-            border-color: Theme.border;
-            drop-shadow-color: Theme.shadow-color;
-            drop-shadow-blur: Theme.elevation-lg-blur;
-            drop-shadow-offset-y: Theme.elevation-lg-offset-y;
-            accessible-role: groupbox;
-            accessible-label: root.panel-label;
-
-            panel-body := VerticalLayout {
-                if root.panel-header : VerticalLayout {
-                    padding-left: Theme.spacing-lg;
-                    padding-right: Theme.spacing-md;
-                    padding-top: Theme.spacing-lg;
-                    padding-bottom: Theme.spacing-md;
-                    spacing: Theme.spacing-xs;
-
-                    HorizontalLayout {
-                        spacing: Theme.spacing-md;
-
-                        Text {
-                            text: root.panel-label;
-                            font-size: Theme.section-size;
-                            font-weight: Theme.font-weight-semibold;
-                            color: Theme.text-primary;
-                            overflow: elide;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            accessible-role: none;
-                        }
-
-                        if root.panel-closable : IconButton {
-                            icon-commands: Icons.window-close;
-                            label: "Close";
-                            flat: true;
-                            clicked => {
-                                if (root.open) {
-                                    root.dismissed();
-                                }
-                            }
-                        }
-                    }
-
-                    if root.panel-subtitle != "" : Text {
-                        text: root.panel-subtitle;
-                        font-size: Theme.small-size;
-                        color: Theme.text-secondary;
-                        overflow: elide;
-                    }
-                }
-
-                @children
-            }
-        }
+    init => {
+        if root.open { modal.show(); }
     }
 
     changed open => {
-        if (root.open) {
-            shell-keys.focus();
-            root.opened();
+        if root.open {
+            modal.show();
         } else {
-            root.closed();
+            modal.close();
+        }
+    }
+
+    modal := PopupWindow {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.height;
+        close-policy: PopupClosePolicy.no-auto-close;
+        forward-focus: shell-keys;
+
+        Rectangle {
+            width: root.width;
+            height: root.height;
+            background: Theme.scrim;
+        }
+
+        TouchArea {
+            width: root.width;
+            height: root.height;
+            clicked => {
+                if (root.open) {
+                    let inside-panel = self.mouse-x >= panel.x && self.mouse-x <= panel.x + panel.width
+                        && self.mouse-y >= panel.y && self.mouse-y <= panel.y + panel.height;
+                    if (!inside-panel) {
+                        root.request-dismiss();
+                    }
+                }
+            }
+        }
+
+        shell-keys := FocusScope {
+            width: root.width;
+            height: root.height;
+
+            key-pressed(event) => {
+                if (!root.open) {
+                    reject
+                } else if (event.text == Key.Escape
+                    || (root.return-dismisses && event.text == Key.Return)) {
+                    root.request-dismiss();
+                    accept
+                } else {
+                    reject
+                }
+            }
+
+            panel := Rectangle {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                width: Math.min(root.panel-width, root.width - 2 * Theme.spacing-lg);
+                height: Math.min(root.panel-height > 0px ? root.panel-height : panel-body.preferred-height,
+                    root.height - 2 * Theme.spacing-lg);
+                border-radius: Theme.radius-xl;
+                clip: true;
+                background: Theme.panel-bg;
+                border-width: 1px;
+                border-color: Theme.border;
+                drop-shadow-color: Theme.shadow-color;
+                drop-shadow-blur: Theme.elevation-lg-blur;
+                drop-shadow-offset-y: Theme.elevation-lg-offset-y;
+                accessible-role: groupbox;
+                accessible-label: root.panel-label;
+
+                init => {
+                    self.opacity = 1;
+                    self.transform-scale = 1;
+                }
+                opacity: Theme.reduce-motion ? 1 : 0;
+                transform-scale: Theme.reduce-motion ? 1 : 1.05;
+                animate opacity { duration: Theme.duration-dialog-fade; }
+                animate transform-scale { duration: Theme.duration-dialog-enter; easing: cubic-bezier(0, 0, 0, 1); }
+
+                panel-body := VerticalLayout {
+                    if root.panel-header : VerticalLayout {
+                        padding-left: Theme.spacing-lg;
+                        padding-right: Theme.spacing-md;
+                        padding-top: Theme.spacing-lg;
+                        padding-bottom: Theme.spacing-md;
+                        spacing: Theme.spacing-xs;
+
+                        HorizontalLayout {
+                            spacing: Theme.spacing-md;
+
+                            Text {
+                                text: root.panel-label;
+                                font-size: Theme.section-size;
+                                font-weight: Theme.font-weight-semibold;
+                                color: Theme.text-primary;
+                                overflow: elide;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                accessible-role: none;
+                            }
+
+                            if root.panel-closable : IconButton {
+                                icon-commands: Icons.window-close;
+                                label: "Close";
+                                flat: true;
+                                is-disabled: root.busy;
+                                clicked => { root.request-dismiss(); }
+                            }
+                        }
+
+                        if root.panel-subtitle != "" : Text {
+                            text: root.panel-subtitle;
+                            font-size: Theme.small-size;
+                            color: Theme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+
+                    @children
+                }
+            }
+        }
+    }
+}
+
+export component DialogInitialFocus inherits Rectangle {
+    callback focus-target();
+
+    width: 0px;
+    height: 0px;
+
+    Timer {
+        interval: 0ms;
+        triggered => {
+            self.stop();
+            root.focus-target();
         }
     }
 }

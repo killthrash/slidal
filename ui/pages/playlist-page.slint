@@ -25,7 +25,6 @@ export component PlaylistPage inherits PageSurface {
     callback play-playlist;
     callback shuffle-playlist;
     callback edit-playlist;
-    callback share(string);
     callback add-to-queue;
     callback delete-playlist;
     callback remove-track(int, string);
@@ -217,7 +216,6 @@ export component PlaylistPage inherits PageSurface {
                 copy-label: "Copy playlist link";
                 share-url: PlaylistView.share-url;
 
-                share(url) => { root.share(url); }
             }
 
             if PlaylistView.is-owned || PlaylistView.songs.length > 0 : more-menu-wrap := Rectangle {
@@ -261,8 +259,8 @@ export component PlaylistPage inherits PageSurface {
                             danger: true;
                             icon-commands: Icons.window-close;
                             clicked => {
-                                root.delete-playlist();
                                 more-popup.close();
+                                root.delete-playlist();
                             }
                         }
                     }

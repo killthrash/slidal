@@ -154,6 +154,7 @@ struct MediaCard {
     std::int64_t updated_at{0};
     int artist_id{0};
     MediaCardKind kind{MediaCardKind::album};
+    std::string owner_id;
 };
 
 struct SearchHistoryEntry {
@@ -230,11 +231,22 @@ struct DynamicModule {
     std::string title;
     DynamicLayout layout{DynamicLayout::unknown};
     std::vector<DynamicItem> items;
+    std::string items_next_cursor;
+};
+
+struct DynamicItemsPage {
+    std::vector<DynamicItem> items;
+    std::string next_cursor;
 };
 
 struct DynamicPage {
     std::string id;
     std::string page_type;
+    std::vector<DynamicModule> modules;
+    std::string next_cursor;
+};
+
+struct DynamicModulesPage {
     std::vector<DynamicModule> modules;
     std::string next_cursor;
 };
@@ -291,6 +303,10 @@ parse_collaborators(simdjson::dom::element root);
 [[nodiscard]] std::optional<DynamicPage> parse_dynamic_page(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<DynamicModule> parse_dynamic_module(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<DynamicModulesPage> parse_dynamic_modules_page(simdjson::dom::element root);
+
+[[nodiscard]] std::optional<DynamicItemsPage> parse_dynamic_items_page(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<std::string> parse_user_id(simdjson::dom::element root);
 

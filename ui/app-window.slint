@@ -32,10 +32,13 @@ import { SettingsPage } from "pages/settings-page.slint";
 import { VideoPage } from "pages/video-page.slint";
 
 import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
-import { CollectionSort, ConfirmAction, LibrarySection, MediaKind, MusicTab, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
+import { CollectionSort, LibrarySection, MediaKind, MusicTab, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
 import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, FolderPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, MusicView, SidebarState, SettingsView } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
 export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, NavPage, NavTransition, LibrarySection, MusicTab, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, MusicView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
+
+export { LinkClipboard } from "components/primitives/copy-link-button.slint";
+export { SongFilter } from "components/song-list/song-list-view.slint";
 
 export component AppWindow inherits Window {
     no-frame: true;
@@ -82,7 +85,6 @@ export component AppWindow inherits Window {
     callback open-login();
     callback open-profile();
     callback logout();
-    callback share-url(string);
     callback activate-section(SidebarSection);
     callback music-tab-selected(MusicTab);
     callback search-requested(string);
@@ -237,7 +239,6 @@ export component AppWindow inherits Window {
                     delete-folder(id) => { root.delete-folder(id); }
                     play-playlist(id, title, shuffled) => { root.play-playlist-card(id, title, shuffled); }
                     queue-playlist(id, title) => { root.queue-playlist-card(id, title); }
-                    copy-playlist-link(id) => { root.share-url("https://tidal.com/playlist/" + id); }
                     edit-playlist(id) => { root.edit-playlist-card(id); }
                 }
 
@@ -276,21 +277,12 @@ export component AppWindow inherits Window {
                         play-playlist => { Player.play-context(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         shuffle-playlist => { Player.play-context-shuffled(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         edit-playlist => { PlaylistEditor.start-edit(); }
-                        share(url) => { root.share-url(url); }
                         add-to-queue => { Player.add-songs-to-queue(PlaylistView.songs); }
                         retry => { root.reload-playlist(); }
                         remove-track(track-id, item-id) => {
                             root.remove-track-from-playlist(track-id, item-id);
                         }
-                        delete-playlist => {
-                            ConfirmDialog.action = ConfirmAction.delete-playlist;
-                            ConfirmDialog.target-id = PlaylistView.playlist-id;
-                            ConfirmDialog.title = "Delete playlist";
-                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
-                            ConfirmDialog.confirm-label = "Delete";
-                            ConfirmDialog.destructive = true;
-                            ConfirmDialog.visible = true;
-                        }
+                        delete-playlist => { ConfirmDialog.delete-playlist(PlaylistView.playlist-id); }
                     }
 
                     album-page := AlbumPage {
@@ -298,7 +290,6 @@ export component AppWindow inherits Window {
 
                         play-album => { Player.play-context(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
                         shuffle-album => { Player.play-context-shuffled(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
-                        share(url) => { root.share-url(url); }
                     }
 
                     artist-page := ArtistPage {
@@ -306,7 +297,6 @@ export component AppWindow inherits Window {
 
                         play-artist => { Player.play-context(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
                         shuffle-artist => { Player.play-context-shuffled(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
-                        share(url) => { root.share-url(url); }
                         radio-artist => { Navigation.open-artist-radio(ArtistView.artist-id, ArtistView.name); }
                     }
 
@@ -318,7 +308,6 @@ export component AppWindow inherits Window {
                         page: NavPage.radio;
 
                         retry => { Navigation.retry-radio(); }
-                        share(url) => { root.share-url(url); }
                     }
 
                     search-page := SearchResultsPage {
@@ -411,23 +400,12 @@ export component AppWindow inherits Window {
                         create-playlist => { PlaylistEditor.start-create(); }
                         create-folder => { FolderEditor.start-create(); }
                         join-requested => { JoinPlaylistDialog.open(); }
-                        rename-folder(id, name) => { FolderEditor.start-rename(id, name); }
                         delete-folder(id) => { root.delete-folder(id); }
                         play-card(id, title, shuffled) => {
                             root.play-playlist-card(id, title, shuffled);
                         }
                         queue-card(id, title) => { root.queue-playlist-card(id, title); }
-                        copy-card-link(id) => { root.share-url("https://tidal.com/playlist/" + id); }
                         edit-card(id) => { root.edit-playlist-card(id); }
-                        delete-card(id) => {
-                            ConfirmDialog.action = ConfirmAction.delete-playlist;
-                            ConfirmDialog.target-id = id;
-                            ConfirmDialog.title = "Delete playlist";
-                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
-                            ConfirmDialog.confirm-label = "Delete";
-                            ConfirmDialog.destructive = true;
-                            ConfirmDialog.visible = true;
-                        }
                     }
 
                     library-mixes-page := LibraryCollectionPage {
@@ -446,11 +424,6 @@ export component AppWindow inherits Window {
 
                         filter-changed(text) => { LibraryMixesView.filter-changed(text); }
                         sort-requested(field) => { LibraryMixesView.sort-requested(field); }
-                        play-card(id, title, shuffled) => {
-                            root.play-playlist-card(id, title, shuffled);
-                        }
-                        queue-card(id, title) => { root.queue-playlist-card(id, title); }
-                        copy-card-link(id) => { root.share-url("https://tidal.com/mix/" + id); }
                     }
 
                     folder-page := LibraryCollectionPage {
@@ -481,17 +454,7 @@ export component AppWindow inherits Window {
                             root.play-playlist-card(id, title, shuffled);
                         }
                         queue-card(id, title) => { root.queue-playlist-card(id, title); }
-                        copy-card-link(id) => { root.share-url("https://tidal.com/playlist/" + id); }
                         edit-card(id) => { root.edit-playlist-card(id); }
-                        delete-card(id) => {
-                            ConfirmDialog.action = ConfirmAction.delete-playlist;
-                            ConfirmDialog.target-id = id;
-                            ConfirmDialog.title = "Delete playlist";
-                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
-                            ConfirmDialog.confirm-label = "Delete";
-                            ConfirmDialog.destructive = true;
-                            ConfirmDialog.visible = true;
-                        }
                     }
 
                     settings-page := SettingsPage {
@@ -650,9 +613,7 @@ export component AppWindow inherits Window {
 
     collaborators-dialog := CollaboratorsDialogView {}
 
-    invite-dialog := InviteDialogView {
-        share(url) => { root.share-url(url); }
-    }
+    invite-dialog := InviteDialogView {}
 
     join-playlist-dialog := JoinPlaylistDialogView {}
 

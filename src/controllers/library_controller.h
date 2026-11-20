@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -29,6 +30,8 @@ public:
                       slint::ComponentHandle<AppWindow> window);
 
     void refresh();
+    [[nodiscard]] const tidal::LibrarySnapshot &collection() const { return collection_; }
+    void set_on_collection_page(std::function<void(const tidal::LibrarySnapshot &, bool)> listener);
     void clear();
     void select(std::string_view playlist_id);
     slint::Image playlist_cover(const std::string &playlist_id) const;
@@ -40,18 +43,19 @@ public:
     void set_track_favorite(int track_id, bool favorite);
     void set_video_favorite(int track_id, bool favorite);
     void set_playlist_favorite(const std::string &playlist_id, bool favorite);
-    void refresh_favorites();
+    void refresh_favorites(tidal::fav_kind kind);
     void sort_tracks(SongSort column, bool ascending);
 
 private:
-    void apply(tidal::LibrarySnapshot snapshot);
+    void append_collection(const tidal::LibrarySnapshot &page);
+    void cache_items(const std::string &playlist_id, std::vector<Song> songs,
+                     std::optional<std::int64_t> modified_at = std::nullopt);
     void apply_playlist(const tidal::Playlist &playlist, std::uint64_t generation);
     void fetch_playlist_detail(std::string playlist_id, std::uint64_t generation, bool has_cached);
     void fetch_user_id();
     void load_items(std::string playlist_id, std::uint64_t generation);
     void publish_playlist_songs();
-    void fetch_library_page(std::uint64_t generation, std::string cursor,
-                            std::shared_ptr<tidal::LibrarySnapshot> accumulated);
+    void fetch_library_page(std::uint64_t generation, std::string cursor);
     void fetch_page(std::string playlist_id, std::uint64_t generation, std::string cursor,
                     std::shared_ptr<slint::VectorModel<Song>> model,
                     std::shared_ptr<std::vector<Song>> accumulated);
@@ -66,9 +70,19 @@ private:
     CoverLoader &covers_;
     std::shared_ptr<const TextCollator> collator_;
     slint::ComponentHandle<AppWindow> window_;
-    std::vector<tidal::Playlist> playlists_;
-    std::unordered_map<std::string, std::vector<Song>> items_cache_;
-    std::unordered_map<std::string, std::int64_t> items_modified_at_;
+    struct CachedItems {
+        std::vector<Song> songs;
+        std::optional<std::int64_t> modified_at;
+        std::uint64_t last_used;
+    };
+
+    tidal::LibrarySnapshot collection_;
+    std::shared_ptr<slint::VectorModel<PlaylistRef>> playlist_refs_;
+    std::shared_ptr<slint::VectorModel<FolderRef>> folder_refs_;
+    std::function<void(const tidal::LibrarySnapshot &, bool)> on_collection_page_;
+    std::unordered_map<std::string, CachedItems> items_cache_;
+    std::optional<std::int64_t> current_items_modified_at_;
+    std::uint64_t cache_clock_{0};
     std::unordered_set<std::string> current_collaborator_ids_;
     std::string user_id_;
     std::string current_owner_id_;

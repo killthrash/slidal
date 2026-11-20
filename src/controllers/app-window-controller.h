@@ -77,7 +77,7 @@ private:
     void go_forward();
     void update_nav_flags();
     void forget_playlist(const slint::SharedString &id);
-    [[nodiscard]] std::function<void(std::optional<tidal::Error>)> favorite_done();
+    void toggle_favorite(tidal::fav_kind kind, std::string id);
     void notify_favorite_error(const tidal::Error &error);
 
     single_instance::Guard instance_guard_;

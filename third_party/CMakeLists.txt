@@ -137,25 +137,26 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(pugixml)
 
+set(_faad_root "${CMAKE_CURRENT_LIST_DIR}/faad")
 add_library(faad STATIC
-    third_party/faad/libfaad/asc.c
-    third_party/faad/libfaad/bits.c
-    third_party/faad/libfaad/coupling.c
-    third_party/faad/libfaad/decoder.c
-    third_party/faad/libfaad/dequant.c
-    third_party/faad/libfaad/huffman.c
-    third_party/faad/libfaad/imdct.c
-    third_party/faad/libfaad/ps.c
-    third_party/faad/libfaad/sbr.c
-    third_party/faad/libfaad/sbr_dec_tables.c
-    third_party/faad/libfaad/stereo.c
-    third_party/faad/libfaad/syntax.c
-    third_party/faad/libfaad/tns.c
-    third_party/faad/common/fft.c
-    third_party/faad/common/sbr_tables.c
-    third_party/faad/common/sfb_tables.c)
-target_include_directories(faad PUBLIC third_party/faad/include)
-target_include_directories(faad PRIVATE third_party/faad/libfaad third_party/faad/common)
+    ${_faad_root}/libfaad/asc.c
+    ${_faad_root}/libfaad/bits.c
+    ${_faad_root}/libfaad/coupling.c
+    ${_faad_root}/libfaad/decoder.c
+    ${_faad_root}/libfaad/dequant.c
+    ${_faad_root}/libfaad/huffman.c
+    ${_faad_root}/libfaad/imdct.c
+    ${_faad_root}/libfaad/ps.c
+    ${_faad_root}/libfaad/sbr.c
+    ${_faad_root}/libfaad/sbr_dec_tables.c
+    ${_faad_root}/libfaad/stereo.c
+    ${_faad_root}/libfaad/syntax.c
+    ${_faad_root}/libfaad/tns.c
+    ${_faad_root}/common/fft.c
+    ${_faad_root}/common/sbr_tables.c
+    ${_faad_root}/common/sfb_tables.c)
+target_include_directories(faad PUBLIC ${_faad_root}/include)
+target_include_directories(faad PRIVATE ${_faad_root}/libfaad ${_faad_root}/common)
 target_compile_definitions(faad PRIVATE COMMON_PREFIX=faad_)
 set_property(TARGET faad PROPERTY C_STANDARD 11)
 

@@ -1,5 +1,7 @@
 #include "library_pages_controller.h"
 
+#include "controllers/library_controller.h"
+#include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
 #include "core/tidal/routes.h"
 
@@ -13,7 +15,6 @@ namespace slidal {
 
 namespace {
 
-constexpr int k_card_cover_size  = 160;
 
 std::string to_lower(std::string text)
 {
@@ -94,10 +95,10 @@ void with_card_global(slint::ComponentHandle<AppWindow> &window,
 
 LibraryPagesController::LibraryPagesController(tidal::TidalClient &client,
                                                tidal::FavoritesService &favorites,
-                                               CoverLoader &covers,
+                                               LibraryController &library, CoverLoader &covers,
                                                std::shared_ptr<const TextCollator> collator,
                                                slint::ComponentHandle<AppWindow> window)
-    : client_(client), favorites_(favorites), covers_(covers),
+    : client_(client), favorites_(favorites), library_(library), covers_(covers),
       collator_(std::move(collator)), window_(std::move(window)),
       tracks_sort_(std::make_shared<SongSortState>(collator_))
 {
@@ -112,8 +113,8 @@ void LibraryPagesController::open(LibrarySection section)
     case LibrarySection::Tracks: open_tracks(); break;
     case LibrarySection::Albums: open_card_view(ViewKind::albums, NavPage::LibraryAlbums); break;
     case LibrarySection::Profiles: open_card_view(ViewKind::profiles, NavPage::LibraryProfiles); break;
-    case LibrarySection::Playlists: open_playlists(); break;
-    case LibrarySection::Mixes: open_mixes(); break;
+    case LibrarySection::Playlists: open_collection(ViewKind::playlists, NavPage::LibraryPlaylists); break;
+    case LibrarySection::Mixes: open_collection(ViewKind::mixes, NavPage::LibraryMixes); break;
     case LibrarySection::Videos: open_card_view(ViewKind::videos, NavPage::LibraryVideos); break;
     }
 }
@@ -123,6 +124,9 @@ void LibraryPagesController::open_tracks()
     window_->global<Navigation>().set_page(NavPage::LibraryTracks);
 
     ++tracks_generation_;
+    tracks_removed_.clear();
+    tracks_paging_ = true;
+    tracks_next_order_ = 0;
     tracks_sort_->active = false;
     tracks_model_ = std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{});
     tracks_sorted_ = std::make_shared<slint::SortModel<Song>>(tracks_model_,
@@ -155,9 +159,12 @@ void LibraryPagesController::fetch_tracks_page(std::uint64_t generation, std::st
 
             const std::size_t first_row = tracks_model_->row_count();
             for (const auto &track : page.tracks) {
-                Song song = to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
-                                                                  std::to_string(track.id)));
-                song.order = static_cast<int>(tracks_model_->row_count());
+                if (tracks_removed_.contains(track.id))
+                    continue;
+                const auto id = std::to_string(track.id);
+                Song song = to_song(track, !favorites_.is_ready(tidal::fav_kind::track)
+                    || favorites_.is_favorite(tidal::fav_kind::track, id));
+                song.order = tracks_next_order_++;
                 tracks_model_->push_back(std::move(song));
             }
             attach_song_covers(first_row);
@@ -165,12 +172,13 @@ void LibraryPagesController::fetch_tracks_page(std::uint64_t generation, std::st
             auto &view = window_->global<LibraryTracksView>();
             view.set_loading(false);
 
-            // ponytail: eager sequential pagination; pipeline pages if huge libraries stall
-            if (!page.tracks.empty() && !page.next_cursor.empty()) {
+            if (!page.next_cursor.empty()) {
                 fetch_tracks_page(generation, std::move(page.next_cursor));
                 return;
             }
 
+            tracks_paging_ = false;
+            tracks_removed_.clear();
             tracks_sort_->active = true;
             if (tracks_sorted_)
                 tracks_sorted_->reset();
@@ -184,6 +192,8 @@ void LibraryPagesController::fetch_tracks_page(std::uint64_t generation, std::st
             auto &view = window_->global<LibraryTracksView>();
             view.set_loading(false);
             view.set_complete(true);
+            tracks_paging_ = false;
+            tracks_removed_.clear();
             tracks_sort_->active = true;
             if (tracks_sorted_)
                 tracks_sorted_->reset();
@@ -197,46 +207,47 @@ void LibraryPagesController::fetch_tracks_page(std::uint64_t generation, std::st
 
 void LibraryPagesController::attach_song_covers(std::size_t first_row)
 {
-    for (std::size_t index = first_row; index < tracks_model_->row_count(); ++index) {
-        const Song row = tracks_model_->row_data(index).value();
-        const std::string url{row.track.cover_url};
-        if (url.empty() || row.cover.size().width > 0)
-            continue;
-
-        if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
-            Song updated  = row;
-            updated.cover = cached;
-            tracks_model_->set_row_data(index, updated);
-            continue;
-        }
-
-        covers_.when_ready(url,
-                           [this, generation = tracks_generation_, index](slint::Image image)
-                           {
-                               if (generation != tracks_generation_
-                                   || index >= tracks_model_->row_count())
-                                   return;
-                               Song updated = tracks_model_->row_data(index).value();
-                               updated.cover = std::move(image);
-                               tracks_model_->set_row_data(index, updated);
-                           });
-    }
+    slidal::attach_song_covers(covers_, tracks_model_, first_row,
+                               [this](std::size_t index, const Song &row) {
+        return [this, generation = tracks_generation_, index, order = row.order](slint::Image image) {
+            if (generation != tracks_generation_)
+                return;
+            if (auto song = tracks_model_->row_data(index);
+                song && song->order == order) {
+                song->cover = std::move(image);
+                tracks_model_->set_row_data(index, *song);
+                return;
+            }
+            std::size_t first = 0;
+            std::size_t last = tracks_model_->row_count();
+            while (first < last) {
+                const auto middle = first + (last - first) / 2;
+                const auto song = tracks_model_->row_data(middle);
+                if (song->order < order)
+                    first = middle + 1;
+                else
+                    last = middle;
+            }
+            if (auto song = tracks_model_->row_data(first);
+                song && song->order == order) {
+                song->cover = std::move(image);
+                tracks_model_->set_row_data(first, *song);
+            }
+        };
+    });
 }
 
 void LibraryPagesController::open_card_view(ViewKind kind, NavPage page)
 {
     window_->global<Navigation>().set_page(page);
 
-    CardView &view = view_for(kind);
-    ++view.generation;
     reset_cards(kind);
     publish_sort_state(kind);
 
-    fetch_cards_page(kind, {}, std::make_shared<std::vector<tidal::MediaCard>>());
+    fetch_cards_page(kind, {});
 }
 
-void LibraryPagesController::fetch_cards_page(
-    ViewKind kind, std::string cursor, std::shared_ptr<std::vector<tidal::MediaCard>> accumulated)
+void LibraryPagesController::fetch_cards_page(ViewKind kind, std::string cursor)
 {
     tidal::Route route;
     tidal::Params params;
@@ -258,9 +269,7 @@ void LibraryPagesController::fetch_cards_page(
         params = {{"include", "items, items.profileArt"}};
         parse   = &tidal::parse_collection_artists;
         break;
-    case ViewKind::playlists:
-    case ViewKind::folder:
-        return;
+    default: return;
     }
 
     if (!cursor.empty())
@@ -269,216 +278,177 @@ void LibraryPagesController::fetch_cards_page(
     const std::uint64_t generation = view_for(kind).generation;
 
     client_.get_json<tidal::MediaCardPage>(std::move(route), std::move(params), parse,
-        [this, kind, generation, accumulated](tidal::MediaCardPage page)
+        [this, kind, generation](tidal::MediaCardPage page)
         {
-            if (generation != view_for(kind).generation)
+            auto &view = view_for(kind);
+            if (generation != view.generation)
                 return;
 
-            accumulated->insert(accumulated->end(),
-                                std::make_move_iterator(page.cards.begin()),
-                                std::make_move_iterator(page.cards.end()));
-
-            if (!page.cards.empty() && !page.next_cursor.empty()) {
-                fetch_cards_page(kind, std::move(page.next_cursor), std::move(accumulated));
-                return;
-            }
-
-            view_for(kind).all = std::move(*accumulated);
-            view_for(kind).order_dirty = true;
-            view_for(kind).loaded = true;
+            const auto first_card = view.all.size();
+            view.all.insert(view.all.end(), std::make_move_iterator(page.cards.begin()),
+                            std::make_move_iterator(page.cards.end()));
+            view.order_dirty = true;
             publish_cards(kind);
-        },
-        [this, kind, generation, accumulated](tidal::Error error)
-        {
-            if (generation != view_for(kind).generation)
-                return;
+            schedule_cover_patches(kind, first_card);
 
-            if (!accumulated->empty()) {
-                view_for(kind).all = std::move(*accumulated);
-                view_for(kind).order_dirty = true;
-                view_for(kind).loaded = true;
-                publish_cards(kind);
-                return;
+            if (!page.next_cursor.empty()) {
+                if (!view.all.empty())
+                    finish_cards(kind);
+                fetch_cards_page(kind, std::move(page.next_cursor));
+            } else {
+                finish_cards(kind);
             }
-
-            with_card_global(window_, kind,
-                             [&](auto &global)
-                             {
-                                 global.set_loading(false);
-                                 global.set_error(
-                                     error.message.empty()
-                                         ? slint::SharedString{"Could not load collection"}
-                                         : slint::SharedString{error.message});
-                             });
+        },
+        [this, kind, generation](tidal::Error error)
+        {
+            if (generation == view_for(kind).generation)
+                finish_cards(kind, error.message.empty() ? slint::SharedString{"Could not load collection"}
+                                                          : slint::SharedString{error.message});
         });
 }
 
-void LibraryPagesController::open_playlists()
+void LibraryPagesController::open_collection(ViewKind kind, NavPage page)
 {
-    start_snapshot_view(ViewKind::playlists, NavPage::LibraryPlaylists);
+    window_->global<Navigation>().set_page(page);
+    reset_cards(kind);
+    publish_sort_state(kind);
+    const auto &library = window_->global<Library>();
+    if (!library.get_loading() && !library.get_error().empty())
+        library_.refresh();
+    else
+        collection_page(library_.collection(), false);
 }
 
-void LibraryPagesController::open_mixes()
+void LibraryPagesController::collection_page(const tidal::LibrarySnapshot &page, bool reset)
 {
-    start_snapshot_view(ViewKind::mixes, NavPage::LibraryMixes);
+    const auto active = window_->global<Navigation>().get_page();
+    if (active != NavPage::LibraryPlaylists && active != NavPage::LibraryMixes)
+        return;
+
+    const auto kind = active == NavPage::LibraryMixes ? ViewKind::mixes : ViewKind::playlists;
+    auto &view = view_for(kind);
+    if (reset) {
+        ++view.generation;
+        view.all.clear();
+        view.order_dirty = true;
+        publish_cards(kind);
+        with_card_global(window_, kind, [](auto &global) {
+            global.set_loading(true);
+            global.set_error(slint::SharedString{});
+        });
+        return;
+    }
+
+    append_snapshot(kind, page);
+    const auto &library = window_->global<Library>();
+    if (!view.all.empty() || !library.get_loading())
+        finish_cards(kind, library.get_error());
 }
 
 void LibraryPagesController::open_folder(std::string_view id)
 {
     folder_id_ = std::string{id};
-    start_snapshot_view(ViewKind::folder, NavPage::Folder);
+    window_->global<Navigation>().set_page(NavPage::Folder);
+    reset_cards(ViewKind::folder);
+    publish_sort_state(ViewKind::folder);
 
-    window_->global<LibraryFolderView>().set_folder_id(slint::SharedString{folder_id_});
-    window_->global<LibraryFolderView>().set_title(slint::SharedString{folder_title(folder_id_)});
+    auto &view = window_->global<LibraryFolderView>();
+    view.set_folder_id(slint::SharedString{folder_id_});
+    view.set_title(slint::SharedString{folder_title(folder_id_)});
+    fetch_folder_page(view_for(ViewKind::folder).generation, {});
 }
 
 void LibraryPagesController::refresh_current()
 {
-    const NavPage page = window_->global<Navigation>().get_page();
-    if (page == NavPage::LibraryPlaylists)
-        open_playlists();
-    else if (page == NavPage::LibraryMixes)
-        open_mixes();
-    else if (page == NavPage::Folder)
+    const auto active = window_->global<Navigation>().get_page();
+    if (active == NavPage::LibraryPlaylists || active == NavPage::LibraryMixes)
+        library_.refresh();
+    else
+        refresh_folder();
+}
+
+void LibraryPagesController::refresh_folder()
+{
+    if (window_->global<Navigation>().get_page() == NavPage::Folder)
         open_folder(folder_id_);
 }
 
-void LibraryPagesController::start_snapshot_view(ViewKind kind, NavPage page)
+void LibraryPagesController::fetch_folder_page(std::uint64_t generation, std::string cursor)
 {
-    window_->global<Navigation>().set_page(page);
-
-    CardView &view = view_for(kind);
-    ++view.generation;
-    reset_cards(kind);
-    publish_sort_state(kind);
-
-    SnapshotSource source = kind == ViewKind::folder
-        ? SnapshotSource{tidal::routes::folder_items(folder_id_),
-                         {{"sort", "-lastModifiedAt"},
-                          {"include", "items.coverArt, items.owners, items.ownerProfiles"}}}
-        : SnapshotSource{tidal::routes::user_playlists(),
-                         {{"collectionView", "FOLDERS"},
-                          {"sort", "-lastModifiedAt"},
-                          {"include", "items.coverArt, items.owners, items.ownerProfiles"}}};
-
-    fetch_snapshot_page(kind, std::move(source), {}, std::make_shared<tidal::LibrarySnapshot>());
-}
-
-void LibraryPagesController::fetch_snapshot_page(
-    ViewKind kind, SnapshotSource source, std::string cursor,
-    std::shared_ptr<tidal::LibrarySnapshot> accumulated)
-{
-    tidal::Params params = source.params;
+    constexpr auto kind = ViewKind::folder;
+    tidal::Params params{{"sort", "-lastModifiedAt"},
+                         {"include", "items.coverArt, items.owners, items.ownerProfiles"}};
     if (!cursor.empty())
         params.emplace_back("page[cursor]", std::move(cursor));
 
-    const std::uint64_t generation = view_for(kind).generation;
     client_.get_json<tidal::LibrarySnapshot>(
-        source.route, std::move(params), tidal::parse_library,
-        // copy-capture, not move: source.route is also an argument of this call,
-        // and moving source first leaves the copied Route with an empty path.
-        [this, kind, generation, accumulated, source](tidal::LibrarySnapshot snapshot)
+        tidal::routes::folder_items(folder_id_), std::move(params), tidal::parse_library,
+        [this, generation](tidal::LibrarySnapshot page)
         {
-            if (generation != view_for(kind).generation)
+            auto &view = view_for(kind);
+            if (generation != view.generation)
                 return;
-
-            const std::size_t received =
-                snapshot.playlists.size() + snapshot.mixes.size() + snapshot.folders.size();
-            accumulated->playlists.insert(accumulated->playlists.end(),
-                                          std::make_move_iterator(snapshot.playlists.begin()),
-                                          std::make_move_iterator(snapshot.playlists.end()));
-            accumulated->mixes.insert(accumulated->mixes.end(),
-                                      std::make_move_iterator(snapshot.mixes.begin()),
-                                      std::make_move_iterator(snapshot.mixes.end()));
-            accumulated->folders.insert(accumulated->folders.end(),
-                                        std::make_move_iterator(snapshot.folders.begin()),
-                                        std::make_move_iterator(snapshot.folders.end()));
-
-            if (received > 0 && !snapshot.next_cursor.empty()) {
-                fetch_snapshot_page(kind, source, std::move(snapshot.next_cursor),
-                                    std::move(accumulated));
-                return;
-            }
-
-            apply_snapshot(kind, std::move(*accumulated));
+            append_snapshot(kind, page);
+            if (!view.all.empty() || page.next_cursor.empty())
+                finish_cards(kind);
+            if (!page.next_cursor.empty())
+                fetch_folder_page(generation, std::move(page.next_cursor));
         },
-        [this, kind, generation, accumulated](tidal::Error error)
+        [this, generation](tidal::Error error)
         {
-            if (generation != view_for(kind).generation)
-                return;
-
-            if (!accumulated->playlists.empty() || !accumulated->mixes.empty()
-                || !accumulated->folders.empty()) {
-                apply_snapshot(kind, std::move(*accumulated));
-                return;
-            }
-
-            with_card_global(window_, kind,
-                             [&](auto &global)
-                             {
-                                 global.set_loading(false);
-                                 global.set_error(
-                                     error.message.empty()
-                                         ? slint::SharedString{"Could not load collection"}
-                                         : slint::SharedString{error.message});
-                             });
+            if (generation == view_for(kind).generation)
+                finish_cards(kind, error.message.empty() ? slint::SharedString{"Could not load folder"}
+                                                          : slint::SharedString{error.message});
         });
 }
 
-void LibraryPagesController::apply_snapshot(ViewKind kind, tidal::LibrarySnapshot snapshot)
+void LibraryPagesController::append_snapshot(ViewKind kind, const tidal::LibrarySnapshot &page)
 {
+    auto &view = view_for(kind);
+    const auto first_card = view.all.size();
     if (kind == ViewKind::mixes) {
-        std::vector<tidal::MediaCard> mix_cards;
-        mix_cards.reserve(snapshot.mixes.size());
-        for (const auto &mix : snapshot.mixes) {
+        for (const auto &mix : page.mixes) {
             tidal::MediaCard card;
-            card.id       = mix.id;
-            card.title    = mix.title;
+            card.id = mix.id;
+            card.title = mix.title;
             card.subtitle = mix.description;
-            card.cover    = mix.cover;
+            card.cover = mix.cover;
             card.added_at = mix.added_at;
             card.updated_at = mix.last_modified_at;
             card.kind = tidal::MediaCardKind::mix;
-            mix_cards.push_back(std::move(card));
+            view.all.push_back(std::move(card));
         }
-
-        view_for(kind).all = std::move(mix_cards);
-        view_for(kind).order_dirty = true;
-        view_for(kind).loaded = true;
+    } else {
+        for (const auto &folder : page.folders) {
+            tidal::MediaCard card;
+            card.id = folder.id;
+            card.title = folder.name;
+            card.subtitle = std::to_string(folder.number_of_items)
+                + (folder.number_of_items == 1 ? " playlist" : " playlists");
+            card.added_at = folder.added_at;
+            card.updated_at = folder.last_modified_at;
+            card.kind = tidal::MediaCardKind::folder;
+            view.all.push_back(std::move(card));
+        }
+        for (const auto &playlist : page.playlists) {
+            tidal::MediaCard card;
+            card.id = playlist.id;
+            card.title = playlist.title;
+            card.subtitle = playlist.owner_name.empty() ? track_count_text(playlist.number_of_items)
+                                                        : playlist.owner_name;
+            card.cover = playlist.cover;
+            card.added_at = playlist.added_at;
+            card.updated_at = playlist.last_modified_at;
+            card.kind = tidal::MediaCardKind::playlist;
+            card.owner_id = playlist.owner_id;
+            view.all.push_back(std::move(card));
+        }
+    }
+    if (view.all.size() != first_card) {
+        view.order_dirty = true;
         publish_cards(kind);
-        return;
+        schedule_cover_patches(kind, first_card);
     }
-
-    std::vector<tidal::MediaCard> cards;
-    cards.reserve(snapshot.folders.size() + snapshot.playlists.size());
-    for (const auto &folder : snapshot.folders) {
-        tidal::MediaCard card;
-        card.id       = folder.id;
-        card.title    = folder.name;
-        card.subtitle = std::to_string(folder.number_of_items)
-            + (folder.number_of_items == 1 ? " playlist" : " playlists");
-        card.added_at   = folder.added_at;
-        card.updated_at = folder.last_modified_at;
-        card.kind = tidal::MediaCardKind::folder;
-        cards.push_back(std::move(card));
-    }
-    for (const auto &playlist : snapshot.playlists) {
-        tidal::MediaCard card;
-        card.id       = playlist.id;
-        card.title    = playlist.title;
-        card.subtitle = playlist.owner_name.empty() ? track_count_text(playlist.number_of_items)
-                                                    : playlist.owner_name;
-        card.cover      = playlist.cover;
-        card.added_at   = playlist.added_at;
-        card.updated_at = playlist.last_modified_at;
-        card.kind = tidal::MediaCardKind::playlist;
-        cards.push_back(std::move(card));
-    }
-
-    view_for(kind).all = std::move(cards);
-    view_for(kind).order_dirty = true;
-    view_for(kind).loaded = true;
-    publish_cards(kind);
 }
 
 std::string LibraryPagesController::folder_title(const std::string &id) const
@@ -512,43 +482,63 @@ void LibraryPagesController::publish_cards(ViewKind kind)
         if (!matches(card, needle))
             continue;
         view.index_by_id.emplace(card.id, rows.size());
-        rows.push_back(MediaCardRef{
-            slint::SharedString{card.id},
-            slint::SharedString{card.title},
-            slint::SharedString{card.subtitle},
-            covers_.get(tidal::cover_url(card.cover, k_card_cover_size)),
-            to_media_kind(card.kind),
-        });
+        auto cover = covers_.get(tidal::cover_url(card.cover, k_card_cover_size));
+        rows.push_back(to_card_ref(card, std::move(cover)));
     }
 
-    view.cards = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
-    schedule_cover_patches(kind);
+    if (!view.cards) {
+        view.cards = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
+        with_card_global(window_, kind, [&](auto &global) { global.set_cards(view.cards); });
+    } else {
+        view.cards->set_vector(std::move(rows));
+    }
+}
 
-    with_card_global(window_, kind,
-                     [&](auto &global)
-                     {
-                         global.set_cards(view.cards);
-                         if (!view.loaded)
-                             return;
-                         global.set_loading(false);
-                         global.set_error(slint::SharedString{});
-                     });
+void LibraryPagesController::finish_cards(ViewKind kind, slint::SharedString error)
+{
+    auto &view = view_for(kind);
+    const bool show_error = view.all.empty() && !error.empty();
+    with_card_global(window_, kind, [&](auto &global) {
+        global.set_loading(false);
+        global.set_error(show_error ? error : slint::SharedString{});
+    });
 }
 
 void LibraryPagesController::reset_cards(ViewKind kind)
 {
-    view_for(kind).all.clear();
-    view_for(kind).index_by_id.clear();
-    view_for(kind).order.clear();
-    view_for(kind).order_dirty = true;
-    view_for(kind).loaded = false;
-    view_for(kind).filter.clear();
-    with_card_global(window_, kind,
-                     [&](auto &global)
-                     {
-                         global.invoke_clear();
-                         global.set_loading(true);
-                     });
+    auto &view = view_for(kind);
+    ++view.generation;
+    view.all.clear();
+    view.index_by_id.clear();
+    view.order.clear();
+    view.order_dirty = true;
+    view.filter.clear();
+    view.cards.reset();
+    with_card_global(window_, kind, [](auto &global) {
+        global.invoke_clear();
+        global.set_loading(true);
+    });
+}
+
+void LibraryPagesController::clear()
+{
+    ++tracks_generation_;
+    tracks_model_.reset();
+    tracks_sorted_.reset();
+    tracks_removed_ = {};
+    tracks_paging_ = false;
+    *tracks_sort_ = SongSortState{collator_};
+    window_->global<LibraryTracksView>().invoke_clear();
+    folder_id_.clear();
+
+    for (std::size_t index = 0; index < views_.size(); ++index) {
+        const auto kind = static_cast<ViewKind>(index);
+        reset_cards(kind);
+        auto &view = view_for(kind);
+        view.all = std::vector<tidal::MediaCard>{};
+        view.order = std::vector<std::size_t>{};
+        view.index_by_id = std::unordered_map<std::string, std::size_t>{};
+    }
 }
 
 void LibraryPagesController::publish_sort_state(ViewKind kind)
@@ -589,17 +579,21 @@ void LibraryPagesController::rebuild_order(ViewKind kind)
     view.order_dirty = false;
 }
 
-void LibraryPagesController::schedule_cover_patches(ViewKind kind)
+void LibraryPagesController::schedule_cover_patches(ViewKind kind, std::size_t first_card)
 {
-    for (const auto &card : view_for(kind).all) {
+    const auto &view = view_for(kind);
+    for (std::size_t index = first_card; index < view.all.size(); ++index) {
+        const auto &card = view.all[index];
         const std::string url = tidal::cover_url(card.cover, k_card_cover_size);
         if (url.empty() || covers_.get(url).size().width > 0)
             continue;
 
         covers_.when_ready(url,
-                           [this, kind, id = card.id](slint::Image image)
+                           [this, kind, generation = view.generation, id = card.id](slint::Image image)
                            {
                                CardView &view = view_for(kind);
+                               if (generation != view.generation)
+                                   return;
                                const auto found = view.index_by_id.find(id);
                                if (found == view.index_by_id.end() || !view.cards)
                                    return;
@@ -645,10 +639,32 @@ void LibraryPagesController::set_track_favorite(int track_id, bool favorite)
         apply_track_favorite(*tracks_model_, track_id, favorite);
 }
 
-void LibraryPagesController::refresh_favorites()
+void LibraryPagesController::refresh_favorite_collection(tidal::fav_kind kind)
 {
-    if (tracks_model_)
-        seed_track_favorites(*tracks_model_, favorites_);
+    const auto active = window_->global<Navigation>().get_page();
+    if (kind == tidal::fav_kind::album && active == NavPage::LibraryAlbums)
+        open_card_view(ViewKind::albums, active);
+    else if (kind == tidal::fav_kind::artist && active == NavPage::LibraryProfiles)
+        open_card_view(ViewKind::profiles, active);
+    else if (kind == tidal::fav_kind::video && active == NavPage::LibraryVideos)
+        open_card_view(ViewKind::videos, active);
+}
+
+void LibraryPagesController::commit_track_favorite(int track_id, bool favorite)
+{
+    const bool active = window_->global<Navigation>().get_page() == NavPage::LibraryTracks;
+    if (active && (favorite || tracks_paging_)) {
+        open_tracks();
+        return;
+    }
+
+    if (favorite || !tracks_model_)
+        return;
+    if (tracks_paging_)
+        tracks_removed_.insert(track_id);
+    for (std::size_t index = tracks_model_->row_count(); index > 0; --index)
+        if (tracks_model_->row_data(index - 1)->track.id == track_id)
+            tracks_model_->erase(index - 1);
 }
 
 void LibraryPagesController::sort_tracks(SongSort column, bool ascending)

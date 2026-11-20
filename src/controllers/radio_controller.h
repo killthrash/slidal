@@ -22,7 +22,9 @@ public:
     [[nodiscard]] static std::string artist_radio_param(const slint::SharedString &artist_id);
     void open(const std::string &param);
     void retry();
-    void refresh_favorite();
+    void clear();
+    void set_song_favorite(int track_id, bool favorite, bool is_video = false);
+    void refresh_favorites(tidal::fav_kind kind);
 
 private:
     struct Seed {
@@ -32,6 +34,7 @@ private:
         int fallback_artist_id{0};
     };
 
+    void refresh_favorite();
     void start_load();
     void load_mix(const std::string &mix_id, std::uint64_t generation);
     void load_items_page(const std::string &mix_id, std::string cursor, std::uint64_t generation,
@@ -44,6 +47,7 @@ private:
     CoverLoader &covers_;
     slint::ComponentHandle<AppWindow> window_;
     std::optional<Seed> seed_;
+    std::shared_ptr<slint::VectorModel<Song>> songs_;
     std::uint64_t generation_{0};
 };
 

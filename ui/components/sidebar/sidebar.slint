@@ -1,14 +1,14 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
-import { ConfirmAction, LibrarySection, NavPage, SidebarSection } from "../../enums/index.slint";
-import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView, FolderEditor, PlaylistPicker, FolderPicker, ConfirmDialog } from "../../states/index.slint";
+import { MediaKind, NavPage, SidebarSection } from "../../enums/index.slint";
+import { MediaCardRef } from "../../models/index.slint";
+import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView } from "../../states/index.slint";
 import { ScrollArea } from "../primitives/list-view.slint";
 import { SideRow } from "side-row.slint";
 import { SideFolderRow } from "side-folder-row.slint";
 import { SidePlaylistRow } from "side-playlist-row.slint";
 import { SideIconButton } from "side-icon-button.slint";
-import { MenuItem } from "../primitives/menu-item.slint";
-import { PopupPanel } from "../primitives/popup-panel.slint";
+import { CollectionItemMenu } from "../media/collection-item-menu.slint";
 
 export component Sidebar inherits Rectangle {
     callback activate-section(SidebarSection);
@@ -17,26 +17,14 @@ export component Sidebar inherits Rectangle {
     callback delete-folder(string);
     callback play-playlist(string, string, bool);
     callback queue-playlist(string, string);
-    callback copy-playlist-link(string);
     callback edit-playlist(string);
     callback create-menu-toggled;
     callback library-menu-toggled;
 
-    function open-folder-menu(id: string, title: string, x: length, y: length) {
-        menu-is-playlist = false;
-        menu-id = id;
-        menu-title = title;
-        menu-x = x;
-        menu-y = y;
-        collection-menu.show();
-    }
-
-    function open-playlist-menu(id: string, title: string, x: length, y: length) {
-        menu-is-playlist = true;
-        menu-id = id;
-        menu-title = title;
-        menu-x = x;
-        menu-y = y;
+    function open-item-menu(item: MediaCardRef, x: length, y: length) {
+        root.menu-target = item;
+        root.menu-x = x;
+        root.menu-y = y;
         collection-menu.show();
     }
 
@@ -49,9 +37,7 @@ export component Sidebar inherits Rectangle {
 
     private property <bool> collapsed: SidebarState.user-collapsed;
     private property <int> collection-count: Library.folders.length + Library.playlists.length;
-    private property <bool> menu-is-playlist;
-    private property <string> menu-id;
-    private property <string> menu-title;
+    private property <MediaCardRef> menu-target;
     private property <length> menu-x: 0px;
     private property <length> menu-y: 0px;
 
@@ -191,7 +177,7 @@ export component Sidebar inherits Rectangle {
                             root.activate-folder(folder.id);
                         }
                         menu-requested => {
-                            root.open-folder-menu(folder.id, folder.title,
+                            root.open-item-menu({ id: folder.id, title: folder.title, kind: MediaKind.folder },
                                                   self.absolute-position.x - root.absolute-position.x,
                                                   self.absolute-position.y - root.absolute-position.y + self.height);
                         }
@@ -208,7 +194,8 @@ export component Sidebar inherits Rectangle {
                             root.activate-playlist(playlist.id);
                         }
                         menu-requested => {
-                            root.open-playlist-menu(playlist.id, playlist.title,
+                            root.open-item-menu({ id: playlist.id, title: playlist.title,
+                                                  kind: MediaKind.playlist, owner-id: playlist.owner-id },
                                                     self.absolute-position.x - root.absolute-position.x,
                                                     self.absolute-position.y - root.absolute-position.y + self.height);
                         }
@@ -229,127 +216,26 @@ export component Sidebar inherits Rectangle {
         }
     }
 
-    collection-menu := PopupWindow {
-        close-policy: PopupClosePolicy.close-on-click-outside;
+    collection-menu := CollectionItemMenu {
         x: Math.max(Theme.spacing-sm, root.menu-x);
-        y: Math.max(Theme.spacing-sm, Math.min(root.menu-y, root.height - menu-layout.preferred-height - Theme.spacing-sm));
-        width: Theme.menu-width;
-        height: menu-layout.preferred-height;
+        y: Math.max(Theme.spacing-sm, Math.min(root.menu-y, root.height - self.height - Theme.spacing-sm));
+        target: root.menu-target;
 
-        PopupPanel {
-            width: 100%;
-            height: 100%;
-
-            menu-layout := VerticalLayout {
-                padding: Theme.spacing-sm;
-                spacing: Theme.spacing-xs;
-
-                if !root.menu-is-playlist : VerticalLayout {
-                    spacing: Theme.spacing-xs;
-
-                    MenuItem {
-                        text: "Rename…";
-                        icon-commands: Icons.edit;
-                        clicked => {
-                            FolderEditor.start-rename(root.menu-id, root.menu-title);
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Delete";
-                        icon-commands: Icons.cancel;
-                        danger: true;
-                        clicked => {
-                            root.delete-folder(root.menu-id);
-                            collection-menu.close();
-                        }
-                    }
-                }
-
-                if root.menu-is-playlist : VerticalLayout {
-                    spacing: Theme.spacing-xs;
-
-                    MenuItem {
-                        text: "Play";
-                        icon-commands: Icons.play;
-                        clicked => {
-                            root.play-playlist(root.menu-id, root.menu-title, false);
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Shuffle";
-                        icon-commands: Icons.shuffle;
-                        clicked => {
-                            root.play-playlist(root.menu-id, root.menu-title, true);
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Add to queue";
-                        icon-commands: Icons.queue;
-                        clicked => {
-                            root.queue-playlist(root.menu-id, root.menu-title);
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Copy link";
-                        icon-commands: Icons.share;
-                        clicked => {
-                            root.copy-playlist-link(root.menu-id);
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Add to playlist…";
-                        icon-commands: Icons.plus;
-                        clicked => {
-                            PlaylistPicker.open-copy(root.menu-id, root.menu-title);
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Move to folder…";
-                        icon-commands: Icons.folder;
-                        clicked => {
-                            FolderPicker.open(root.menu-id, root.menu-title, false, "");
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Edit…";
-                        icon-commands: Icons.edit;
-                        clicked => {
-                            root.edit-playlist(root.menu-id);
-                            collection-menu.close();
-                        }
-                    }
-
-                    MenuItem {
-                        text: "Delete";
-                        icon-commands: Icons.cancel;
-                        danger: true;
-                        clicked => {
-                            ConfirmDialog.action = ConfirmAction.delete-playlist;
-                            ConfirmDialog.target-id = root.menu-id;
-                            ConfirmDialog.title = "Delete playlist";
-                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
-                            ConfirmDialog.confirm-label = "Delete";
-                            ConfirmDialog.destructive = true;
-                            ConfirmDialog.visible = true;
-                            collection-menu.close();
-                        }
-                    }
-                }
-            }
+        play(id, title, shuffled) => {
+            collection-menu.close();
+            root.play-playlist(id, title, shuffled);
+        }
+        queue(id, title) => {
+            collection-menu.close();
+            root.queue-playlist(id, title);
+        }
+        edit-playlist(id) => {
+            collection-menu.close();
+            root.edit-playlist(id);
+        }
+        delete-folder(id) => {
+            collection-menu.close();
+            root.delete-folder(id);
         }
     }
 }

@@ -9,6 +9,7 @@ export global RadioView {
     in-out property <[Song]> songs;
     in-out property <bool> is-favorite: false;
     in-out property <bool> loading: false;
+    in-out property <bool> complete: false;
     in-out property <string> error;
 
     public function clear() {
@@ -20,6 +21,7 @@ export global RadioView {
         cover = @image-url("");
         songs = [];
         loading = false;
+        complete = false;
         error = "";
     }
 }

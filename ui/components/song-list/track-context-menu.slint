@@ -66,8 +66,8 @@ export component TrackContextMenu inherits PopupWindow {
                 text: "Add to playlist";
                 icon-commands: Icons.plus;
                 clicked => {
-                    PlaylistPicker.open(root.song.track.id, root.song.track.title, root.song.track.is-video);
                     root.close();
+                    PlaylistPicker.open(root.song.track.id, root.song.track.title, root.song.track.is-video);
                 }
             }
 

@@ -1,5 +1,6 @@
 #include "search_controller.h"
 
+#include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
 #include "core/tidal/routes.h"
 
@@ -12,7 +13,6 @@ namespace slidal {
 
 namespace {
 
-constexpr int k_card_cover_size = 160;
 constexpr std::size_t k_hit_cap   = 6;
 constexpr std::size_t k_query_cap = 5;
 
@@ -37,16 +37,6 @@ query_model(const std::vector<std::string> &queries)
     return std::make_shared<slint::VectorModel<slint::SharedString>>(std::move(rows));
 }
 
-MediaCardRef card_ref(const tidal::MediaCard &card)
-{
-    MediaCardRef row;
-    row.id       = slint::SharedString{card.id};
-    row.title    = slint::SharedString{card.title};
-    row.subtitle = slint::SharedString{card.subtitle};
-    row.kind     = to_media_kind(card.kind);
-    return row;
-}
-
 } // namespace
 
 SearchController::SearchController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
@@ -61,24 +51,15 @@ void SearchController::request(std::string_view query)
 {
     const std::string text = trimmed(query);
     auto &view            = window_->global<SearchView>();
-    const bool stale      = std::string_view(view.get_results_query()) != text;
-    view.set_query(slint::SharedString{text});
-    view.set_results_query(slint::SharedString{text});
+    if (std::string_view(view.get_query()) != query)
+        return;
 
     if (text.empty()) {
         clear();
         return;
     }
 
-    if (stale) {
-        view.set_suggestions(std::make_shared<slint::VectorModel<slint::SharedString>>());
-        view.set_hits(std::make_shared<slint::VectorModel<MediaCardRef>>());
-        view.set_history(std::make_shared<slint::VectorModel<SearchHistoryRef>>());
-        view.set_active_index(-1);
-        hit_tracks_.clear();
-        hit_cards_.clear();
-    }
-
+    view.set_results_query(slint::SharedString{query});
     const std::uint64_t generation = ++suggestion_generation_;
     view.set_loading(true);
     view.set_error(slint::SharedString{});
@@ -392,7 +373,7 @@ void SearchController::apply_main(tidal::SearchResults results, std::uint64_t ge
 
     view.set_tracks(std::move(song_model));
 
-    view.set_albums(build_cards(std::move(results.albums)));
+    view.set_albums(build_card_model(covers_, results.albums));
     set_top_result(std::move(results.top_result), generation);
 
     view.set_did_you_mean(slint::SharedString{results.did_you_mean});
@@ -403,9 +384,9 @@ void SearchController::apply_main(tidal::SearchResults results, std::uint64_t ge
 void SearchController::apply_shelves(tidal::SearchResults results)
 {
     auto &view = window_->global<SearchResultsView>();
-    view.set_videos(build_cards(std::move(results.videos)));
-    view.set_artists(build_cards(std::move(results.artists)));
-    view.set_playlists(build_cards(std::move(results.playlists)));
+    view.set_videos(build_card_model(covers_, results.videos));
+    view.set_artists(build_card_model(covers_, results.artists));
+    view.set_playlists(build_card_model(covers_, results.playlists));
 }
 
 void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t generation)
@@ -417,7 +398,7 @@ void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t gener
         return;
     }
 
-    MediaCardRef row      = card_ref(card);
+    MediaCardRef row      = to_card_ref(card);
     const std::string url = tidal::cover_url(card.cover, k_card_cover_size);
     if (!url.empty())
         row.cover = covers_.get(url);
@@ -442,41 +423,7 @@ SearchController::build_hits(std::vector<tidal::MediaCard> cards)
 {
     if (cards.size() > k_hit_cap)
         cards.resize(k_hit_cap);
-    return build_cards(std::move(cards));
-}
-
-std::shared_ptr<slint::VectorModel<MediaCardRef>>
-SearchController::build_cards(std::vector<tidal::MediaCard> cards)
-{
-    std::vector<MediaCardRef> rows;
-    rows.reserve(cards.size());
-    for (const auto &card : cards)
-        rows.push_back(card_ref(card));
-
-    auto model = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(rows));
-
-    for (std::size_t index = 0; index < cards.size(); ++index) {
-        const std::string url = tidal::cover_url(cards[index].cover, k_card_cover_size);
-        if (url.empty())
-            continue;
-
-        if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
-            MediaCardRef row = model->row_data(index).value();
-            row.cover        = cached;
-            model->set_row_data(index, row);
-            continue;
-        }
-
-        covers_.when_ready(url,
-                           [model, index](slint::Image image)
-                           {
-                               MediaCardRef row = model->row_data(index).value();
-                               row.cover        = std::move(image);
-                               model->set_row_data(index, row);
-                           });
-    }
-
-    return model;
+    return build_card_model(covers_, cards);
 }
 
 void SearchController::set_track_favorite(int track_id, bool favorite)
@@ -488,7 +435,7 @@ void SearchController::set_track_favorite(int track_id, bool favorite)
 void SearchController::refresh_favorites()
 {
     if (auto model = song_vector_model(window_->global<SearchResultsView>().get_tracks()))
-        seed_track_favorites(*model, favorites_);
+        seed_track_favorites(*model, favorites_, tidal::fav_kind::track);
 }
 
 } // namespace slidal

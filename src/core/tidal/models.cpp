@@ -414,6 +414,7 @@ std::optional<LibrarySnapshot> parse_library(simdjson::dom::element root)
         return std::nullopt;
 
     LibrarySnapshot snapshot;
+    snapshot.next_cursor = next_page_cursor(root);
     const IncludedMap included = build_included_map(root);
 
     const auto data = json::array(root, "data");
@@ -443,7 +444,6 @@ std::optional<LibrarySnapshot> parse_library(simdjson::dom::element root)
         }
     }
 
-    snapshot.next_cursor = next_page_cursor(root);
     return snapshot;
 }
 
@@ -849,7 +849,8 @@ std::optional<MediaCardPage> parse_artist_albums_page(simdjson::dom::element roo
     return page;
 }
 
-std::optional<MediaCardPage> parse_collection_albums(simdjson::dom::element root)
+static std::optional<MediaCardPage> parse_collection_cards(simdjson::dom::element root,
+                                                          CardFactory make_card)
 {
     if (!root.is_object())
         return std::nullopt;
@@ -860,7 +861,7 @@ std::optional<MediaCardPage> parse_collection_albums(simdjson::dom::element root
         page.cards.reserve((*data).size());
         for (auto entry : *data) {
             const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
-            MediaCard card     = album_card(resource ? *resource : entry, included);
+            MediaCard card     = make_card(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta"))
                 card.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
             page.cards.push_back(std::move(card));
@@ -868,48 +869,21 @@ std::optional<MediaCardPage> parse_collection_albums(simdjson::dom::element root
     }
     page.next_cursor = next_page_cursor(root);
     return page;
+}
+
+std::optional<MediaCardPage> parse_collection_albums(simdjson::dom::element root)
+{
+    return parse_collection_cards(root, album_card);
 }
 
 std::optional<MediaCardPage> parse_collection_artists(simdjson::dom::element root)
 {
-    if (!root.is_object())
-        return std::nullopt;
-
-    MediaCardPage page;
-    const IncludedMap included = build_included_map(root);
-    if (const auto data = json::array(root, "data")) {
-        page.cards.reserve((*data).size());
-        for (auto entry : *data) {
-            const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
-            MediaCard card     = artist_card(resource ? *resource : entry, included);
-            if (const auto meta = json::field(entry, "meta"))
-                card.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
-            page.cards.push_back(std::move(card));
-        }
-    }
-    page.next_cursor = next_page_cursor(root);
-    return page;
+    return parse_collection_cards(root, artist_card);
 }
 
 std::optional<MediaCardPage> parse_collection_videos(simdjson::dom::element root)
 {
-    if (!root.is_object())
-        return std::nullopt;
-
-    MediaCardPage page;
-    const IncludedMap included = build_included_map(root);
-    if (const auto data = json::array(root, "data")) {
-        page.cards.reserve((*data).size());
-        for (auto entry : *data) {
-            const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
-            MediaCard card     = video_card(resource ? *resource : entry, included);
-            if (const auto meta = json::field(entry, "meta"))
-                card.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
-            page.cards.push_back(std::move(card));
-        }
-    }
-    page.next_cursor = next_page_cursor(root);
-    return page;
+    return parse_collection_cards(root, video_card);
 }
 
 std::optional<std::vector<MediaCard>> parse_similar_artists(simdjson::dom::element root)
@@ -938,16 +912,14 @@ std::optional<std::vector<MediaCard>> parse_search_albums(simdjson::dom::element
 
 std::optional<Track> parse_track(simdjson::dom::element root)
 {
-    if (!root.is_object())
-        return std::nullopt;
-    const auto data = json::array(root, "data");
-    if (!data)
-        return std::nullopt;
-    const auto resource = json::first(*data);
-    if (!resource)
+    const auto resource = json::field(root, "data");
+    if (!resource || !resource->is_object() || json::str(*resource, "type") != "tracks")
         return std::nullopt;
     const IncludedMap included = build_included_map(root);
-    return Track::from_v2(*resource, included);
+    auto track = Track::from_v2(*resource, included);
+    if (track.id <= 0)
+        return std::nullopt;
+    return track;
 }
 
 std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element root)
@@ -1129,6 +1101,8 @@ DynamicItem module_item(simdjson::dom::element reference, const IncludedMap &inc
         item.card = artist_card(*resource, included);
     else if (type == "playlists")
         item.card = playlist_card(*resource, included);
+    else if (type == "videos")
+        item.card = video_card(*resource, included);
 
     return item;
 }
@@ -1157,6 +1131,11 @@ DynamicModule module_from(simdjson::dom::element resource, const IncludedMap &in
             if (item.is_track || !item.card.id.empty())
                 module.items.push_back(std::move(item));
         }
+    }
+
+    if (const auto links = json::field(*relation, "links")) {
+        if (const auto meta = json::field(*links, "meta"))
+            module.items_next_cursor = json::str(*meta, "nextCursor");
     }
 
     return module;
@@ -1219,6 +1198,42 @@ std::optional<DynamicModule> parse_dynamic_module(simdjson::dom::element root)
 
     const IncludedMap included = build_included_map(root);
     return module_from(*data, included);
+}
+
+std::optional<DynamicItemsPage> parse_dynamic_items_page(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    DynamicItemsPage page;
+    if (const auto data = json::array(root, "data")) {
+        for (auto reference : *data) {
+            DynamicItem item = module_item(reference, included);
+            if (item.is_track || !item.card.id.empty())
+                page.items.push_back(std::move(item));
+        }
+    }
+    page.next_cursor = next_page_cursor(root);
+    return page;
+}
+
+std::optional<DynamicModulesPage> parse_dynamic_modules_page(simdjson::dom::element root)
+{
+    if (!root.is_object())
+        return std::nullopt;
+
+    const IncludedMap included = build_included_map(root);
+    DynamicModulesPage page;
+    if (const auto items = json::array(root, "included")) {
+        for (auto item : *items) {
+            if (json::str(item, "type") != "dynamicModules")
+                continue;
+            page.modules.push_back(module_from(item, included));
+        }
+    }
+    page.next_cursor = next_page_cursor(root);
+    return page;
 }
 
 std::optional<std::string> parse_user_id(simdjson::dom::element root)

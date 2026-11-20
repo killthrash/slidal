@@ -15,8 +15,12 @@ export component ArtistBioDialogView inherits DialogShell {
         ScrollArea {
             width: 100%;
             height: parent.height;
+            content-width: self.width;
+            content-height: bio-layout.preferred-height;
 
-            VerticalLayout {
+            bio-layout := VerticalLayout {
+                width: parent.width;
+                height: self.preferred-height;
                 padding-left: Theme.spacing-lg;
                 padding-right: Theme.spacing-lg;
                 padding-bottom: Theme.spacing-lg;

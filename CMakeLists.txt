@@ -34,6 +34,7 @@ add_executable(slidal WIN32
     src/core/audio/audio_engine.cpp
     src/core/image/image_store.cpp
     src/controllers/cover_loader.cpp
+    src/controllers/card_rows.cpp
     src/controllers/dynamic_feed_loader.cpp
     src/controllers/personal_mixes_loader.cpp
     src/controllers/library_controller.cpp

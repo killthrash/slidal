@@ -1,4 +1,4 @@
-import { MediaCardRef, Song } from "../models/index.slint";
+import { DiscographyShelfRef, MediaCardRef, Song } from "../models/index.slint";
 
 export global ArtistView {
     in-out property <string> artist-id;
@@ -11,9 +11,7 @@ export global ArtistView {
     in-out property <image> portrait;
     in-out property <string> share-url;
     in-out property <[Song]> top-tracks;
-    in-out property <[MediaCardRef]> albums;
-    in-out property <[MediaCardRef]> eps-singles;
-    in-out property <[MediaCardRef]> similar-artists;
+    in-out property <[DiscographyShelfRef]> discography;
     in-out property <bool> is-following: false;
     in-out property <bool> has-radio: false;
     in-out property <bool> loading: false;
@@ -30,9 +28,7 @@ export global ArtistView {
         portrait = @image-url("");
         share-url = "";
         top-tracks = [];
-        albums = [];
-        eps-singles = [];
-        similar-artists = [];
+        discography = [];
         is-following = false;
         has-radio = false;
         loading = false;

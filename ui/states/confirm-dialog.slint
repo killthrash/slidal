@@ -5,12 +5,22 @@ export global ConfirmDialog {
     in-out property <string> title;
     in-out property <string> message;
     in-out property <string> confirm-label: "Confirm";
-    in-out property <string> skip-label;
+    out property <string> skip-label: action == ConfirmAction.copy-add-all ? "Skip duplicates" : "";
     in-out property <bool> destructive: false;
-    in-out property <bool> cancel-primary: false;
+    out property <bool> cancel-primary: action == ConfirmAction.clear-cover-cache;
     in-out property <ConfirmAction> action: ConfirmAction.none;
     in-out property <string> target-id;
     callback confirmed();
     callback skip-confirmed();
     callback canceled();
+
+    public function delete-playlist(id: string) {
+        action = ConfirmAction.delete-playlist;
+        target-id = id;
+        title = "Delete playlist";
+        message = "Delete this playlist? This cannot be undone.";
+        confirm-label = "Delete";
+        destructive = true;
+        visible = true;
+    }
 }

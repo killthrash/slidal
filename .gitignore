@@ -1,4 +1,5 @@
 build/
+build-Release/
 .cache/
 .vs/
 .zcode/
