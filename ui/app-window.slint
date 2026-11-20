@@ -8,16 +8,32 @@ import { RailTooltip } from "components/sidebar/rail-tooltip.slint";
 import { PlayerDock } from "components/player/player-dock.slint";
 import { LyricsPanel } from "components/player/lyrics-panel.slint";
 import { TitleBar } from "components/title-bar/title-bar.slint";
-import { PlaylistEditorDialog } from "components/overlays/playlist-editor-dialog.slint";
-import { FolderEditorDialog } from "components/overlays/folder-editor-dialog.slint";
-import { PlaylistPickerDialog } from "components/overlays/playlist-picker-dialog.slint";
-import { FolderPickerDialog } from "components/overlays/folder-picker-dialog.slint";
-import { CollaboratorsDialogView } from "components/overlays/collaborators-dialog.slint";
+import {
+    PlaylistEditorDialog,
+} from "components/overlays/playlist-editor-dialog.slint";
+import {
+    FolderEditorDialog,
+} from "components/overlays/folder-editor-dialog.slint";
+import {
+    PlaylistPickerDialog,
+} from "components/overlays/playlist-picker-dialog.slint";
+import {
+    FolderPickerDialog,
+} from "components/overlays/folder-picker-dialog.slint";
+import {
+    CollaboratorsDialogView,
+} from "components/overlays/collaborators-dialog.slint";
 import { InviteDialogView } from "components/overlays/invite-dialog.slint";
-import { JoinPlaylistDialogView } from "components/overlays/join-playlist-dialog.slint";
+import {
+    JoinPlaylistDialogView,
+} from "components/overlays/join-playlist-dialog.slint";
 import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
-import { ArtistBioDialogView } from "components/overlays/artist-bio-dialog.slint";
-import { NotificationToast } from "components/overlays/notification-toast.slint";
+import {
+    ArtistBioDialogView,
+} from "components/overlays/artist-bio-dialog.slint";
+import {
+    NotificationToast,
+} from "components/overlays/notification-toast.slint";
 import { LoginOverlay } from "components/overlays/login-overlay.slint";
 import { PlaylistPage } from "pages/playlist-page.slint";
 import { MusicPage } from "pages/music-page.slint";
@@ -31,18 +47,122 @@ import { LibraryCollectionPage } from "pages/library-collection-page.slint";
 import { SettingsPage } from "pages/settings-page.slint";
 import { VideoPage } from "pages/video-page.slint";
 
-import { FolderRef, HomeModuleRef, HomeRowRef, LyricRow, PlaylistRef, SortOption, ThemeItem } from "models/index.slint";
-import { CollectionSort, LibrarySection, MediaKind, MusicTab, NavPage, NavTransition, PlaybackContext, SidebarSection } from "enums/index.slint";
-import { Layout, Library, Lyrics, LyricsMode, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, PlaylistPicker, FolderPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, ConfirmDialog, HomeView, ExploreView, UploadsView, MusicView, SidebarState, SettingsView } from "states/index.slint";
+import {
+    FolderRef,
+    HomeModuleRef,
+    HomeRowRef,
+    LyricRow,
+    PlaylistRef,
+    SortOption,
+    ThemeItem,
+} from "models/index.slint";
+import {
+    CollectionSort,
+    LibrarySection,
+    MediaKind,
+    MusicTab,
+    NavPage,
+    NavTransition,
+    PlaybackContext,
+    SidebarSection,
+} from "enums/index.slint";
+import {
+    Layout,
+    Library,
+    Lyrics,
+    LyricsMode,
+    PlaylistView,
+    AlbumView,
+    ArtistView,
+    ArtistTopTracksView,
+    RadioView,
+    Navigation,
+    SearchView,
+    SearchResultsView,
+    Player,
+    LibraryTracksView,
+    LibraryAlbumsView,
+    LibraryProfilesView,
+    LibraryPlaylistsView,
+    LibraryMixesView,
+    LibraryFolderView,
+    LibraryVideosView,
+    Notifier,
+    PlaylistEditor,
+    FolderEditor,
+    PlaylistPicker,
+    FolderPicker,
+    CollaboratorsDialog,
+    InviteDialog,
+    JoinPlaylistDialog,
+    ConfirmDialog,
+    HomeView,
+    ExploreView,
+    UploadsView,
+    MusicView,
+    SidebarState,
+    SettingsView,
+} from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, LyricsMode, PlaylistView, PlaylistPicker, CollaboratorsDialog, InviteDialog, JoinPlaylistDialog, AlbumView, ArtistView, ArtistTopTracksView, RadioView, Navigation, NavPage, NavTransition, LibrarySection, MusicTab, SidebarSection, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryMixesView, LibraryFolderView, LibraryVideosView, Notifier, PlaylistEditor, FolderEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, MusicView, HomeModuleRef, HomeRowRef, MediaKind, PlaybackContext, SidebarState, SettingsView, Theme, ThemeKind, ThemeColors, ThemeItem, CollectionSort }
-
+export {
+    Library,
+    PlaylistRef,
+    FolderRef,
+    LyricRow,
+    Lyrics,
+    LyricsMode,
+    PlaylistView,
+    PlaylistPicker,
+    CollaboratorsDialog,
+    InviteDialog,
+    JoinPlaylistDialog,
+    AlbumView,
+    ArtistView,
+    ArtistTopTracksView,
+    RadioView,
+    Navigation,
+    NavPage,
+    NavTransition,
+    LibrarySection,
+    MusicTab,
+    SidebarSection,
+    SearchView,
+    SearchResultsView,
+    Player,
+    LibraryTracksView,
+    LibraryAlbumsView,
+    LibraryProfilesView,
+    LibraryPlaylistsView,
+    LibraryMixesView,
+    LibraryFolderView,
+    LibraryVideosView,
+    Notifier,
+    PlaylistEditor,
+    FolderEditor,
+    ConfirmDialog,
+    HomeView,
+    ExploreView,
+    UploadsView,
+    MusicView,
+    HomeModuleRef,
+    HomeRowRef,
+    MediaKind,
+    PlaybackContext,
+    SidebarState,
+    SettingsView,
+    Theme,
+    ThemeKind,
+    ThemeColors,
+    ThemeItem,
+    CollectionSort,
+}
 export { LinkClipboard } from "components/primitives/copy-link-button.slint";
 export { SongFilter } from "components/song-list/song-list-view.slint";
 
 export component AppWindow inherits Window {
     no-frame: true;
     title: "Slidal";
+    icon: @image-url("../resources/slidal.png");
     background: transparent;
 
     in property <bool> rounded-corners: false;
@@ -105,7 +225,6 @@ export component AppWindow inherits Window {
     callback open-bio-link(string);
     callback sidebar-toggle-requested();
 
-
     private property <length> dock-margin: Theme.spacing-lg;
     private property <bool> video-mode: Navigation.page == NavPage.video;
     private property <length> page-bottom-inset: root.video-mode
@@ -131,6 +250,7 @@ export component AppWindow inherits Window {
         page-arm-timer.stop();
         page-arm-timer.start();
     }
+
     page-arm-timer := Timer {
         interval: 32ms;
         running: false;
@@ -163,7 +283,7 @@ export component AppWindow inherits Window {
 
     Rectangle {
         background: Theme.app-bg;
-        
+
         border-width: 1px;
         border-color: Theme.border-subtle;
         border-radius: (root.maximized || !root.rounded-corners) ? 0px : Theme.radius-l;
@@ -193,7 +313,7 @@ export component AppWindow inherits Window {
                         root.sidebar-toggle-requested();
                         root.update-lyrics-mode(false);
                     }
-                    
+
                     back => { Navigation.back(); }
                     forward => { Navigation.forward(); }
                     minimize => { root.minimized = true; }
@@ -464,7 +584,6 @@ export component AppWindow inherits Window {
                     video-page := VideoPage {
                         page: NavPage.video;
                     }
-
                 }
 
                 lyrics-panel-backing := Rectangle {
@@ -526,8 +645,14 @@ export component AppWindow inherits Window {
                         ? shell-row.height + 40px
                         : shell-row.height - self.height - root.dock-margin;
                     opacity: root.video-mode && Player.video-chrome-hidden ? 0.0 : 1.0;
-                    animate y { duration: Theme.duration-normal; enabled: root.video-mode && !root.live-resize; }
-                    animate opacity { duration: Theme.duration-fast; enabled: !root.live-resize; }
+                    animate y {
+                        duration: Theme.duration-normal;
+                        enabled: root.video-mode && !root.live-resize;
+                    }
+                    animate opacity {
+                        duration: Theme.duration-fast;
+                        enabled: !root.live-resize;
+                    }
                     available-width: pages-host.width;
 
                     open-artist(artist) => { Navigation.open-artist(artist.id); }
@@ -537,52 +662,52 @@ export component AppWindow inherits Window {
                     lyrics-toggled => { root.toggle-lyrics(); }
                 }
             }
-            }
+        }
 
-            resize-settle := Timer {
-                interval: 180ms;
-                running: false;
-                triggered => { root.live-resize = false; }
-            }
+        resize-settle := Timer {
+            interval: 180ms;
+            running: false;
+            triggered => { root.live-resize = false; }
+        }
 
-            search-host := SearchHost {
-                search-requested(query) => { root.search-requested(query); }
-                search-cleared => { root.search-cleared(); }
-                search-hit(kind, id) => { root.search-hit(kind, id); }
-                search-history-deleted(id, query) => { root.search-history-deleted(id, query); }
-                search-recent-deleted(query) => { root.search-recent-deleted(query); }
-                search-recents-cleared => { root.search-recents-cleared(); }
-                recents-requested => { root.search-recents-requested(); }
-            }
+        search-host := SearchHost {
+            search-requested(query) => { root.search-requested(query); }
+            search-cleared => { root.search-cleared(); }
+            search-hit(kind, id) => { root.search-hit(kind, id); }
+            search-history-deleted(id, query) => { root.search-history-deleted(id, query); }
+            search-recent-deleted(query) => { root.search-recent-deleted(query); }
+            search-recents-cleared => { root.search-recents-cleared(); }
+            recents-requested => { root.search-recents-requested(); }
+        }
 
-            menu-backdrop := TouchArea {
-                x: sidebar.width;
-                y: Theme.control-xl;
-                width: parent.width - sidebar.width;
-                height: parent.height - Theme.control-xl;
-                visible: library-menu.open || create-menu.open;
-                clicked => {
-                    library-menu.dismiss();
-                    create-menu.dismiss();
-                }
-            }
-
-            library-menu := LibraryMenu {
-                anchor-x: sidebar.library-anchor-x + sidebar.library-anchor-width + Theme.spacing-xs;
-                anchor-y: sidebar.library-anchor-y;
-                max-y: parent.height - Theme.spacing-sm;
-                activator-hovered: sidebar.library-hovered;
-                selected(id) => { Navigation.open-library(id); }
-            }
-
-            create-menu := CreateMenu {
-                anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
-                anchor-y: sidebar.create-anchor-y;
-                max-y: parent.height - Theme.spacing-sm;
-                playlist-requested => { PlaylistEditor.start-create(); }
-                folder-requested => { FolderEditor.start-create(); }
+        menu-backdrop := TouchArea {
+            x: sidebar.width;
+            y: Theme.control-xl;
+            width: parent.width - sidebar.width;
+            height: parent.height - Theme.control-xl;
+            visible: library-menu.open || create-menu.open;
+            clicked => {
+                library-menu.dismiss();
+                create-menu.dismiss();
             }
         }
+
+        library-menu := LibraryMenu {
+            anchor-x: sidebar.library-anchor-x + sidebar.library-anchor-width + Theme.spacing-xs;
+            anchor-y: sidebar.library-anchor-y;
+            max-y: parent.height - Theme.spacing-sm;
+            activator-hovered: sidebar.library-hovered;
+            selected(id) => { Navigation.open-library(id); }
+        }
+
+        create-menu := CreateMenu {
+            anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
+            anchor-y: sidebar.create-anchor-y;
+            max-y: parent.height - Theme.spacing-sm;
+            playlist-requested => { PlaylistEditor.start-create(); }
+            folder-requested => { FolderEditor.start-create(); }
+        }
+    }
 
     rail-tooltip := RailTooltip {
         anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
@@ -594,11 +719,11 @@ export component AppWindow inherits Window {
         y: parent.height - self.height - 104px;
     }
 
-    playlist-editor-dialog := PlaylistEditorDialog {}
+    playlist-editor-dialog := PlaylistEditorDialog { }
 
-    folder-editor-dialog := FolderEditorDialog {}
+    folder-editor-dialog := FolderEditorDialog { }
 
-    playlist-picker-dialog := PlaylistPickerDialog {}
+    playlist-picker-dialog := PlaylistPickerDialog { }
 
     folder-picker-dialog := FolderPickerDialog {
         choose(folder-id) => {
@@ -611,13 +736,13 @@ export component AppWindow inherits Window {
         }
     }
 
-    collaborators-dialog := CollaboratorsDialogView {}
+    collaborators-dialog := CollaboratorsDialogView { }
 
-    invite-dialog := InviteDialogView {}
+    invite-dialog := InviteDialogView { }
 
-    join-playlist-dialog := JoinPlaylistDialogView {}
+    join-playlist-dialog := JoinPlaylistDialogView { }
 
-    confirm-dialog-view := ConfirmDialogView {}
+    confirm-dialog-view := ConfirmDialogView { }
 
     artist-bio-dialog := ArtistBioDialogView {
         bio-link(url) => { root.open-bio-link(url); }

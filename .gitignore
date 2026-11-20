@@ -6,6 +6,7 @@ build-Release/
 .clangd/
 scripts/
 tmp/
+tests/
 compile_commands.json
 
 tidal-api-oas.json
