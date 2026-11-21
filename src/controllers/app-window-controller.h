@@ -13,6 +13,7 @@
 #include "controllers/player_controller.h"
 #include "controllers/playlist_controller.h"
 #include "controllers/radio_controller.h"
+#include "controllers/credits_controller.h"
 #include "controllers/search_controller.h"
 #include "controllers/settings_controller.h"
 #include "core/recents_store.h"
@@ -50,6 +51,8 @@ class AppWindowController
             Artist,
             ArtistTopTracks,
             Radio,
+            AlbumCredits,
+            TrackCredits,
             Playlist,
             Search,
             LibraryCollection,
@@ -61,6 +64,7 @@ class AppWindowController
         std::string str_param;
         MusicTab tab{MusicTab::Home};
         LibrarySection section{LibrarySection::Tracks};
+        std::string title{};
     };
 
     void restore_session();
@@ -100,6 +104,7 @@ class AppWindowController
     SearchController search_;
     PlayerController player_;
     RadioController radio_;
+    CreditsController credits_;
     LyricsController lyrics_;
     PersonalMixesLoader mixes_;
     FeedController<HomeView> home_;

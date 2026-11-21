@@ -122,6 +122,15 @@ export component AlbumPage inherits PageSurface {
                 horizontal-stretch: 1;
             }
 
+            ActionButton {
+                label: "Credits";
+                icon-commands: Icons.circle-info;
+                icon-viewbox: 640;
+                icon-only: true;
+                is-disabled: AlbumView.album-id == "" || AlbumView.title == "";
+                clicked => { Navigation.open-album-credits(AlbumView.album-id, AlbumView.title); }
+            }
+
             CopyLinkButton {
                 copy-label: "Copy album link";
                 share-url: AlbumView.share-url;

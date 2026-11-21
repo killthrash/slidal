@@ -265,6 +265,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       search_(client_, favorites_, covers_, recent_store_, window_),
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
       radio_(client_, favorites_, covers_, window_),
+      credits_(client_, window_),
       lyrics_(client_, window_),
       mixes_(client_, covers_),
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Music),
@@ -332,6 +333,15 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             open_entry({NavEntry::Radio, param}, true);
     });
     nav.on_retry_radio([this] { radio_.retry(); });
+    nav.on_open_album_credits([this](const slint::SharedString &id, const slint::SharedString &title) {
+        if (!id.empty())
+            open_entry({.kind = NavEntry::AlbumCredits, .str_param = std::string{id}, .title = std::string{title}}, true);
+    });
+    nav.on_open_track_credits([this](int id, const slint::SharedString &title) {
+        if (id > 0)
+            open_entry({.kind = NavEntry::TrackCredits, .str_param = std::to_string(id), .title = std::string{title}}, true);
+    });
+    window_->global<CreditsView>().on_retry([this] { credits_.retry(); });
     nav.on_open_card([this](MediaKind kind, const slint::SharedString &id) {
         switch (kind) {
         case MediaKind::Album:
@@ -823,6 +833,8 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
             case NavEntry::Artist:
             case NavEntry::ArtistTopTracks:
             case NavEntry::Radio:
+            case NavEntry::AlbumCredits:
+            case NavEntry::TrackCredits:
             case NavEntry::Playlist:
             case NavEntry::Folder:
                 navigation.set_transition(NavTransition::Drill);
@@ -845,7 +857,14 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
     navigation.set_armed(false);
     navigation.set_tick(navigation.get_tick() + 1);
 
+    if (entry.kind != NavEntry::AlbumCredits && entry.kind != NavEntry::TrackCredits)
+        credits_.close();
+
     switch (entry.kind) {
+    case NavEntry::AlbumCredits:
+    case NavEntry::TrackCredits:
+        credits_.open(entry.kind == NavEntry::AlbumCredits, entry.str_param, entry.title);
+        break;
     case NavEntry::Music:
         window_->global<MusicView>().set_tab(entry.tab);
         switch (entry.tab) {
@@ -941,6 +960,7 @@ void AppWindowController::sign_out()
     library_.clear();
     library_pages_.clear();
     radio_.clear();
+    credits_.close();
     playlists_.clear();
     albums_.clear();
     artists_.clear();

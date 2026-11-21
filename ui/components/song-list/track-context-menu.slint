@@ -52,7 +52,7 @@ export component TrackContextMenu inherits PopupWindow {
                 }
             }
 
-            if !root.song.track.is-video : MenuItem {
+            if !root.song.track.is-video: MenuItem {
                 text: "Go to track radio";
                 icon-commands: Icons.mixes-radio;
                 icon-viewbox: 640;
@@ -80,7 +80,17 @@ export component TrackContextMenu inherits PopupWindow {
                 }
             }
 
-            if root.song.track.artists.length > 0 : MenuItem {
+            if !root.song.track.is-video && root.song.track.id > 0: MenuItem {
+                text: "View credits";
+                icon-commands: Icons.circle-info;
+                icon-viewbox: 640;
+                clicked => {
+                    Navigation.open-track-credits(root.song.track.id, root.song.track.title);
+                    root.close();
+                }
+            }
+
+            if root.song.track.artists.length > 0: MenuItem {
                 text: "Go to artist";
                 icon-commands: Icons.account;
                 clicked => {
@@ -89,7 +99,7 @@ export component TrackContextMenu inherits PopupWindow {
                 }
             }
 
-            if root.song.track.album-id > 0 : MenuItem {
+            if root.song.track.album-id > 0: MenuItem {
                 text: "Go to album";
                 icon-commands: Icons.albums;
                 icon-viewbox: 640;
@@ -99,7 +109,7 @@ export component TrackContextMenu inherits PopupWindow {
                 }
             }
 
-            if root.removable : MenuItem {
+            if root.removable: MenuItem {
                 text: root.remove-label;
                 danger: true;
                 icon-commands: Icons.window-close;

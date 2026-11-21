@@ -40,6 +40,8 @@ import { MusicPage } from "pages/music-page.slint";
 import { AlbumPage } from "pages/album-page.slint";
 import { ArtistPage } from "pages/artist-page.slint";
 import { RadioPage } from "pages/radio-page.slint";
+import { CreditsPage } from "pages/credits-page.slint";
+import { CreditsView, CreditPerson, CreditRole, CreditSection } from "states/credits-view.slint";
 import { ArtistTopTracksPage } from "pages/artist-top-tracks-page.slint";
 import { SearchResultsPage } from "pages/search-results-page.slint";
 import { LibraryTracksPage } from "pages/library-tracks-page.slint";
@@ -105,6 +107,10 @@ import {
 } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
 export {
+    CreditsView,
+    CreditPerson,
+    CreditRole,
+    CreditSection,
     Library,
     PlaylistRef,
     FolderRef,
@@ -424,6 +430,10 @@ export component AppWindow inherits Window {
                         page: NavPage.radio;
 
                         retry => { Navigation.retry-radio(); }
+                    }
+
+                    credits-page := CreditsPage {
+                        page: NavPage.credits;
                     }
 
                     search-page := SearchResultsPage {
