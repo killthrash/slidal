@@ -1,0 +1,117 @@
+name: Windows build and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  queue: max
+
+jobs:
+  build:
+    if: github.event.deleted != true
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build x64 Release
+        shell: cmd
+        env:
+          BUILD_TYPE: Release
+        run: scripts\build.bat --parallel 2
+      - name: Package Windows binaries
+        shell: pwsh
+        run: scripts/package-windows.ps1 -BuildDirectory build-Release -Archive Slidal-windows-x64.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: Slidal-windows-x64.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          release_sha=$(sha256sum Slidal-windows-x64.zip | cut -d ' ' -f 1)
+          source_link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA"
+          readme_link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#getting-started"
+
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="$GITHUB_REF_NAME"
+            mv Slidal-windows-x64.zip "Slidal-$version-windows-x64.zip"
+            if gh release view "$version" --json isDraft > release.json; then
+              if [[ $(jq -r .isDraft release.json) == false ]]; then
+                echo "$version is already published."
+                exit 0
+              fi
+            else
+              gh release create "$version" --verify-tag --draft --title "$version" --notes ''
+            fi
+            printf 'Windows x64 SHA-256: `%s`\n\n[Source](%s) · [Setup and WebView2 requirements](%s)\n\n' \
+              "$release_sha" "$source_link" "$readme_link" > release-notes.md
+            gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f tag_name="$version" --jq .body >> release-notes.md
+            gh release upload "$version" "Slidal-$version-windows-x64.zip" --clobber
+            gh release edit "$version" --draft=false --notes-file release-notes.md
+            exit 0
+          fi
+
+          tag=development
+          asset="Slidal-dev-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT-windows-x64.zip"
+          mv Slidal-windows-x64.zip "$asset"
+          if gh release view "$tag" --json body,assets,isPrerelease > release.json; then
+            if [[ $(jq -r .isPrerelease release.json) != true ]]; then
+              echo "::error::The reserved $tag release must be a prerelease."
+              exit 1
+            fi
+            previous=$(jq -r '(.body // "") | capture("<!-- run: (?<n>[0-9]+) -->") | .n' release.json)
+            if (( ${previous:-0} > GITHUB_RUN_NUMBER )); then
+              echo 'A newer development build is already published.'
+              exit 0
+            fi
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft --prerelease --latest=false --title 'Development build' --notes ''
+            echo '{"assets":[]}' > release.json
+          fi
+
+          gh release upload "$tag" "$asset"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --silent; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" \
+              -f sha="$GITHUB_SHA" -F force=true --silent
+          else
+            gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          fi
+          printf 'Windows x64 build from [%s](%s).\n\nDownload `%s`. SHA-256: `%s`.\n\n[Setup and WebView2 requirements](%s)\n\n<!-- run: %s -->\n' \
+            "${GITHUB_SHA:0:12}" "$source_link" "$asset" "$release_sha" "$readme_link" "$GITHUB_RUN_NUMBER" > release-notes.md
+          gh release edit "$tag" --draft=false --prerelease --latest=false --notes-file release-notes.md
+
+          jq -r '.assets[].name | select(test("^Slidal-dev-[0-9]+-[0-9]+-windows-x64\\.zip$"))' release.json |
+            while IFS= read -r old_asset; do
+              if [[ "$old_asset" != "$asset" ]]; then
+                gh release delete-asset "$tag" "$old_asset" --yes
+              fi
+            done

@@ -4,7 +4,9 @@ build-Release/
 .vs/
 .zcode/
 .clangd/
-scripts/
+scripts/*
+!scripts/build.bat
+!scripts/package-windows.ps1
 tmp/
 tests/
 compile_commands.json

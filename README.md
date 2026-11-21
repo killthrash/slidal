@@ -18,9 +18,11 @@
 
 ## Getting started
 
-Get the latest build for your platform from [GitHub Releases](https://github.com/szaaamerik/slidal/releases). Open Slidal and sign in with your TIDAL account.
+Download the Windows x64 ZIP from [GitHub Releases](https://github.com/szaaamerik/slidal/releases), extract it, and run `slidal.exe` from the extracted folder. Sign in with your TIDAL account. The [development prerelease](https://github.com/szaaamerik/slidal/releases/tag/development) tracks successful builds from `main`.
 
 On Windows, if Slidal says WebView2 is missing, install the [Microsoft Edge WebView2 Runtime](https://go.microsoft.com/fwlink/?LinkId=2124703) and reopen the app.
+
+Windows N editions require the [Media Feature Pack](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-for-windows-n).
 
 ## Features
 
@@ -62,13 +64,15 @@ Requirements:
 - CMake 3.25 or newer, Ninja, and Git.
 - Visual Studio or Build Tools with the Desktop development with C++ workload and a Windows SDK.
 - Rust and Cargo for x64 MSVC. The current Slint checkout requires Rust 1.95 or newer.
+- LLVM with `clang-cl` and Python 3 for building Skia from source.
 
-From an "x64 Native Tools Command Prompt for VS", run:
+From the repository root, run:
 
-```bash
-cmake -G Ninja -B build-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release
+```bat
+scripts\build.bat
 ```
+
+The Windows workflow builds pull requests to `main`, updates the `development` prerelease after successful pushes to `main`, and publishes a stable release for each pushed version tag such as `v1.0.0`. The rolling release requires a mutable `development` tag and release assets.
 
 ## Keyboard Shortcuts
 
