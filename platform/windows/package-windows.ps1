@@ -51,6 +51,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $staging.FullName
     $licenses = New-Item -ItemType Directory -Path (Join-Path $staging.FullName 'licenses')
     Copy-Item -Path "$root/resources/fonts/OFL-*.txt" -Destination $licenses.FullName
+    Copy-Item -LiteralPath "$root/resources/licenses/FontAwesome.txt" -Destination $licenses.FullName
     Copy-Item -LiteralPath "$root/third_party/faad/COPYING" -Destination "$licenses/FAAD.txt"
     Copy-Item -LiteralPath "$build/_deps/bento4-src/Documents/LICENSE.txt" -Destination "$licenses/Bento4.txt"
     Copy-Item -LiteralPath "$build/_deps/slint-src/LICENSES" -Destination "$licenses/Slint" -Recurse
