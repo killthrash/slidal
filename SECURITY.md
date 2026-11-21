@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-Slidal provides security updates for the latest stable Windows release. Download the current version from [GitHub Releases](https://github.com/szaaamerik/slidal/releases/latest).
+Slidal provides security updates for the latest stable release. Download the current version from [GitHub Releases](https://github.com/szaaamerik/slidal/releases/latest).
 
 ## Reporting a Vulnerability
 
