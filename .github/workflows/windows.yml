@@ -19,10 +19,53 @@ jobs:
     if: github.event.deleted != true
     runs-on: windows-2025-vs2026
     timeout-minutes: 120
+    env:
+      CARGO_HOME: 'C:\cargo'
+      LLVM_HOME: 'C:\llvm-ci'
+      LLVM_VERSION: '22.1.8'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Configure Git for Skia dependency paths
+        shell: pwsh
+        run: git config --global core.longpaths true
+      - name: Identify the build toolchain
+        id: toolchain
+        shell: pwsh
+        run: |
+          $rust = rustc --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "version=$env:ImageVersion-$($rust -replace ' ', '-')" >> $env:GITHUB_OUTPUT
+      - name: Cache Cargo dependencies and build outputs
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ${{ env.CARGO_HOME }}/registry
+            build-Release/cargo
+            ${{ env.LLVM_HOME }}
+          key: windows-x64-cargo-v1-${{ steps.toolchain.outputs.version }}-llvm${{ env.LLVM_VERSION }}-${{ hashFiles('CMakeLists.txt', 'third_party/CMakeLists.txt') }}
+      - name: Set up LLVM for Skia
+        shell: pwsh
+        run: |
+          $llvmBin = Join-Path $env:LLVM_HOME bin
+          $clang = Join-Path $llvmBin clang-cl.exe
+          if (!(Test-Path -LiteralPath $clang)) {
+            $version = $env:LLVM_VERSION
+            $installer = Join-Path $env:RUNNER_TEMP "LLVM-$version-win64.exe"
+            Invoke-WebRequest "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.exe" -OutFile $installer
+            if ((Get-FileHash -LiteralPath $installer).Hash -ne '16e5709785fef73c854646241c4a92c5cd574318d1b33c63330dd7721903e55c') {
+              throw 'LLVM installer checksum mismatch.'
+            }
+            $process = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$env:LLVM_HOME" -WindowStyle Hidden -Wait -PassThru
+            if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          }
+          $clangVersion = & $clang --version
+          if ($LASTEXITCODE -ne 0 -or $clangVersion[0] -notlike "*clang version ${env:LLVM_VERSION}*") {
+            throw "Expected LLVM $env:LLVM_VERSION, found $clangVersion"
+          }
+          $llvmBin >> $env:GITHUB_PATH
+          "LIBCLANG_PATH=$llvmBin" >> $env:GITHUB_ENV
       - name: Build x64 Release
         shell: cmd
         env:
