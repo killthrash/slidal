@@ -5,11 +5,14 @@
 #include <atomic>
 #include <utility>
 
-namespace slidal::audio {
-namespace {
+namespace slidal::audio
+{
+namespace
+{
 
-class DeviceNotificationClient final : public IMMNotificationClient {
-public:
+class DeviceNotificationClient final : public IMMNotificationClient
+{
+  public:
     explicit DeviceNotificationClient(std::function<void()> on_default_changed)
         : on_default_changed_(std::move(on_default_changed))
     {
@@ -60,8 +63,7 @@ public:
     HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow flow, ERole role,
                                                      LPCWSTR default_device_id) override
     {
-        if (flow == eRender && role == eConsole && default_device_id
-            && on_default_changed_)
+        if (flow == eRender && role == eConsole && default_device_id && on_default_changed_)
             on_default_changed_();
         return S_OK;
     }
@@ -74,13 +76,14 @@ public:
         return S_OK;
     }
 
-private:
+  private:
     std::function<void()> on_default_changed_;
     std::atomic<ULONG> ref_count_{1};
 };
 
-class DefaultDeviceMonitorWin final : public DefaultDeviceMonitor {
-public:
+class DefaultDeviceMonitorWin final : public DefaultDeviceMonitor
+{
+  public:
     explicit DefaultDeviceMonitorWin(std::function<void()> on_default_changed)
         : client_(new DeviceNotificationClient(std::move(on_default_changed)))
     {
@@ -104,7 +107,7 @@ public:
         client_->Release();
     }
 
-private:
+  private:
     IMMDeviceEnumerator *enumerator_{nullptr};
     DeviceNotificationClient *client_;
 };

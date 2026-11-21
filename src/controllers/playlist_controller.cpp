@@ -24,9 +24,11 @@
 #include <string_view>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr int k_picker_cover_size = 80;
 
@@ -87,8 +89,7 @@ std::optional<std::string> parse_created_id(simdjson::dom::element root)
 {
     simdjson::dom::element data;
     const char *id = nullptr;
-    if (root["data"].get(data) != simdjson::SUCCESS
-        || data["id"].get_c_str().get(id) != simdjson::SUCCESS)
+    if (root["data"].get(data) != simdjson::SUCCESS || data["id"].get_c_str().get(id) != simdjson::SUCCESS)
         return std::nullopt;
     return std::string{id};
 }
@@ -125,11 +126,9 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
     window_->global<PlaylistEditor>().on_edit_opened([this] { seed_edit_cover(); });
     window_->global<FolderEditor>().on_confirmed([this] { confirm_folder_editor(); });
     window_->global<PlaylistPicker>().on_open_requested(
-        [this](int track_id, const slint::SharedString &title, bool is_video)
-        { open_playlist_picker(track_id, std::string{title}, is_video); });
+        [this](int track_id, const slint::SharedString &title, bool is_video) { open_playlist_picker(track_id, std::string{title}, is_video); });
     window_->global<PlaylistPicker>().on_copy_opened(
-        [this](const slint::SharedString &source_id, const slint::SharedString &title)
-        { open_copy_playlist_picker(std::string{source_id}, std::string{title}); });
+        [this](const slint::SharedString &source_id, const slint::SharedString &title) { open_copy_playlist_picker(std::string{source_id}, std::string{title}); });
     window_->global<PlaylistPicker>().on_radio_copy_opened([this] { open_radio_copy_picker(); });
     auto &confirm = window_->global<ConfirmDialog>();
     confirm.on_skip_confirmed([this] {
@@ -138,8 +137,7 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
     });
     confirm.on_canceled([this] { cancel_confirm(); });
     window_->global<PlaylistPicker>().on_choose(
-        [this](const slint::SharedString &playlist_id)
-        { choose_playlist(std::string{playlist_id}); });
+        [this](const slint::SharedString &playlist_id) { choose_playlist(std::string{playlist_id}); });
     window_->global<InviteDialog>().on_open_requested([this] { open_invite_dialog(); });
     window_->global<InviteDialog>().on_create_requested([this] { create_invite(); });
     window_->global<InviteDialog>().on_revoke_requested([this] { revoke_invite(); });
@@ -259,8 +257,7 @@ void PlaylistController::seed_edit_cover()
     if (!editor.get_visible() || !editor.get_is_edit())
         return;
 
-    if (std::string_view{window_->global<PlaylistView>().get_playlist_id()}
-        != std::string_view{editor.get_target_id()})
+    if (std::string_view{window_->global<PlaylistView>().get_playlist_id()} != std::string_view{editor.get_target_id()})
         return;
 
     const std::string url{window_->global<PlaylistView>().get_cover_url()};
@@ -274,14 +271,11 @@ void PlaylistController::seed_edit_cover()
     }
 
     covers_.when_ready(url,
-                       [this, url](slint::Image image)
-                       {
+                       [this, url](slint::Image image) {
                            auto &editor = window_->global<PlaylistEditor>();
-                           if (!editor.get_visible() || !editor.get_is_edit()
-                               || !editor.get_cover_path().empty())
+                           if (!editor.get_visible() || !editor.get_is_edit() || !editor.get_cover_path().empty())
                                return;
-                           if (std::string_view{window_->global<PlaylistView>().get_cover_url()}
-                               != url)
+                           if (std::string_view{window_->global<PlaylistView>().get_cover_url()} != url)
                                return;
                            editor.set_cover(image);
                        });
@@ -308,8 +302,7 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
     client_.mutate_json<std::string>(
         tidal::http_method::post, tidal::routes::playlist_create(), {}, body, parse_created_id,
         [this, folder_id = std::move(folder_id), cover_path = std::move(cover_path)](
-            std::string playlist_id)
-        {
+            std::string playlist_id) {
             if (cover_path.empty()) {
                 finish_create(std::move(playlist_id), std::move(folder_id));
                 return;
@@ -318,12 +311,10 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
             const std::string created_id = playlist_id;
             upload_cover(
                 playlist_id, cover_path,
-                [this, created_id, folder_id]
-                {
+                [this, created_id, folder_id] {
                     finish_create(created_id, folder_id);
                 },
-                [this, created_id, folder_id](tidal::Error)
-                {
+                [this, created_id, folder_id](tidal::Error) {
                     window_->global<Notifier>().invoke_show(slint::SharedString{
                         "Playlist created, but the cover could not be uploaded"});
                     finish_create(created_id, folder_id);
@@ -346,8 +337,7 @@ void PlaylistController::finish_create(std::string playlist_id, std::string fold
 
     const std::string created_id = playlist_id;
     add_to_folder(std::move(playlist_id), std::move(folder_id),
-                  [this, created_id]
-                  {
+                  [this, created_id] {
                       refresh_views();
                       window_->global<Navigation>().invoke_open_playlist(
                           slint::SharedString{created_id});
@@ -361,8 +351,7 @@ void PlaylistController::create_folder(std::string name)
     editor.set_error(slint::SharedString{});
 
     with_collection_id(
-        [this, name = std::move(name)](std::string collection_id)
-        {
+        [this, name = std::move(name)](std::string collection_id) {
             const auto body = tidal::json::emit([&](tidal::json::Writer &w) {
                 w.obj("data", [&](tidal::json::Writer &d) {
                     d.kv("type", "userCollectionFolders");
@@ -382,8 +371,7 @@ void PlaylistController::create_folder(std::string name)
             client_.mutate_json<std::string>(
                 tidal::http_method::post, tidal::routes::folder_create(), {}, body,
                 parse_created_id,
-                [this](std::string)
-                {
+                [this](std::string) {
                     auto &editor = window_->global<FolderEditor>();
                     editor.set_busy(false);
                     editor.set_visible(false);
@@ -404,8 +392,7 @@ void PlaylistController::with_collection_id(std::function<void(std::string)> on_
 
     client_.get_json<std::string>(
         tidal::routes::user_collection_playlists(), {}, parse_created_id,
-        [this, on_ready = std::move(on_ready)](std::string id)
-        {
+        [this, on_ready = std::move(on_ready)](std::string id) {
             collection_id_ = std::move(id);
             on_ready(collection_id_);
         },
@@ -430,8 +417,7 @@ void PlaylistController::rename_folder(std::string folder_id, std::string name)
 
     client_.mutate_json<bool>(
         tidal::http_method::patch, tidal::routes::folder(folder_id), {}, body, parse_ok,
-        [this, folder_id, name](bool)
-        {
+        [this, folder_id, name](bool) {
             auto &editor = window_->global<FolderEditor>();
             editor.set_busy(false);
             editor.set_visible(false);
@@ -482,8 +468,7 @@ void PlaylistController::fetch_folder_items(const std::string &folder_id,
 
     client_.get_json<tidal::LibrarySnapshot>(
         tidal::routes::folder_items(folder_id), std::move(params), tidal::parse_library,
-        [this, folder_id, generation, accumulated](tidal::LibrarySnapshot snapshot)
-        {
+        [this, folder_id, generation, accumulated](tidal::LibrarySnapshot snapshot) {
             if (generation != folder_op_generation_)
                 return;
 
@@ -506,8 +491,7 @@ void PlaylistController::fetch_folder_items(const std::string &folder_id,
 void PlaylistController::delete_folder_now(const std::string &folder_id,
                                            std::shared_ptr<tidal::LibrarySnapshot> contents)
 {
-    const auto finish = [this, folder_id](tidal::Error error = {})
-    {
+    const auto finish = [this, folder_id](tidal::Error error = {}) {
         if (!error.message.empty()) {
             notify_failure(error, "Could not delete folder");
             return;
@@ -626,8 +610,7 @@ void PlaylistController::fetch_picker_page(std::uint64_t generation, std::string
 
     client_.get_json<tidal::LibrarySnapshot>(
         tidal::routes::user_playlists(), std::move(params), tidal::parse_library,
-        [this, generation](tidal::LibrarySnapshot snapshot)
-        {
+        [this, generation](tidal::LibrarySnapshot snapshot) {
             if (generation != picker_generation_)
                 return;
 
@@ -642,8 +625,7 @@ void PlaylistController::fetch_picker_page(std::uint64_t generation, std::string
                     continue;
                 const int index = static_cast<int>(picker_model_->row_count()) - 1;
                 covers_.when_ready(url,
-                                   [this, generation, index](slint::Image image)
-                                   {
+                                   [this, generation, index](slint::Image image) {
                                        if (generation != picker_generation_)
                                            return;
                                        if (auto row = picker_model_->row_data(index)) {
@@ -657,8 +639,7 @@ void PlaylistController::fetch_picker_page(std::uint64_t generation, std::string
             else
                 window_->global<PlaylistPicker>().set_loading(false);
         },
-        [this, generation](tidal::Error error)
-        {
+        [this, generation](tidal::Error error) {
             if (generation != picker_generation_)
                 return;
             auto &picker = window_->global<PlaylistPicker>();
@@ -688,15 +669,14 @@ void PlaylistController::add_track_to_playlist(std::string playlist_id, int trac
     client_.mutate_json<tidal::PlaylistItemsAddResult>(
         tidal::http_method::post, tidal::routes::playlist_items(playlist_id), {}, body,
         tidal::parse_playlist_items_add,
-        [this, playlist_id, track_id, is_video](tidal::PlaylistItemsAddResult result)
-        {
+        [this, playlist_id, track_id, is_video](tidal::PlaylistItemsAddResult result) {
             window_->global<PlaylistPicker>().set_visible(false);
 
             if (result.already_present) {
                 duplicate_playlist_id_ = playlist_id;
-                duplicate_track_id_    = track_id;
-                duplicate_is_video_    = is_video;
-                auto &confirm          = window_->global<ConfirmDialog>();
+                duplicate_track_id_ = track_id;
+                duplicate_is_video_ = is_video;
+                auto &confirm = window_->global<ConfirmDialog>();
                 confirm.set_action(ConfirmAction::AddDuplicate);
                 confirm.set_title("Already in playlist");
                 confirm.set_message("This track is already in the playlist. Add it again?");
@@ -758,8 +738,7 @@ void PlaylistController::copy_playlist(std::string source_id, std::string target
     const std::uint64_t generation = ++picker_generation_;
     auto refs = std::make_shared<ItemRefs>();
     fetch_playlist_refs(source_id, generation, {}, refs,
-                        [this, generation, target_id = std::move(target_id), refs]
-                        {
+                        [this, generation, target_id = std::move(target_id), refs] {
                             prepare_playlist_copy(target_id, generation, refs);
                         });
 }
@@ -774,8 +753,7 @@ void PlaylistController::prepare_playlist_copy(std::string target_id, std::uint6
 
     auto target_refs = std::make_shared<ItemRefs>();
     fetch_playlist_refs(target_id, generation, {}, target_refs,
-                        [this, target_id, refs = std::move(refs), target_refs]
-                        {
+                        [this, target_id, refs = std::move(refs), target_refs] {
                             plan_playlist_copy(target_id, refs, target_refs);
                         });
 }
@@ -804,9 +782,8 @@ void PlaylistController::plan_playlist_copy(
     confirm.set_action(ConfirmAction::CopyAddAll);
     confirm.set_title("Tracks already in playlist");
     confirm.set_message(slint::SharedString{
-        std::to_string(duplicates) + " of " + std::to_string(total)
-        + " tracks are already in this playlist. Add them anyway, skip the"
-          " duplicated tracks, or cancel?"});
+        std::to_string(duplicates) + " of " + std::to_string(total) + " tracks are already in this playlist. Add them anyway, skip the"
+                                                                      " duplicated tracks, or cancel?"});
     confirm.set_confirm_label("Add anyway");
     confirm.set_destructive(false);
     confirm.set_visible(true);
@@ -831,8 +808,7 @@ void PlaylistController::fetch_playlist_refs(
 
     client_.get_json<tidal::PlaylistItemsPage>(
         tidal::routes::playlist_items(playlist_id), std::move(params), tidal::parse_playlist_items,
-        [this, playlist_id, generation, refs, on_done](tidal::PlaylistItemsPage page)
-        {
+        [this, playlist_id, generation, refs, on_done](tidal::PlaylistItemsPage page) {
             if (generation != picker_generation_)
                 return;
 
@@ -878,8 +854,7 @@ void PlaylistController::post_playlist_copy_batch(
     client_.mutate_json<bool>(
         tidal::http_method::post, tidal::routes::playlist_items(target_id), {}, body,
         parse_ok,
-        [this, target_id, refs, skip_duplicates, end](bool)
-        {
+        [this, target_id, refs, skip_duplicates, end](bool) {
             if (end < refs->size())
                 post_playlist_copy_batch(target_id, refs, skip_duplicates, end);
             else {
@@ -896,8 +871,7 @@ void PlaylistController::edit_playlist_from_card(std::string playlist_id)
 {
     client_.get_json<tidal::Playlist>(
         tidal::routes::playlist(playlist_id), {}, tidal::parse_playlist_detail,
-        [this](tidal::Playlist playlist)
-        {
+        [this](tidal::Playlist playlist) {
             auto &editor = window_->global<PlaylistEditor>();
             editor.set_is_edit(true);
             editor.set_target_id(slint::SharedString{playlist.id});
@@ -924,13 +898,11 @@ void PlaylistController::upload_cover(const std::string &playlist_id, const std:
 
     cover_io_ = std::jthread(
         [this, playlist_id, path, on_done = std::move(on_done),
-         on_error = std::move(on_error)]
-        {
+         on_error = std::move(on_error)] {
             std::string file_error;
             auto file = read_cover_file(path, file_error);
             if (!file) {
-                dispatch_to_ui([on_error, file_error = std::move(file_error)]
-                               { on_error(tidal::Error{0, "file", file_error}); });
+                dispatch_to_ui([on_error, file_error = std::move(file_error)] { on_error(tidal::Error{0, "file", file_error}); });
                 return;
             }
 
@@ -956,13 +928,11 @@ void PlaylistController::upload_cover(const std::string &playlist_id, const std:
                 tidal::http_method::post, tidal::routes::artwork_create(), {}, body,
                 tidal::parse_artwork_upload,
                 [this, playlist_id, bytes, content_type, on_done, on_error](
-                    tidal::ArtworkUpload artwork)
-                {
+                    tidal::ArtworkUpload artwork) {
                     const std::string artwork_id = artwork.id;
                     client_.upload_raw(
                         artwork.href, artwork.method, content_type, artwork.headers, bytes,
-                        [this, playlist_id, artwork_id, on_done, on_error]
-                        { wait_for_artwork(playlist_id, artwork_id, 15, on_done, on_error); },
+                        [this, playlist_id, artwork_id, on_done, on_error] { wait_for_artwork(playlist_id, artwork_id, 15, on_done, on_error); },
                         on_error);
                 },
                 on_error);
@@ -976,11 +946,8 @@ void PlaylistController::wait_for_artwork(const std::string &playlist_id,
 {
     client_.get_json<tidal::ArtworkStatus>(
         tidal::routes::artwork(artwork_id), {}, tidal::parse_artwork_status,
-        [this, playlist_id, artwork_id, attempts, on_done, on_error](tidal::ArtworkStatus status)
-        {
-            const bool rejected = status.technical == "ERROR" || status.moderation == "FLAGGED"
-                                  || status.moderation == "TAKEN_DOWN"
-                                  || status.moderation == "ERROR";
+        [this, playlist_id, artwork_id, attempts, on_done, on_error](tidal::ArtworkStatus status) {
+            const bool rejected = status.technical == "ERROR" || status.moderation == "FLAGGED" || status.moderation == "TAKEN_DOWN" || status.moderation == "ERROR";
             if (rejected) {
                 on_error(tidal::Error{0, "artwork", "The cover image was rejected."});
                 return;
@@ -995,8 +962,7 @@ void PlaylistController::wait_for_artwork(const std::string &playlist_id,
             }
             slint::Timer::single_shot(
                 std::chrono::milliseconds{1000},
-                [this, playlist_id, artwork_id, attempts, on_done, on_error]
-                {
+                [this, playlist_id, artwork_id, attempts, on_done, on_error] {
                     wait_for_artwork(playlist_id, artwork_id, attempts - 1, on_done, on_error);
                 });
         },
@@ -1028,7 +994,7 @@ void PlaylistController::confirm_duplicate_add()
         return;
 
     const std::string playlist_id = std::move(duplicate_playlist_id_);
-    const int track_id            = std::exchange(duplicate_track_id_, 0);
+    const int track_id = std::exchange(duplicate_track_id_, 0);
     add_track_to_playlist(playlist_id, track_id, true, duplicate_is_video_);
 }
 
@@ -1043,12 +1009,21 @@ void PlaylistController::cancel_confirm()
 void PlaylistController::handle_confirm()
 {
     switch (window_->global<ConfirmDialog>().get_action()) {
-    case ConfirmAction::DeletePlaylist: confirm_delete(); break;
-    case ConfirmAction::AddDuplicate: confirm_duplicate_add(); break;
-    case ConfirmAction::DeleteFolder: confirm_folder_delete(); break;
-    case ConfirmAction::CopyAddAll: finish_playlist_copy(false); break;
+    case ConfirmAction::DeletePlaylist:
+        confirm_delete();
+        break;
+    case ConfirmAction::AddDuplicate:
+        confirm_duplicate_add();
+        break;
+    case ConfirmAction::DeleteFolder:
+        confirm_folder_delete();
+        break;
+    case ConfirmAction::CopyAddAll:
+        finish_playlist_copy(false);
+        break;
     case ConfirmAction::ClearCoverCache:
-    case ConfirmAction::None: break;
+    case ConfirmAction::None:
+        break;
     }
 }
 
@@ -1071,8 +1046,7 @@ void PlaylistController::remove_track(int track_id, std::string item_id)
 
     client_.mutate_json<bool>(
         tidal::http_method::del, tidal::routes::playlist_items(playlist_id), {}, body, parse_ok,
-        [this, playlist_id, item_id](bool)
-        {
+        [this, playlist_id, item_id](bool) {
             library_.remove_song(playlist_id, item_id);
             library_pages_.refresh_current();
         },
@@ -1089,10 +1063,9 @@ void PlaylistController::open_invite_dialog()
     const auto now = std::chrono::duration_cast<std::chrono::seconds>(
                          std::chrono::system_clock::now().time_since_epoch())
                          .count();
-    if (playlist_id != invite_playlist_id_
-        || (invite_share_.expires_at > 0 && invite_share_.expires_at <= now)) {
+    if (playlist_id != invite_playlist_id_ || (invite_share_.expires_at > 0 && invite_share_.expires_at <= now)) {
         invite_playlist_id_ = playlist_id;
-        invite_share_        = {};
+        invite_share_ = {};
         dialog.set_created(false);
         dialog.set_link(slint::SharedString{});
         dialog.set_expires_text(slint::SharedString{});
@@ -1117,8 +1090,7 @@ void PlaylistController::create_invite()
     client_.mutate_json<tidal::PlaylistShare>(
         tidal::http_method::post, tidal::routes::shares(), {}, body,
         tidal::parse_playlist_share,
-        [this, playlist_id](tidal::PlaylistShare share)
-        {
+        [this, playlist_id](tidal::PlaylistShare share) {
             auto &dialog = window_->global<InviteDialog>();
             dialog.set_busy(false);
             if (share.id.empty() || share.code.empty()) {
@@ -1132,8 +1104,7 @@ void PlaylistController::create_invite()
             dialog.set_expires_text(slint::SharedString{format_added_date(share.expires_at)});
             dialog.set_created(true);
         },
-        [this](tidal::Error error)
-        {
+        [this](tidal::Error error) {
             auto &dialog = window_->global<InviteDialog>();
             dialog.set_busy(false);
             dialog.set_error(error.message.empty() ? slint::SharedString{"Could not create invite"}
@@ -1152,8 +1123,7 @@ void PlaylistController::revoke_invite()
 
     client_.mutate_json<bool>(
         tidal::http_method::del, tidal::routes::share(invite_share_.id), {}, "", parse_ok,
-        [this](bool)
-        {
+        [this](bool) {
             auto &dialog = window_->global<InviteDialog>();
             invite_share_ = {};
             dialog.set_busy(false);
@@ -1163,8 +1133,7 @@ void PlaylistController::revoke_invite()
             window_->global<Notifier>().invoke_show(
                 slint::SharedString{"Invite link revoked"});
         },
-        [this](tidal::Error error)
-        {
+        [this](tidal::Error error) {
             auto &dialog = window_->global<InviteDialog>();
             dialog.set_busy(false);
             dialog.set_error(error.message.empty() ? slint::SharedString{"Could not revoke invite"}
@@ -1200,8 +1169,7 @@ void PlaylistController::join_with_code(std::string code)
         tidal::routes::shares(),
         {{"filter[code]", code}, {"include", "sharedResources"}},
         tidal::parse_playlist_share,
-        [this](tidal::PlaylistShare share)
-        {
+        [this](tidal::PlaylistShare share) {
             auto &dialog = window_->global<JoinPlaylistDialog>();
             if (share.id.empty() || share.playlist_id.empty()) {
                 dialog.set_busy(false);
@@ -1218,8 +1186,7 @@ void PlaylistController::join_with_code(std::string code)
             client_.mutate_json<tidal::SavedShare>(
                 tidal::http_method::post, tidal::routes::saved_shares(), {},
                 tidal::saved_share_body(share.id), tidal::parse_saved_share,
-                [this, playlist_id](tidal::SavedShare)
-                {
+                [this, playlist_id](tidal::SavedShare) {
                     auto &dialog = window_->global<JoinPlaylistDialog>();
                     dialog.set_busy(false);
                     dialog.set_visible(false);
@@ -1230,8 +1197,7 @@ void PlaylistController::join_with_code(std::string code)
                     window_->global<Navigation>().invoke_open_playlist(
                         slint::SharedString{playlist_id});
                 },
-                [this](tidal::Error error)
-                {
+                [this](tidal::Error error) {
                     auto &dialog = window_->global<JoinPlaylistDialog>();
                     dialog.set_busy(false);
                     dialog.set_error(error.message.empty()
@@ -1239,8 +1205,7 @@ void PlaylistController::join_with_code(std::string code)
                                          : slint::SharedString{error.message});
                 });
         },
-        [this](tidal::Error error)
-        {
+        [this](tidal::Error error) {
             auto &dialog = window_->global<JoinPlaylistDialog>();
             dialog.set_busy(false);
             if (error.status == 404 || error.code == "parse")
@@ -1279,8 +1244,7 @@ void PlaylistController::edit_playlist(std::string playlist_id, bool was_public,
     client_.mutate_json<tidal::Playlist>(
         tidal::http_method::patch, tidal::routes::playlist(playlist_id), {}, body,
         tidal::parse_playlist_detail,
-        [this, was_public, cover_path = std::move(cover_path)](tidal::Playlist playlist)
-        {
+        [this, was_public, cover_path = std::move(cover_path)](tidal::Playlist playlist) {
             library_.update_playlist(playlist);
             const bool now_public = playlist.access_type == "PUBLIC";
             if (now_public != was_public)
@@ -1288,8 +1252,7 @@ void PlaylistController::edit_playlist(std::string playlist_id, bool was_public,
                     now_public ? "Playlist is now public" : "Playlist is now unlisted"});
 
             const std::string edited_id = playlist.id;
-            const auto finish = [this, edited_id]
-            {
+            const auto finish = [this, edited_id] {
                 auto &editor = window_->global<PlaylistEditor>();
                 editor.set_busy(false);
                 editor.set_visible(false);
@@ -1302,8 +1265,7 @@ void PlaylistController::edit_playlist(std::string playlist_id, bool was_public,
                 return;
             }
             upload_cover(edited_id, cover_path, finish,
-                         [this](tidal::Error error)
-                         { fail_editor("Could not upload cover", error); });
+                         [this](tidal::Error error) { fail_editor("Could not upload cover", error); });
         },
         [this](tidal::Error error) { fail_editor("Could not save playlist", error); });
 }
@@ -1316,8 +1278,7 @@ void PlaylistController::confirm_delete()
 
     client_.mutate_json<bool>(
         tidal::http_method::del, tidal::routes::playlist(playlist_id), {}, "", parse_ok,
-        [this, playlist_id](bool)
-        {
+        [this, playlist_id](bool) {
             refresh_views();
             window_->global<Navigation>().invoke_playlist_deleted(
                 slint::SharedString{playlist_id});
@@ -1345,8 +1306,8 @@ void PlaylistController::fail_folder_editor(std::string_view fallback,
 void PlaylistController::notify_failure(const tidal::Error &error, std::string_view fallback)
 {
     window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
-                                                         ? std::string{fallback}
-                                                         : error.message});
+                                                                    ? std::string{fallback}
+                                                                    : error.message});
 }
 
 } // namespace slidal

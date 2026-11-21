@@ -6,9 +6,12 @@
 #include <span>
 #include <vector>
 
-namespace slidal::media {
+namespace slidal::media
+{
 
-enum class PlaybackStatus { stopped, paused, playing };
+enum class PlaybackStatus { stopped,
+                            paused,
+                            playing };
 
 struct MediaMetadata {
     std::string title;
@@ -29,8 +32,9 @@ struct MediaControlsSink {
     std::function<void(std::int64_t)> seek_ms;
 };
 
-class MediaControls {
-public:
+class MediaControls
+{
+  public:
     static std::unique_ptr<MediaControls> create(void *native_window, const MediaControlsSink &sink);
 
     virtual ~MediaControls() = default;

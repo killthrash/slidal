@@ -2,9 +2,12 @@
 
 #include <string>
 
-namespace slidal {
+namespace slidal
+{
 
-enum class file_pick_status { picked, cancelled, failed };
+enum class file_pick_status { picked,
+                              cancelled,
+                              failed };
 
 struct FilePickResult {
     file_pick_status status{file_pick_status::cancelled};

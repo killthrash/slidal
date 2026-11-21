@@ -14,15 +14,18 @@
 #include <string>
 #include <thread>
 
-namespace slidal::media {
-namespace {
+namespace slidal::media
+{
+namespace
+{
 
 using namespace winrt::Windows::Media;
 using namespace winrt::Windows::Storage::Streams;
 using namespace std::chrono_literals;
 
-class MediaControlsWin : public MediaControls {
-public:
+class MediaControlsWin : public MediaControls
+{
+  public:
     MediaControlsWin(HWND window, const MediaControlsSink &sink) : sink_(sink)
     {
         const auto factory = winrt::get_activation_factory<SystemMediaTransportControls>();
@@ -42,8 +45,7 @@ public:
         smtc_.PlaybackRate(1.0f);
 
         button_token_ = smtc_.ButtonPressed(
-            [this](auto &&, SystemMediaTransportControlsButtonPressedEventArgs args)
-            {
+            [this](auto &&, SystemMediaTransportControlsButtonPressedEventArgs args) {
                 switch (args.Button()) {
                 case SystemMediaTransportControlsButton::Play:
                     if (sink_.play)
@@ -62,12 +64,12 @@ public:
                     if (sink_.previous)
                         sink_.previous();
                     break;
-                default: break;
+                default:
+                    break;
                 }
             });
         seek_token_ = smtc_.PlaybackPositionChangeRequested(
-            [this](auto &&, PlaybackPositionChangeRequestedEventArgs args)
-            {
+            [this](auto &&, PlaybackPositionChangeRequestedEventArgs args) {
                 if (sink_.seek_ms)
                     sink_.seek_ms(std::chrono::duration_cast<std::chrono::milliseconds>(
                                       args.RequestedPlaybackPosition())
@@ -108,9 +110,15 @@ public:
     void set_status(PlaybackStatus status) override
     {
         switch (status) {
-        case PlaybackStatus::playing: smtc_.PlaybackStatus(MediaPlaybackStatus::Playing); break;
-        case PlaybackStatus::paused: smtc_.PlaybackStatus(MediaPlaybackStatus::Paused); break;
-        case PlaybackStatus::stopped: smtc_.PlaybackStatus(MediaPlaybackStatus::Stopped); break;
+        case PlaybackStatus::playing:
+            smtc_.PlaybackStatus(MediaPlaybackStatus::Playing);
+            break;
+        case PlaybackStatus::paused:
+            smtc_.PlaybackStatus(MediaPlaybackStatus::Paused);
+            break;
+        case PlaybackStatus::stopped:
+            smtc_.PlaybackStatus(MediaPlaybackStatus::Stopped);
+            break;
         }
     }
 
@@ -124,14 +132,13 @@ public:
         smtc_.UpdateTimelineProperties(timeline);
     }
 
-private:
+  private:
     void thumbnail_loop(std::stop_token stop)
     {
         winrt::init_apartment(winrt::apartment_type::multi_threaded);
         std::unique_lock lock(thumbnail_mutex_);
         while (true) {
-            thumbnail_cv_.wait(lock, stop, [&] {
-                return !pending_thumbnails_.empty() || stop.stop_requested(); });
+            thumbnail_cv_.wait(lock, stop, [&] { return !pending_thumbnails_.empty() || stop.stop_requested(); });
             if (stop.stop_requested())
                 break;
             const std::vector<std::byte> bytes = std::move(pending_thumbnails_.front());

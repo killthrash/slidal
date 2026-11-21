@@ -11,11 +11,13 @@
 #include <utility>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-template<typename View>
-class FeedController {
-public:
+template <typename View>
+class FeedController
+{
+  public:
     FeedController(tidal::TidalClient &client, CoverLoader &covers,
                    slint::ComponentHandle<AppWindow> window, std::string page_type, NavPage page)
         : feed_(client, covers, std::move(page_type)), window_(std::move(window)), page_(page)
@@ -30,8 +32,7 @@ public:
         view.set_error(slint::SharedString{});
         view.set_loading(!has_modules());
 
-        feed_.load([this](std::shared_ptr<slint::Model<HomeModuleRef>> modules)
-                   { publish(std::move(modules)); },
+        feed_.load([this](std::shared_ptr<slint::Model<HomeModuleRef>> modules) { publish(std::move(modules)); },
                    [this](slint::SharedString error) { fail(std::move(error)); });
     }
 
@@ -52,7 +53,7 @@ public:
         view.set_error(slint::SharedString{});
     }
 
-private:
+  private:
     [[nodiscard]] bool has_modules() const
     {
         const auto modules = window_->global<View>().get_modules();

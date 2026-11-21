@@ -3,7 +3,8 @@
 #include <cstddef>
 #include <cstdint>
 
-namespace slidal::video {
+namespace slidal::video
+{
 
 struct CpuFeatures {
     bool ssse3{false};
@@ -14,8 +15,7 @@ struct CpuFeatures {
 
 [[nodiscard]] constexpr std::uint32_t bgra_to_rgba(std::uint32_t pixel)
 {
-    return (pixel & 0xFF00FF00u) | ((pixel & 0x00FF0000u) >> 16)
-           | ((pixel & 0x000000FFu) << 16);
+    return (pixel & 0xFF00FF00u) | ((pixel & 0x00FF0000u) >> 16) | ((pixel & 0x000000FFu) << 16);
 }
 
 void swizzle_rows_scalar(const unsigned char *src, std::size_t src_pitch, unsigned char *dst,

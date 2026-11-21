@@ -13,9 +13,11 @@
 #include <span>
 #include <string>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-namespace {
+namespace
+{
 
 bool ensure_psa()
 {
@@ -35,15 +37,17 @@ std::string base64_url_encode(std::span<const std::uint8_t> bytes)
     std::string standard((bytes.size() + 2) / 3 * 4 + 1, '\0');
     std::size_t written = 0;
     if (mbedtls_base64_encode(reinterpret_cast<unsigned char *>(standard.data()),
-                             standard.size(), &written, bytes.data(), bytes.size()) != 0)
+                              standard.size(), &written, bytes.data(), bytes.size()) != 0)
         return {};
 
     standard.resize(written);
     while (!standard.empty() && standard.back() == '=')
         standard.pop_back();
     for (char &c : standard) {
-        if (c == '+') c = '-';
-        else if (c == '/') c = '_';
+        if (c == '+')
+            c = '-';
+        else if (c == '/')
+            c = '_';
     }
     return standard;
 }
@@ -59,10 +63,10 @@ std::optional<Tokens> request_tokens(std::string body, TokenRequestStatus *statu
 
     if (status)
         *status = response.status_code == 200 ? TokenRequestStatus::ok
-                 : response.status_code == 400 || response.status_code == 401
-                     ? TokenRequestStatus::revoked
-                 : response.status_code == 0 ? TokenRequestStatus::transport
-                                             : TokenRequestStatus::failed;
+                  : response.status_code == 400 || response.status_code == 401
+                      ? TokenRequestStatus::revoked
+                  : response.status_code == 0 ? TokenRequestStatus::transport
+                                              : TokenRequestStatus::failed;
 
     if (response.status_code != 200)
         return std::nullopt;
@@ -124,9 +128,9 @@ std::string generate_code_challenge(std::string_view verifier)
     std::array<std::uint8_t, 32> hash{};
     std::size_t written = 0;
     if (psa_hash_compute(PSA_ALG_SHA_256,
-                        reinterpret_cast<const std::uint8_t *>(verifier.data()),
-                        verifier.size(), hash.data(), hash.size(), &written) != PSA_SUCCESS
-        || written != hash.size())
+                         reinterpret_cast<const std::uint8_t *>(verifier.data()),
+                         verifier.size(), hash.data(), hash.size(), &written) != PSA_SUCCESS ||
+        written != hash.size())
         return {};
 
     return base64_url_encode(hash);

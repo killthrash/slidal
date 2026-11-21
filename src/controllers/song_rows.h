@@ -19,7 +19,8 @@
 #include <utility>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
 inline auto filter_songs(std::shared_ptr<slint::Model<Song>> songs, const slint::SharedString &query)
     -> std::shared_ptr<slint::Model<Song>>
@@ -28,28 +29,28 @@ inline auto filter_songs(std::shared_ptr<slint::Model<Song>> songs, const slint:
         return songs;
 
     return std::make_shared<slint::FilterModel<Song>>(std::move(songs),
-        [needle = query.to_lowercase()](const Song &song) {
-            const auto matches = [&needle](const slint::SharedString &value) {
-                return std::string_view(value.to_lowercase()).find(needle) != std::string_view::npos;
-            };
-            if (matches(song.track.title) || matches(song.track.album))
-                return true;
-            const auto &artists = song.track.artists;
-            if (artists) {
-                for (std::size_t index = 0; index < artists->row_count(); ++index)
-                    if (const auto artist = artists->row_data(index); artist && matches(artist->name))
-                        return true;
-            }
-            return false;
-        });
+                                                      [needle = query.to_lowercase()](const Song &song) {
+                                                          const auto matches = [&needle](const slint::SharedString &value) {
+                                                              return std::string_view(value.to_lowercase()).find(needle) != std::string_view::npos;
+                                                          };
+                                                          if (matches(song.track.title) || matches(song.track.album))
+                                                              return true;
+                                                          const auto &artists = song.track.artists;
+                                                          if (artists) {
+                                                              for (std::size_t index = 0; index < artists->row_count(); ++index)
+                                                                  if (const auto artist = artists->row_data(index); artist && matches(artist->name))
+                                                                      return true;
+                                                          }
+                                                          return false;
+                                                      });
 }
 
 inline int unfiltered_song_index(const std::shared_ptr<slint::Model<Song>> &songs, int index)
 {
     const auto filtered = std::dynamic_pointer_cast<slint::FilterModel<Song>>(songs);
     return filtered && index >= 0 && static_cast<std::size_t>(index) < filtered->row_count()
-        ? filtered->unfiltered_row(index)
-        : index;
+               ? filtered->unfiltered_row(index)
+               : index;
 }
 
 inline constexpr int k_song_cover_size = 80;
@@ -59,7 +60,7 @@ inline ArtistRef to_artist_ref(const tidal::TrackArtist &artist)
     return ArtistRef{artist.id, slint::SharedString{artist.name}};
 }
 
-template<class OnMiss>
+template <class OnMiss>
 void attach_song_covers(CoverLoader &covers,
                         const std::shared_ptr<slint::VectorModel<Song>> &model,
                         std::size_t first_row, OnMiss on_miss)
@@ -84,8 +85,7 @@ inline void attach_song_covers(CoverLoader &covers,
                                const std::shared_ptr<slint::VectorModel<Song>> &model,
                                std::size_t first_row)
 {
-    attach_song_covers(covers, model, first_row, [weak = std::weak_ptr{model}](std::size_t index,
-                                                                            const Song &) {
+    attach_song_covers(covers, model, first_row, [weak = std::weak_ptr{model}](std::size_t index, const Song &) {
         return [weak, index](slint::Image image) {
             if (const auto rows = weak.lock()) {
                 if (auto song = rows->row_data(index)) {
@@ -178,19 +178,20 @@ inline slint::SharedString first_artist_name(const Song &song)
 
 inline int compare_added_at(int lhs, int rhs)
 {
-    return lhs == rhs ? 0 : lhs < rhs ? -1 : 1;
+    return lhs == rhs ? 0 : lhs < rhs ? -1
+                                      : 1;
 }
 
 inline int compare_duration(int lhs, int rhs)
 {
-    return lhs == rhs ? 0 : lhs < rhs ? -1 : 1;
+    return lhs == rhs ? 0 : lhs < rhs ? -1
+                                      : 1;
 }
 
 inline std::function<bool(const Song &, const Song &)>
 song_comparator(std::shared_ptr<SongSortState> state)
 {
-    return [sort = std::move(state)](const Song &lhs, const Song &rhs)
-    {
+    return [sort = std::move(state)](const Song &lhs, const Song &rhs) {
         if (!sort->active)
             return lhs.order < rhs.order;
 
@@ -233,8 +234,7 @@ inline void apply_track_favorite(slint::VectorModel<Song> &model, int track_id, 
 {
     for (std::size_t index = 0; index < model.row_count(); ++index) {
         if (const auto row = model.row_data(index);
-            row && row->track.id == track_id && row->track.is_video == is_video
-            && row->is_favorite != favorite) {
+            row && row->track.id == track_id && row->track.is_video == is_video && row->is_favorite != favorite) {
             Song updated = *row;
             updated.is_favorite = favorite;
             model.set_row_data(index, updated);

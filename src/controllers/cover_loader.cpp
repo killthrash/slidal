@@ -2,7 +2,8 @@
 
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
 CoverLoader::CoverLoader(Dispatcher dispatch, unsigned workers)
     : store_(std::move(dispatch), workers)

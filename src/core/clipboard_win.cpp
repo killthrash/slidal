@@ -4,7 +4,8 @@
 
 #include <limits>
 
-namespace slidal {
+namespace slidal
+{
 
 bool copy_text_to_clipboard(void *native_window, std::string_view text)
 {

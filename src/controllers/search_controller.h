@@ -16,10 +16,12 @@
 #include <string_view>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class SearchController {
-public:
+class SearchController
+{
+  public:
     SearchController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                      CoverLoader &covers, RecentSearchStore &recents,
                      slint::ComponentHandle<AppWindow> window);
@@ -36,7 +38,7 @@ public:
     void refresh_favorites();
     [[nodiscard]] std::optional<tidal::Track> hit_track(std::string_view id) const;
 
-private:
+  private:
     void apply(tidal::SearchSuggestions suggestions);
     void delete_entry(const std::string &id, const std::string &query);
     void after_delete(const std::string &id);

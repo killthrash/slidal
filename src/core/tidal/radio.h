@@ -7,7 +7,8 @@
 #include <string>
 #include <vector>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 // Resolves the radio mix playlist for a track or artist seed. Track seeds
 // without a generated TRACK_MIX fall back to the seed artist's ARTIST_MIX.

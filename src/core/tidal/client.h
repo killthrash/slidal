@@ -17,11 +17,13 @@
 #include <utility>
 #include <vector>
 
-namespace cpr {
+namespace cpr
+{
 class Session;
 }
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 struct Error {
     long status{0};
@@ -29,12 +31,16 @@ struct Error {
     std::string message;
 };
 
-enum class http_method { get, post, patch, del };
+enum class http_method { get,
+                         post,
+                         patch,
+                         del };
 
 using Params = std::vector<std::pair<std::string, std::string>>;
 
-class TidalClient {
-public:
+class TidalClient
+{
+  public:
     TidalClient(TokenStore &tokens, Dispatcher dispatch);
     ~TidalClient();
 
@@ -43,11 +49,11 @@ public:
 
     void authenticate(std::function<void(bool, std::string)> on_done);
 
-    template<class T, class Parse>
+    template <class T, class Parse>
     void get_json(Route route, Params params, Parse parse, std::function<void(T)> on_ok,
                   std::function<void(Error)> on_err);
 
-    template<class T, class Parse>
+    template <class T, class Parse>
     void mutate_json(http_method method, Route route, Params params, std::string body, Parse parse,
                      std::function<void(T)> on_ok, std::function<void(Error)> on_err)
     {
@@ -63,8 +69,8 @@ public:
                     std::shared_ptr<const std::string> body, std::function<void()> on_ok,
                     std::function<void(Error)> on_err);
 
-private:
-    template<class T, class Parse>
+  private:
+    template <class T, class Parse>
     void request_json(http_method method, Route route, Params params, std::string body,
                       std::string idempotency_key, bool accept_any_2xx, Parse parse,
                       std::function<void(T)> on_ok, std::function<void(Error)> on_err);
@@ -104,7 +110,7 @@ private:
     bool stopped_{false};
 };
 
-template<class T, class Parse>
+template <class T, class Parse>
 void TidalClient::get_json(Route route, Params params, Parse parse, std::function<void(T)> on_ok,
                            std::function<void(Error)> on_err)
 {
@@ -112,7 +118,7 @@ void TidalClient::get_json(Route route, Params params, Parse parse, std::functio
                  std::move(parse), std::move(on_ok), std::move(on_err));
 }
 
-template<class T, class Parse>
+template <class T, class Parse>
 void TidalClient::request_json(http_method method, Route route, Params params, std::string body,
                                std::string idempotency_key, bool accept_any_2xx, Parse parse,
                                std::function<void(T)> on_ok, std::function<void(Error)> on_err)
@@ -121,8 +127,7 @@ void TidalClient::request_json(http_method method, Route route, Params params, s
         [this, method, route = std::move(route), params = std::move(params), body = std::move(body),
          idempotency_key = std::move(idempotency_key), accept_any_2xx,
          auth_session = tokens_.session(), parse = std::move(parse),
-         on_ok = std::move(on_ok), on_err = std::move(on_err)](cpr::Session &session) mutable
-        {
+         on_ok = std::move(on_ok), on_err = std::move(on_err)](cpr::Session &session) mutable {
             const Fetched fetched = fetch(session, route, params, auth_session, method, body,
                                           idempotency_key);
             const bool success = accept_any_2xx ? fetched.status / 100 == 2 : fetched.status == 200;

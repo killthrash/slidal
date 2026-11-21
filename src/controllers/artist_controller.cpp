@@ -12,13 +12,15 @@
 #include <sstream>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr int k_artist_cover_size = 480;
-constexpr std::size_t k_top_tracks_cap  = 10;
-constexpr std::size_t k_shelf_cap       = 25;
+constexpr std::size_t k_top_tracks_cap = 10;
+constexpr std::size_t k_shelf_cap = 25;
 constexpr int k_discography_section_cap = 3;
 constexpr std::size_t k_biography_limit = 240;
 
@@ -99,14 +101,12 @@ void ArtistController::open(std::string_view artist_id)
 
     client_.get_json<std::string>(
         tidal::routes::artist_radio(std::string{artist_id}), {}, tidal::parse_radio_playlist_id,
-        [this, generation](std::string mix_id)
-        {
+        [this, generation](std::string mix_id) {
             if (generation != generation_)
                 return;
             window_->global<ArtistView>().set_has_radio(!mix_id.empty());
         },
-        [this, generation](tidal::Error)
-        {
+        [this, generation](tidal::Error) {
             if (generation != generation_)
                 return;
             window_->global<ArtistView>().set_has_radio(false);
@@ -114,14 +114,12 @@ void ArtistController::open(std::string_view artist_id)
 
     client_.get_json<tidal::ArtistDetail>(
         tidal::routes::artist(artist_id), std::move(params), tidal::parse_artist_detail,
-        [this, generation](tidal::ArtistDetail detail)
-        {
+        [this, generation](tidal::ArtistDetail detail) {
             if (generation != generation_)
                 return;
             apply_detail(std::move(detail), generation);
         },
-        [this, generation](tidal::Error error)
-        {
+        [this, generation](tidal::Error error) {
             if (generation != generation_)
                 return;
             auto &view = window_->global<ArtistView>();
@@ -163,8 +161,7 @@ void ArtistController::apply_detail(tidal::ArtistDetail detail, std::uint64_t ge
     view.set_portrait(covers_.get(url));
     if (!url.empty() && covers_.get(url).size().width == 0) {
         covers_.when_ready(url,
-                           [this, generation](slint::Image image)
-                           {
+                           [this, generation](slint::Image image) {
                                if (generation == generation_)
                                    window_->global<ArtistView>().set_portrait(std::move(image));
                            });
@@ -209,8 +206,7 @@ void ArtistController::fetch_top_tracks_page(const std::string &artist_id,
 
     client_.get_json<tidal::PlaylistItemsPage>(
         tidal::routes::artist_tracks(artist_id), std::move(params), tidal::parse_playlist_items,
-        [this, artist_id, generation, model, accumulated](tidal::PlaylistItemsPage page)
-        {
+        [this, artist_id, generation, model, accumulated](tidal::PlaylistItemsPage page) {
             if (generation != top_tracks_generation_)
                 return;
 
@@ -230,8 +226,7 @@ void ArtistController::fetch_top_tracks_page(const std::string &artist_id,
                 fetch_top_tracks_page(artist_id, generation, std::move(page.next_cursor), model,
                                       accumulated);
         },
-        [this, generation, accumulated](tidal::Error error)
-        {
+        [this, generation, accumulated](tidal::Error error) {
             if (generation != top_tracks_generation_)
                 return;
 
@@ -254,8 +249,7 @@ void ArtistController::load_top_tracks(const std::string &artist_id, std::uint64
 
     client_.get_json<tidal::PlaylistItemsPage>(
         tidal::routes::artist_tracks(artist_id), std::move(params), tidal::parse_playlist_items,
-        [this, generation](tidal::PlaylistItemsPage page)
-        {
+        [this, generation](tidal::PlaylistItemsPage page) {
             if (generation != generation_)
                 return;
 
@@ -264,8 +258,7 @@ void ArtistController::load_top_tracks(const std::string &artist_id, std::uint64
 
             window_->global<ArtistView>().set_top_tracks(build_songs(std::move(page.tracks)));
         },
-        [this, generation](tidal::Error)
-        {
+        [this, generation](tidal::Error) {
             if (generation != generation_)
                 return;
         });
@@ -273,8 +266,8 @@ void ArtistController::load_top_tracks(const std::string &artist_id, std::uint64
 
 void ArtistController::load_discography(const std::string &artist_id, std::uint64_t generation)
 {
-    auto load         = std::make_shared<DiscographyLoad>();
-    load->generation  = generation;
+    auto load = std::make_shared<DiscographyLoad>();
+    load->generation = generation;
 
     tidal::Params params = dynamic_client_params();
     params.emplace_back("filter[pageType]", "ARTIST");
@@ -283,14 +276,12 @@ void ArtistController::load_discography(const std::string &artist_id, std::uint6
 
     client_.get_json<tidal::DynamicPage>(
         tidal::routes::dynamic_pages(), std::move(params), tidal::parse_dynamic_page,
-        [this, load](tidal::DynamicPage page)
-        {
+        [this, load](tidal::DynamicPage page) {
             if (load->generation != generation_)
                 return;
             walk_discography_sections(page.id, load, {}, 0);
         },
-        [this, load](tidal::Error)
-        {
+        [this, load](tidal::Error) {
             if (load->generation != generation_)
                 return;
             settle_discography(load);
@@ -311,8 +302,7 @@ void ArtistController::walk_discography_sections(const std::string &page_id,
     client_.get_json<tidal::DynamicModulesPage>(
         tidal::routes::dynamic_page_modules(page_id), std::move(params),
         tidal::parse_dynamic_modules_page,
-        [this, page_id, load, section](tidal::DynamicModulesPage page)
-        {
+        [this, page_id, load, section](tidal::DynamicModulesPage page) {
             if (load->generation != generation_)
                 return;
 
@@ -320,14 +310,14 @@ void ArtistController::walk_discography_sections(const std::string &page_id,
                 if (module.items.empty())
                     continue;
                 const tidal::MediaCardKind kind = module.items.front().is_track
-                    ? tidal::MediaCardKind::track
-                    : module.items.front().card.kind;
+                                                      ? tidal::MediaCardKind::track
+                                                      : module.items.front().card.kind;
                 if (kind == tidal::MediaCardKind::track)
                     continue;
 
                 DiscographyShelf shelf;
-                shelf.id          = module.id;
-                shelf.title       = module.title;
+                shelf.id = module.id;
+                shelf.title = module.title;
                 shelf.next_cursor = module.items_next_cursor;
                 shelf.cards.reserve(module.items.size());
                 for (auto &item : module.items)
@@ -341,8 +331,7 @@ void ArtistController::walk_discography_sections(const std::string &page_id,
             }
             settle_discography(load);
         },
-        [this, load](tidal::Error)
-        {
+        [this, load](tidal::Error) {
             if (load->generation != generation_)
                 return;
             settle_discography(load);
@@ -380,8 +369,7 @@ void ArtistController::fetch_more_shelf_items(const std::shared_ptr<DiscographyL
     client_.get_json<tidal::DynamicItemsPage>(
         tidal::routes::dynamic_module_items(load->shelves[index].id), std::move(params),
         tidal::parse_dynamic_items_page,
-        [this, load, index](tidal::DynamicItemsPage page)
-        {
+        [this, load, index](tidal::DynamicItemsPage page) {
             if (load->generation != generation_)
                 return;
 
@@ -398,8 +386,7 @@ void ArtistController::fetch_more_shelf_items(const std::shared_ptr<DiscographyL
             }
             finish_shelf_page(load);
         },
-        [this, load](tidal::Error)
-        {
+        [this, load](tidal::Error) {
             if (load->generation != generation_)
                 return;
             finish_shelf_page(load);

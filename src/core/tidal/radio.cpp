@@ -4,7 +4,8 @@
 
 #include <utility>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 void fetch_radio_page(TidalClient &client, const std::string &mix_id, std::string cursor,
                       std::function<void(PlaylistItemsPage)> on_page,
@@ -17,8 +18,7 @@ void fetch_radio_page(TidalClient &client, const std::string &mix_id, std::strin
 
     client.get_json<PlaylistItemsPage>(
         routes::playlist_items(mix_id), std::move(params), parse_playlist_items,
-        [on_page = std::move(on_page)](PlaylistItemsPage page) mutable
-        { on_page(std::move(page)); },
+        [on_page = std::move(on_page)](PlaylistItemsPage page) mutable { on_page(std::move(page)); },
         std::move(on_error));
 }
 
@@ -34,8 +34,7 @@ void fetch_radio_mix(TidalClient &client, bool artist_seed, const std::string &s
     // An empty mix id means the seed has no generated mix: track seeds fall
     // back to their artist's mix, anything else reports "no-radio".
     const auto deliver = [client = &client, handlers, artist_seed, fallback_artist_id](
-                             std::string mix_id, const Error &error)
-    {
+                             std::string mix_id, const Error &error) {
         if (!mix_id.empty()) {
             handlers->first(mix_id);
             return;
@@ -44,8 +43,7 @@ void fetch_radio_mix(TidalClient &client, bool artist_seed, const std::string &s
             client->get_json<std::string>(
                 routes::artist_radio(std::to_string(fallback_artist_id)), {},
                 parse_radio_playlist_id,
-                [handlers](std::string fallback_mix)
-                {
+                [handlers](std::string fallback_mix) {
                     if (fallback_mix.empty())
                         handlers->second(Error{0, "no-radio", ""});
                     else
@@ -69,17 +67,7 @@ void fetch_radio_tracks(TidalClient &client, bool artist_seed, const std::string
                         std::function<void(std::vector<Track>)> on_tracks,
                         std::function<void(const Error &)> on_error)
 {
-    fetch_radio_mix(client, artist_seed, seed_id, fallback_artist_id,
-                    [&client, on_tracks = std::move(on_tracks),
-                     on_error = std::move(on_error)](const std::string &mix_id) mutable
-                    {
-                        fetch_radio_page(client, mix_id, {},
-                                         [on_tracks = std::move(on_tracks)](
-                                             PlaylistItemsPage page) mutable
-                                         { on_tracks(std::move(page.tracks)); },
-                                         std::move(on_error));
-                    },
-                    std::move(on_error));
+    fetch_radio_mix(client, artist_seed, seed_id, fallback_artist_id, [&client, on_tracks = std::move(on_tracks), on_error = std::move(on_error)](const std::string &mix_id) mutable { fetch_radio_page(client, mix_id, {}, [on_tracks = std::move(on_tracks)](PlaylistItemsPage page) mutable { on_tracks(std::move(page.tracks)); }, std::move(on_error)); }, std::move(on_error));
 }
 
 } // namespace slidal::tidal

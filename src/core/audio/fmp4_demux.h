@@ -8,10 +8,12 @@
 
 class AP4_Movie;
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class Fmp4ByteReader {
-public:
+class Fmp4ByteReader
+{
+  public:
     virtual ~Fmp4ByteReader() = default;
     virtual std::size_t read_at(std::uint64_t offset, unsigned char *destination,
                                 std::size_t bytes) = 0;
@@ -31,8 +33,9 @@ struct Fmp4AccessUnit {
     std::uint64_t decode_time{0};
 };
 
-class Fmp4Demux {
-public:
+class Fmp4Demux
+{
+  public:
     Fmp4Demux();
     ~Fmp4Demux();
     Fmp4Demux(const Fmp4Demux &) = delete;
@@ -46,7 +49,7 @@ public:
     [[nodiscard]] bool failed() const { return failed_; }
     [[nodiscard]] const std::string &error() const { return error_; }
 
-private:
+  private:
     class ReaderByteStream;
     [[nodiscard]] bool fail(std::string message);
 

@@ -16,7 +16,6 @@
 #include <coco/stray/stray.hpp>
 
 #ifdef _WIN32
-#define NOMINMAX
 #include <windows.h>
 #include <dwmapi.h>
 #endif
@@ -31,9 +30,11 @@
 #include <thread>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 std::optional<int> parse_track_id(const std::string &id)
 {
@@ -61,8 +62,7 @@ class LoginService
         }
 
         app_->post(
-            [this, url = std::move(url), session = std::move(session), done = std::move(done)]
-            {
+            [this, url = std::move(url), session = std::move(session), done = std::move(done)] {
                 auto window = saucer::window::create(app_);
                 if (!window) {
                     done(false, {});
@@ -76,8 +76,7 @@ class LoginService
                     return;
                 }
                 webview->on<saucer::webview::event::navigate>(
-                    [this, session, done](const saucer::navigation &navigation) -> saucer::policy
-                    {
+                    [this, session, done](const saucer::navigation &navigation) -> saucer::policy {
                         const std::string target = navigation.url().string();
                         auto redirect = ada::parse<ada::url_aggregator>(tidal::config::redirect_uri);
                         auto parsed = ada::parse<ada::url_aggregator>(target);
@@ -93,14 +92,13 @@ class LoginService
                     });
 
                 (*window)->on<saucer::window::event::closed>(
-                    [this, session, done]
-                    {
+                    [this, session, done] {
                         if (session->code.empty())
                             done(false, {});
                         close();
                     });
 
-                window_  = std::move(*window);
+                window_ = std::move(*window);
                 webview_.emplace(std::move(*webview));
 
                 webview_->set_url(url);
@@ -137,8 +135,7 @@ class LoginService
         auto signal = ready.get_future();
 
         thread_ = std::thread(
-            [this, &ready]
-            {
+            [this, &ready] {
                 auto app = saucer::application::create({.id = "slidal-login",
                                                         .quit_on_last_window_closed = false});
                 if (!app) {
@@ -162,8 +159,7 @@ class LoginService
     void close()
     {
         app_->post(
-            [this]
-            {
+            [this] {
                 webview_.reset();
                 window_.reset();
             });
@@ -193,8 +189,7 @@ void AppWindowController::apply_window_chrome()
 {
 #ifdef _WIN32
     dispatch_to_ui(
-        [this]
-        {
+        [this] {
             const HWND hwnd = window_->window().win32_hwnd();
             if (!hwnd)
                 return;
@@ -252,10 +247,9 @@ void AppWindowController::save_window_geometry()
 AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window,
                                          std::vector<std::string> launch_args, SettingsStore settings)
     : instance_guard_(std::move(launch_args),
-          [this](std::vector<std::string> args)
-          {
-              dispatch_to_ui([this, args = std::move(args)] { activate_window(); });
-          }),
+                      [this](std::vector<std::string> args) {
+                          dispatch_to_ui([this, args = std::move(args)] { activate_window(); });
+                      }),
       window_(std::move(window)),
       tokens_(),
       settings_store_(std::move(settings)),
@@ -281,8 +275,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     apply_window_chrome();
     restore_window_geometry();
     window_->window().on_close_requested(
-        [this]
-        {
+        [this] {
             save_window_geometry();
             slint::quit_event_loop();
             return slint::CloseRequestResponse::HideWindow;
@@ -293,13 +286,11 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const std::string &id) { open_entry({NavEntry::Video, id}, true); });
 
     tokens_.set_on_keychain_error(
-        [this](std::string message)
-        {
-            dispatch_to_ui([this, message = std::move(message)]
-                           {
-                               window_->global<Notifier>().invoke_show(
-                                   slint::SharedString{message});
-                           });
+        [this](std::string message) {
+            dispatch_to_ui([this, message = std::move(message)] {
+                window_->global<Notifier>().invoke_show(
+                    slint::SharedString{message});
+            });
         });
 
     window_->on_open_login([this]() { sign_in(); });
@@ -313,7 +304,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         case SidebarSection::Music:
             open_entry({NavEntry::Music, {}, window_->global<MusicView>().get_tab()}, true);
             break;
-        case SidebarSection::Settings: open_entry({NavEntry::Settings}, true); break;
+        case SidebarSection::Settings:
+            open_entry({NavEntry::Settings}, true);
+            break;
         }
     });
     window_->on_music_tab_selected([this](MusicTab tab) {
@@ -341,16 +334,27 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     nav.on_retry_radio([this] { radio_.retry(); });
     nav.on_open_card([this](MediaKind kind, const slint::SharedString &id) {
         switch (kind) {
-        case MediaKind::Album: open_entry({NavEntry::Album, std::string{id}}, true); break;
-        case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
-        case MediaKind::Playlist: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
-        case MediaKind::Folder: open_entry({NavEntry::Folder, std::string{id}}, true); break;
+        case MediaKind::Album:
+            open_entry({NavEntry::Album, std::string{id}}, true);
+            break;
+        case MediaKind::Artist:
+            open_entry({NavEntry::Artist, std::string{id}}, true);
+            break;
+        case MediaKind::Playlist:
+            open_entry({NavEntry::Playlist, std::string{id}}, true);
+            break;
+        case MediaKind::Folder:
+            open_entry({NavEntry::Folder, std::string{id}}, true);
+            break;
         case MediaKind::Mix:
             open_entry({NavEntry::Radio, "m:" + std::string{id}}, true);
             break;
-        case MediaKind::Video: play_video_and_open(std::string{id}); break;
+        case MediaKind::Video:
+            play_video_and_open(std::string{id});
+            break;
         case MediaKind::Track:
-        case MediaKind::None: break;
+        case MediaKind::None:
+            break;
         }
     });
     nav.on_open_search_results(
@@ -372,15 +376,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     nav.on_playlist_deleted([this](const slint::SharedString &id) { forget_playlist(id); });
     nav.on_open_video([this] { open_entry({NavEntry::Video, player_.current_video_id()}, true); });
     window_->on_reload_playlist(
-        [this]
-        {
+        [this] {
             const auto playlist_id = window_->global<PlaylistView>().get_playlist_id();
             if (!playlist_id.empty())
                 library_.select(playlist_id);
         });
     window_->on_open_bio_link(
-        [this](const slint::SharedString &url)
-        {
+        [this](const slint::SharedString &url) {
             std::string_view link{url};
             constexpr std::string_view scheme = "slidal://";
             if (!link.starts_with(scheme))
@@ -389,8 +391,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             const std::size_t slash = link.find('/');
             if (slash == std::string_view::npos)
                 return;
-            const std::string_view kind   = link.substr(0, slash);
-            const std::string_view id     = link.substr(slash + 1);
+            const std::string_view kind = link.substr(0, slash);
+            const std::string_view id = link.substr(slash + 1);
             if (id.empty())
                 return;
             if (kind == "artistId")
@@ -412,9 +414,15 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->on_search_hit([this](MediaKind kind, const slint::SharedString &id) {
         search_.save_hit(id);
         switch (kind) {
-        case MediaKind::Album: open_entry({NavEntry::Album, std::string{id}}, true); break;
-        case MediaKind::Artist: open_entry({NavEntry::Artist, std::string{id}}, true); break;
-        case MediaKind::Playlist: open_entry({NavEntry::Playlist, std::string{id}}, true); break;
+        case MediaKind::Album:
+            open_entry({NavEntry::Album, std::string{id}}, true);
+            break;
+        case MediaKind::Artist:
+            open_entry({NavEntry::Artist, std::string{id}}, true);
+            break;
+        case MediaKind::Playlist:
+            open_entry({NavEntry::Playlist, std::string{id}}, true);
+            break;
         case MediaKind::Track:
             if (const auto track = search_.hit_track(id)) {
                 player_.play_track(*track);
@@ -424,14 +432,16 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                     tidal::Params{{"include", "albums,albums.coverArt,artists"}},
                     tidal::parse_track,
                     [this](tidal::Track track) { player_.play_track(std::move(track)); },
-                    [this](tidal::Error)
-                    {
+                    [this](tidal::Error) {
                         window_->global<Notifier>().invoke_show(slint::SharedString{"Could not load track"});
                     });
             }
             break;
-        case MediaKind::Video: play_video_and_open(std::string{id}); break;
-        case MediaKind::None: break;
+        case MediaKind::Video:
+            play_video_and_open(std::string{id});
+            break;
+        case MediaKind::None:
+            break;
         }
     });
     window_->on_move_playlist_to_folder(
@@ -448,13 +458,11 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         });
     window_->on_play_playlist_card(
         [this](const slint::SharedString &playlist_id, const slint::SharedString &title,
-               bool shuffled)
-        {
+               bool shuffled) {
             const std::string id{playlist_id};
             library_.with_songs(id,
                                 [this, id, title = std::string{title}, shuffled](
-                                    std::shared_ptr<slint::Model<Song>> songs)
-                                {
+                                    std::shared_ptr<slint::Model<Song>> songs) {
                                     const PlayContext context{
                                         PlaybackContext::Playlist, slint::SharedString{id},
                                         slint::SharedString{title}};
@@ -462,11 +470,9 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                                 });
         });
     window_->on_queue_playlist_card(
-        [this](const slint::SharedString &playlist_id, const slint::SharedString &)
-        {
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &) {
             library_.with_songs(std::string{playlist_id},
-                                [this](std::shared_ptr<slint::Model<Song>> songs)
-                                {
+                                [this](std::shared_ptr<slint::Model<Song>> songs) {
                                     window_->global<Player>().invoke_add_songs_to_queue(
                                         std::move(songs));
                                 });
@@ -518,8 +524,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](SongSort column, bool ascending) { library_pages_.sort_tracks(column, ascending); });
 
     favorites_.set_on_change(
-        [this](tidal::fav_kind kind, const std::string &id, bool favorite)
-        {
+        [this](tidal::fav_kind kind, const std::string &id, bool favorite) {
             switch (kind) {
             case tidal::fav_kind::track: {
                 const auto track_id = parse_track_id(id);
@@ -557,8 +562,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
             }
         });
     favorites_.set_on_hydrated(
-        [this](tidal::fav_kind kind)
-        {
+        [this](tidal::fav_kind kind) {
             switch (kind) {
             case tidal::fav_kind::track:
                 albums_.refresh_favorites(kind);
@@ -623,8 +627,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](float target) { settings_.set_normalization_target(target); });
 
     window_->global<ConfirmDialog>().on_confirmed(
-        [this]
-        {
+        [this] {
             if (window_->global<ConfirmDialog>().get_action() == ConfirmAction::ClearCoverCache)
                 settings_.clear_cover_cache();
             else
@@ -635,8 +638,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](ThemeKind kind) { settings_.set_theme_kind(kind); });
 
     window_->on_sidebar_toggle_requested(
-        [this]
-        {
+        [this] {
             auto &state = window_->global<SidebarState>();
             const bool collapsed = !state.get_user_collapsed();
             settings_store_.set_sidebar_collapsed(collapsed);
@@ -655,8 +657,7 @@ AppWindowController::~AppWindowController() = default;
 void AppWindowController::restore_session()
 {
     client_.authenticate(
-        [this](bool authenticated, std::string error)
-        {
+        [this](bool authenticated, std::string error) {
             window_->set_is_logged_in(authenticated);
             if (authenticated) {
                 library_.refresh();
@@ -685,8 +686,8 @@ void AppWindowController::sign_in()
         return;
     }
 
-    auto session               = std::make_shared<tidal::Session>();
-    session->verifier          = tidal::generate_code_verifier();
+    auto session = std::make_shared<tidal::Session>();
+    session->verifier = tidal::generate_code_verifier();
     session->client_unique_key = tidal::generate_uuid();
 
     auto url = tidal::build_authorize_url(tidal::config::client_id, tidal::config::redirect_uri, tidal::config::scope, session->client_unique_key,
@@ -697,8 +698,7 @@ void AppWindowController::sign_in()
 
     auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
     LoginService::instance().open(std::move(url), session,
-                                  [this, weak, session](bool succeeded, std::string error)
-                                  {
+                                  [this, weak, session](bool succeeded, std::string error) {
                                       bool authenticated = false;
                                       if (succeeded) {
                                           if (auto tokens = tidal::exchange_code(
@@ -709,8 +709,7 @@ void AppWindowController::sign_in()
                                           }
                                       }
                                       slint::invoke_from_event_loop(
-                                          [this, weak, authenticated, error = std::move(error)]
-                                          {
+                                          [this, weak, authenticated, error = std::move(error)] {
                                               if (auto window = weak.lock()) {
                                                   (*window)->set_is_logged_in(authenticated);
                                                   (*window)->set_login_busy(false);
@@ -729,8 +728,7 @@ void AppWindowController::sign_in()
 
 void AppWindowController::open_profile()
 {
-    auto parse_artist_id = [](const simdjson::dom::element &root) -> std::optional<std::string>
-    {
+    auto parse_artist_id = [](const simdjson::dom::element &root) -> std::optional<std::string> {
         auto data = tidal::json::field(root, "data");
         if (!data)
             return std::nullopt;
@@ -747,24 +745,21 @@ void AppWindowController::open_profile()
 
     client_.get_json<std::string>(
         tidal::routes::me_user(), {{"include", "artist"}}, parse_artist_id,
-        [this](std::string artist_id)
-        {
+        [this](std::string artist_id) {
             if (artist_id.empty()) {
                 window_->global<Notifier>().invoke_show(slint::SharedString{"This account has no artist profile"});
                 return;
             }
             open_entry({NavEntry::Artist, artist_id}, true);
         },
-        [this](const tidal::Error &)
-        {
+        [this](const tidal::Error &) {
             window_->global<Notifier>().invoke_show(slint::SharedString{"Could not open artist profile"});
         });
 }
 
 void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
 {
-    const auto done = [this, kind, id](std::optional<tidal::Error> error)
-    {
+    const auto done = [this, kind, id](std::optional<tidal::Error> error) {
         if (error) {
             notify_favorite_error(*error);
             return;
@@ -785,8 +780,8 @@ void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
 void AppWindowController::notify_favorite_error(const tidal::Error &error)
 {
     window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
-                                                         ? "Could not update favorites"
-                                                         : error.message});
+                                                                    ? "Could not update favorites"
+                                                                    : error.message});
 }
 
 void AppWindowController::dismiss_search()
@@ -816,8 +811,7 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
     if (push) {
         if (entry.kind != NavEntry::Search && history_cursor_ >= 0) {
             const NavEntry &current_entry = history_[static_cast<size_t>(history_cursor_)];
-            if (current_entry.kind == entry.kind && current_entry.str_param == entry.str_param
-                && current_entry.tab == entry.tab && current_entry.section == entry.section)
+            if (current_entry.kind == entry.kind && current_entry.str_param == entry.str_param && current_entry.tab == entry.tab && current_entry.section == entry.section)
                 return;
         }
 
@@ -931,8 +925,7 @@ void AppWindowController::forget_playlist(const slint::SharedString &id)
 {
     const auto playlist_id = std::string_view(id);
     std::erase_if(history_, [playlist_id](const NavEntry &entry) {
-        return entry.kind == NavEntry::Playlist
-            && std::string_view(entry.str_param) == playlist_id;
+        return entry.kind == NavEntry::Playlist && std::string_view(entry.str_param) == playlist_id;
     });
     if (!history_.empty() && history_.back().kind == NavEntry::Music)
         history_.pop_back();

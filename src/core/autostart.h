@@ -1,6 +1,7 @@
 #pragma once
 
-namespace slidal::autostart {
+namespace slidal::autostart
+{
 
 // Current per-user launch-at-login state, read from the OS registration.
 [[nodiscard]] bool enabled();

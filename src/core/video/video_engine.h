@@ -11,7 +11,8 @@
 #include <utility>
 #include <vector>
 
-namespace slidal::video {
+namespace slidal::video
+{
 
 // MF's video processor drops to a ~2 ms scaler path beyond a 2x downscale.
 constexpr double k_min_output_scale = 0.5;
@@ -30,8 +31,9 @@ output_size(std::uint32_t source_width, std::uint32_t source_height,
             std::max(1u, static_cast<std::uint32_t>(std::lround(source_height * effective)))};
 }
 
-class VideoEngine {
-public:
+class VideoEngine
+{
+  public:
     struct Frame {
         std::uint32_t width{0};
         std::uint32_t height{0};
@@ -43,7 +45,9 @@ public:
         std::shared_ptr<const std::vector<unsigned char>> data;
     };
 
-    enum class State { stopped, paused, playing };
+    enum class State { stopped,
+                       paused,
+                       playing };
 
     VideoEngine();
     ~VideoEngine();
@@ -71,7 +75,7 @@ public:
                                                     std::uint32_t display_height = 0);
     void set_on_ended(std::function<void()> on_ended);
 
-private:
+  private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

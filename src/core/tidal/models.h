@@ -10,7 +10,8 @@
 #include <utility>
 #include <vector>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 struct PlaylistCollaborator {
     std::string id;
@@ -140,7 +141,13 @@ struct ArtistDetail {
     std::string biography_preview;
 };
 
-enum class MediaCardKind { album, artist, playlist, mix, track, folder, video };
+enum class MediaCardKind { album,
+                           artist,
+                           playlist,
+                           mix,
+                           track,
+                           folder,
+                           video };
 
 struct MediaCard {
     std::string id;
@@ -220,10 +227,10 @@ struct DynamicItem {
 };
 
 enum class DynamicLayout : int {
-    grid     = 0,
-    list     = 1,
+    grid = 0,
+    list = 1,
     shortcut = 2,
-    unknown  = 3,
+    unknown = 3,
 };
 
 struct DynamicModule {

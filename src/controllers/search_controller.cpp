@@ -9,17 +9,19 @@
 #include <memory>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
-constexpr std::size_t k_hit_cap   = 6;
+constexpr std::size_t k_hit_cap = 6;
 constexpr std::size_t k_query_cap = 5;
 
 std::string trimmed(std::string_view text)
 {
     std::size_t begin = 0;
-    std::size_t end   = text.size();
+    std::size_t end = text.size();
     while (begin < end && std::isspace(static_cast<unsigned char>(text[begin])))
         ++begin;
     while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1])))
@@ -50,7 +52,7 @@ SearchController::SearchController(tidal::TidalClient &client, tidal::FavoritesS
 void SearchController::request(std::string_view query)
 {
     const std::string text = trimmed(query);
-    auto &view            = window_->global<SearchView>();
+    auto &view = window_->global<SearchView>();
     if (std::string_view(view.get_query()) != query)
         return;
 
@@ -75,14 +77,12 @@ void SearchController::request(std::string_view query)
 
     client_.get_json<tidal::SearchSuggestions>(
         tidal::routes::search_suggestions(), std::move(params), tidal::parse_search_suggestions,
-        [this, generation](tidal::SearchSuggestions result)
-        {
+        [this, generation](tidal::SearchSuggestions result) {
             if (generation != suggestion_generation_)
                 return;
             apply(std::move(result));
         },
-        [this, generation](tidal::Error error)
-        {
+        [this, generation](tidal::Error error) {
             if (generation != suggestion_generation_)
                 return;
             auto &view = window_->global<SearchView>();
@@ -94,7 +94,7 @@ void SearchController::request(std::string_view query)
 
 void SearchController::open_results(std::string_view query)
 {
-    const std::string text         = trimmed(query);
+    const std::string text = trimmed(query);
     const std::uint64_t generation = ++results_generation_;
 
     clear();
@@ -121,14 +121,12 @@ void SearchController::open_results(std::string_view query)
 
     client_.get_json<tidal::SearchResults>(
         tidal::routes::search_results(), std::move(main_params), tidal::parse_search_results,
-                [this, generation](tidal::SearchResults result)
-                {
-                    if (generation != results_generation_)
-                        return;
-                    apply_main(std::move(result), generation);
-                },
-        [this, generation](tidal::Error error)
-        {
+        [this, generation](tidal::SearchResults result) {
+            if (generation != results_generation_)
+                return;
+            apply_main(std::move(result), generation);
+        },
+        [this, generation](tidal::Error error) {
             if (generation != results_generation_)
                 return;
             auto &view = window_->global<SearchResultsView>();
@@ -145,8 +143,7 @@ void SearchController::open_results(std::string_view query)
 
     client_.get_json<tidal::SearchResults>(
         tidal::routes::search_results(), std::move(shelf_params), tidal::parse_search_results,
-        [this, generation](tidal::SearchResults result)
-        {
+        [this, generation](tidal::SearchResults result) {
             if (generation != results_generation_)
                 return;
             apply_shelves(std::move(result));
@@ -187,12 +184,12 @@ void SearchController::show_recents()
     rows.reserve(entries.size());
     for (const auto &entry : entries) {
         RecentSearchRef row;
-        row.key      = slint::SharedString{entry.key};
-        row.query    = slint::SharedString{entry.query};
-        row.id       = slint::SharedString{entry.id};
-        row.title    = slint::SharedString{entry.title};
+        row.key = slint::SharedString{entry.key};
+        row.query = slint::SharedString{entry.query};
+        row.id = slint::SharedString{entry.id};
+        row.title = slint::SharedString{entry.title};
         row.subtitle = slint::SharedString{entry.subtitle};
-        row.kind     = entry.id.empty() ? MediaKind::None : to_media_kind(entry.kind);
+        row.kind = entry.id.empty() ? MediaKind::None : to_media_kind(entry.kind);
         rows.push_back(std::move(row));
     }
 
@@ -204,16 +201,15 @@ void SearchController::show_recents()
 
         if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
             RecentSearchRef row = model->row_data(index).value();
-            row.cover           = cached;
+            row.cover = cached;
             model->set_row_data(index, row);
             continue;
         }
 
         covers_.when_ready(url,
-                           [model, index](slint::Image image)
-                           {
+                           [model, index](slint::Image image) {
                                RecentSearchRef row = model->row_data(index).value();
-                               row.cover           = std::move(image);
+                               row.cover = std::move(image);
                                model->set_row_data(index, row);
                            });
     }
@@ -236,8 +232,7 @@ void SearchController::clear_recents()
 void SearchController::save_hit(std::string_view id)
 {
     const auto match = std::find_if(hit_cards_.begin(), hit_cards_.end(),
-                                    [&](const tidal::MediaCard &card)
-                                    { return std::string_view{card.id} == id; });
+                                    [&](const tidal::MediaCard &card) { return std::string_view{card.id} == id; });
     if (match != hit_cards_.end())
         recents_store_.record_item(*match);
 }
@@ -253,14 +248,12 @@ void SearchController::delete_entry(const std::string &id, const std::string &qu
     client_.mutate_json<bool>(
         tidal::http_method::del, tidal::routes::search_history_entry(id), {}, std::string{},
         [](simdjson::dom::element) { return std::optional<bool>{true}; },
-        [this, id, generation](bool)
-        {
+        [this, id, generation](bool) {
             if (generation != delete_generation_)
                 return;
             after_delete(id);
         },
-        [this, id, query, generation](tidal::Error)
-        {
+        [this, id, query, generation](tidal::Error) {
             if (generation != delete_generation_)
                 return;
             // Entry ids expire within minutes; re-list the query to mint a fresh one.
@@ -270,13 +263,11 @@ void SearchController::delete_entry(const std::string &id, const std::string &qu
                               {"collapseBy", "query"},
                               {"include", "history"}},
                 tidal::parse_search_suggestions,
-                [this, id, query, generation](tidal::SearchSuggestions result)
-                {
+                [this, id, query, generation](tidal::SearchSuggestions result) {
                     if (generation != delete_generation_)
                         return;
                     const auto match = std::find_if(result.history.begin(), result.history.end(),
-                                                    [&](const tidal::SearchHistoryEntry &entry)
-                                                    { return entry.query == query; });
+                                                    [&](const tidal::SearchHistoryEntry &entry) { return entry.query == query; });
                     if (match == result.history.end() || match->id == id)
                         return;
                     delete_entry(match->id, query);
@@ -287,8 +278,8 @@ void SearchController::delete_entry(const std::string &id, const std::string &qu
 
 void SearchController::after_delete(const std::string &id)
 {
-    auto &view     = window_->global<SearchView>();
-    auto model     = view.get_history();
+    auto &view = window_->global<SearchView>();
+    auto model = view.get_history();
     const auto key = std::string_view{id};
     std::vector<SearchHistoryRef> rows;
     for (std::size_t index = 0; index < model->row_count(); ++index) {
@@ -308,9 +299,9 @@ void SearchController::apply(tidal::SearchSuggestions suggestions)
         suggestions.queries.resize(k_query_cap);
 
     const std::size_t query_count = suggestions.queries.size();
-    hit_cards_                    = suggestions.direct_hits;
-    auto hits                     = build_hits(std::move(suggestions.direct_hits));
-    const std::size_t hit_count   = hits->row_count();
+    hit_cards_ = suggestions.direct_hits;
+    auto hits = build_hits(std::move(suggestions.direct_hits));
+    const std::size_t hit_count = hits->row_count();
 
     hit_tracks_ = std::move(suggestions.direct_tracks);
 
@@ -330,7 +321,7 @@ SearchController::history_model(const std::vector<tidal::SearchHistoryEntry> &en
     rows.reserve(entries.size());
     for (const auto &entry : entries) {
         SearchHistoryRef row;
-        row.id    = slint::SharedString{entry.id};
+        row.id = slint::SharedString{entry.id};
         row.query = slint::SharedString{entry.query};
         rows.push_back(std::move(row));
     }
@@ -354,18 +345,17 @@ void SearchController::apply_main(tidal::SearchResults results, std::uint64_t ge
             continue;
 
         if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
-            Song row    = song_model->row_data(index).value();
-            row.cover   = cached;
+            Song row = song_model->row_data(index).value();
+            row.cover = cached;
             song_model->set_row_data(index, row);
             continue;
         }
 
         covers_.when_ready(url,
-                           [this, song_model, index, generation](slint::Image image)
-                           {
+                           [this, song_model, index, generation](slint::Image image) {
                                if (generation != results_generation_)
                                    return;
-                               Song row  = song_model->row_data(index).value();
+                               Song row = song_model->row_data(index).value();
                                row.cover = std::move(image);
                                song_model->set_row_data(index, row);
                            });
@@ -398,7 +388,7 @@ void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t gener
         return;
     }
 
-    MediaCardRef row      = to_card_ref(card);
+    MediaCardRef row = to_card_ref(card);
     const std::string url = tidal::cover_url(card.cover, k_card_cover_size);
     if (!url.empty())
         row.cover = covers_.get(url);
@@ -406,13 +396,12 @@ void SearchController::set_top_result(tidal::MediaCard card, std::uint64_t gener
 
     if (!url.empty() && row.cover.size().width == 0) {
         covers_.when_ready(url,
-                           [this, generation](slint::Image image)
-                           {
+                           [this, generation](slint::Image image) {
                                if (generation != results_generation_)
                                    return;
                                auto &view = window_->global<SearchResultsView>();
                                MediaCardRef row = view.get_top_result();
-                               row.cover        = std::move(image);
+                               row.cover = std::move(image);
                                view.set_top_result(row);
                            });
     }

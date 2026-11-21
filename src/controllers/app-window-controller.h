@@ -27,10 +27,12 @@
 #include <string>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class AppWindowController {
-public:
+class AppWindowController
+{
+  public:
     AppWindowController(slint::ComponentHandle<AppWindow> window, std::vector<std::string> launch_args,
                         SettingsStore settings);
     ~AppWindowController();
@@ -40,7 +42,7 @@ public:
 
     [[nodiscard]] bool is_primary() const { return instance_guard_.is_primary(); }
 
-private:
+  private:
     struct NavEntry {
         enum Kind {
             Music,

@@ -5,9 +5,11 @@
 #include <intrin.h>
 #endif
 
-namespace slidal::video {
+namespace slidal::video
+{
 
-namespace {
+namespace
+{
 
 void swizzle_pixel(const unsigned char *src, unsigned char *dst)
 {

@@ -10,7 +10,8 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 using IncludedMap = std::unordered_map<std::string, simdjson::dom::element>;
 

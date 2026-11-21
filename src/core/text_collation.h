@@ -4,10 +4,12 @@
 #include <string>
 #include <string_view>
 
-namespace slidal {
+namespace slidal
+{
 
-class TextCollator {
-public:
+class TextCollator
+{
+  public:
     explicit TextCollator(std::string locale);
     ~TextCollator();
 
@@ -16,7 +18,7 @@ public:
 
     [[nodiscard]] int compare(std::string_view lhs, std::string_view rhs) const;
 
-private:
+  private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

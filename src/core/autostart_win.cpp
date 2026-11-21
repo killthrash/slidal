@@ -4,8 +4,10 @@
 
 #include <string>
 
-namespace slidal::autostart {
-namespace {
+namespace slidal::autostart
+{
+namespace
+{
 
 constexpr wchar_t k_run_key[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t k_value_name[] = L"slidal";

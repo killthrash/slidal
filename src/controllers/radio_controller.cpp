@@ -10,9 +10,11 @@
 #include <charconv>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr int k_mix_cover_size = 640;
 
@@ -109,8 +111,7 @@ void RadioController::load_mix(const std::string &mix_id, std::uint64_t generati
     client_.get_json<tidal::Playlist>(
         tidal::routes::playlist(mix_id), tidal::Params{{"include", "coverArt"}},
         tidal::parse_playlist_detail,
-        [this, generation](tidal::Playlist playlist)
-        {
+        [this, generation](tidal::Playlist playlist) {
             if (generation != generation_)
                 return;
             auto &view = window_->global<RadioView>();
@@ -120,8 +121,7 @@ void RadioController::load_mix(const std::string &mix_id, std::uint64_t generati
             view.set_cover(covers_.get(cover));
             if (!cover.empty() && covers_.get(cover).size().width == 0)
                 covers_.when_ready(cover,
-                                   [this, generation](slint::Image image)
-                                   {
+                                   [this, generation](slint::Image image) {
                                        if (generation == generation_)
                                            window_->global<RadioView>().set_cover(
                                                std::move(image));
@@ -142,8 +142,7 @@ void RadioController::load_items_page(const std::string &mix_id, std::string cur
 
     tidal::fetch_radio_page(
         client_, mix_id, std::move(cursor),
-        [this, mix_id, generation, model, duration](tidal::PlaylistItemsPage page)
-        {
+        [this, mix_id, generation, model, duration](tidal::PlaylistItemsPage page) {
             if (generation != generation_)
                 return;
             const std::size_t first_row = model->row_count();

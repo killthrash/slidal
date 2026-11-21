@@ -2,7 +2,8 @@
 
 #include <functional>
 
-namespace slidal {
+namespace slidal
+{
 
 using Dispatcher = std::function<void(std::function<void()>)>;
 

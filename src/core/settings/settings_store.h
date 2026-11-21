@@ -6,7 +6,8 @@
 #include <string>
 #include <string_view>
 
-namespace slidal {
+namespace slidal
+{
 
 enum class ThemeId {
     plum_dark,
@@ -21,9 +22,13 @@ enum class ThemeId {
     forest_dark,
 };
 
-enum class VideoQualityTier { best, medium, data_saver };
+enum class VideoQualityTier { best,
+                              medium,
+                              data_saver };
 
-enum class LoudnessMode { off, track, album };
+enum class LoudnessMode { off,
+                          track,
+                          album };
 
 struct Settings {
     tidal::StreamingQuality streaming_quality{tidal::StreamingQuality::hi_res_lossless};
@@ -44,8 +49,9 @@ struct Settings {
     [[nodiscard]] bool window_geometry_valid() const { return window_width > 0 && window_height > 0; }
 };
 
-class SettingsStore {
-public:
+class SettingsStore
+{
+  public:
     SettingsStore();
 
     [[nodiscard]] const Settings &get() const { return settings_; }
@@ -62,7 +68,7 @@ public:
     void set_window_maximized(bool maximized);
     void set_window_geometry(int x, int y, int width, int height);
 
-private:
+  private:
     void load();
     void save() const;
 

@@ -19,11 +19,15 @@
 #include <thread>
 #include <vector>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class AudioEngine {
-public:
-    enum class State { stopped, paused, playing };
+class AudioEngine
+{
+  public:
+    enum class State { stopped,
+                       paused,
+                       playing };
 
     explicit AudioEngine(Dispatcher dispatch);
     ~AudioEngine();
@@ -55,10 +59,16 @@ public:
     void set_on_advanced(std::function<void()> on_advanced);
     void set_on_error(std::function<void(std::string)> on_error);
 
-
-private:
+  private:
     struct Command {
-        enum class Kind { load, play, pause, stop, seek, suspend, set_volume, rebuild } kind;
+        enum class Kind { load,
+                          play,
+                          pause,
+                          stop,
+                          seek,
+                          suspend,
+                          set_volume,
+                          rebuild } kind;
         std::unique_ptr<AudioDecoder> decoder;
         bool play{false};
         std::uint64_t target_ms{0};

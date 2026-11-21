@@ -8,7 +8,8 @@
 #include <string_view>
 #include <vector>
 
-namespace slidal::single_instance {
+namespace slidal::single_instance
+{
 
 inline constexpr std::size_t k_max_message_bytes = 64 * 1024;
 
@@ -16,8 +17,9 @@ inline constexpr std::size_t k_max_message_bytes = 64 * 1024;
 // args forwarded to the primary and can exit. If the endpoint cannot be
 // acquired for an unexpected reason (sandbox, permissions), the guard still
 // reports primary: a broken guard must never block startup.
-class Guard {
-public:
+class Guard
+{
+  public:
     using RemoteArgsHandler = std::function<void(std::vector<std::string>)>;
 
     Guard(std::vector<std::string> args, RemoteArgsHandler on_remote_args);
@@ -31,7 +33,7 @@ public:
     // on_remote_args is invoked from a background thread; dispatch to the UI
     // thread before touching Slint objects.
 
-private:
+  private:
     struct Impl;
 
     std::unique_ptr<Impl> impl_;
@@ -43,7 +45,8 @@ private:
 // that owns the window. No-op without an implementation (non-Windows).
 void raise_native_window(void *native_window);
 
-namespace detail {
+namespace detail
+{
 
 inline std::uint64_t fnv1a(std::string_view data)
 {
@@ -59,8 +62,7 @@ inline std::string encode_args(const std::vector<std::string> &args)
 {
     std::string out;
     out.reserve(4 + args.size() * 8);
-    const auto put_u32 = [&out](std::uint32_t value)
-    {
+    const auto put_u32 = [&out](std::uint32_t value) {
         for (int shift = 0; shift < 32; shift += 8)
             out.push_back(static_cast<char>(value >> shift));
     };
@@ -79,8 +81,7 @@ inline std::optional<std::vector<std::string>> decode_args(std::string_view data
 
     std::vector<std::string> args;
     std::size_t pos = 0;
-    const auto take_u32 = [&]() -> std::optional<std::uint32_t>
-    {
+    const auto take_u32 = [&]() -> std::optional<std::uint32_t> {
         if (pos + 4 > data.size())
             return std::nullopt;
         std::uint32_t value = 0;

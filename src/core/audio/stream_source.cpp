@@ -11,11 +11,13 @@
 #include <cstring>
 #include <string_view>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
 using namespace std::chrono_literals;
 
-namespace {
+namespace
+{
 
 constexpr std::uint64_t k_chunk_bytes = 1024 * 1024;
 // ponytail: fixed 8 MiB look-ahead; raise if long-range scrubs feel network-bound.
@@ -54,8 +56,7 @@ std::uint64_t total_from_content_range(const std::string &value)
 
 } // namespace
 
-struct HttpStream::Decryptor
-{
+struct HttpStream::Decryptor {
     explicit Decryptor(const std::array<unsigned char, 16> &key)
     {
         if (psa_crypto_init() != PSA_SUCCESS)
@@ -91,10 +92,7 @@ struct HttpStream::Decryptor
         plain.resize(bytes);
         psa_cipher_operation_t operation = PSA_CIPHER_OPERATION_INIT;
         std::size_t written = 0;
-        if (psa_cipher_decrypt_setup(&operation, key_id_, PSA_ALG_CTR) != PSA_SUCCESS
-            || psa_cipher_set_iv(&operation, counter.data(), counter.size()) != PSA_SUCCESS
-            || psa_cipher_update(&operation, cipher, bytes, plain.data(), plain.size(), &written)
-                   != PSA_SUCCESS) {
+        if (psa_cipher_decrypt_setup(&operation, key_id_, PSA_ALG_CTR) != PSA_SUCCESS || psa_cipher_set_iv(&operation, counter.data(), counter.size()) != PSA_SUCCESS || psa_cipher_update(&operation, cipher, bytes, plain.data(), plain.size(), &written) != PSA_SUCCESS) {
             psa_cipher_abort(&operation);
             plain.clear();
             return false;
@@ -104,7 +102,7 @@ struct HttpStream::Decryptor
         return true;
     }
 
-private:
+  private:
     mbedtls_svc_key_id_t key_id_{};
     bool ready_{false};
 };
@@ -174,8 +172,7 @@ std::size_t HttpStream::read_at(std::uint64_t offset, unsigned char *destination
         return 0;
 
     std::unique_lock lock(mutex_);
-    const auto covered = [&](std::uint64_t position, std::size_t count)
-    {
+    const auto covered = [&](std::uint64_t position, std::size_t count) {
         return position >= buffer_begin_ && position + count <= buffer_begin_ + buffer_.size();
     };
 
@@ -247,21 +244,17 @@ void HttpStream::run()
     session.SetConnectTimeout(cpr::ConnectTimeout{15000});
     session.SetProgressCallback(cpr::ProgressCallback{
         [this](cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t,
-               intptr_t)
-        { return !abort_.load(std::memory_order_relaxed); }});
+               intptr_t) { return !abort_.load(std::memory_order_relaxed); }});
 
-    const auto can_fetch = [this]
-    {
-        return !fetch_done_ && (total_size_ == 0 || next_fetch_ < total_size_)
-               && next_fetch_ <= read_frontier_ + k_read_ahead_bytes;
+    const auto can_fetch = [this] {
+        return !fetch_done_ && (total_size_ == 0 || next_fetch_ < total_size_) && next_fetch_ <= read_frontier_ + k_read_ahead_bytes;
     };
 
     for (;;) {
         std::uint64_t start = 0;
         {
             std::unique_lock lock(mutex_);
-            cv_.wait(lock, [&]
-                     { return stopped_ || !error_.empty() || can_fetch(); });
+            cv_.wait(lock, [&] { return stopped_ || !error_.empty() || can_fetch(); });
             if (stopped_ || !error_.empty())
                 return;
             start = next_fetch_;
@@ -281,8 +274,7 @@ void HttpStream::run()
             response = session.Get();
             if (response.error.code == cpr::ErrorCode::OK)
                 break;
-            if (attempt + 1 < k_max_fetch_attempts
-                && !abort_.load(std::memory_order_relaxed))
+            if (attempt + 1 < k_max_fetch_attempts && !abort_.load(std::memory_order_relaxed))
                 std::this_thread::sleep_for(std::chrono::milliseconds(250 * (attempt + 1)));
         }
 

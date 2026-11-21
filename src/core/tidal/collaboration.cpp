@@ -7,7 +7,8 @@
 #include <chrono>
 #include <format>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 std::string collaborator_share_body(std::string_view playlist_id, std::string_view expires_at)
 {
@@ -54,21 +55,18 @@ std::string saved_share_body(std::string_view share_id)
 std::string share_expiry_iso(int days)
 {
     const auto expiry = std::chrono::floor<std::chrono::seconds>(
-        std::chrono::system_clock::now()
-        + std::chrono::hours{24 * std::clamp(days, 1, 365)});
+        std::chrono::system_clock::now() + std::chrono::hours{24 * std::clamp(days, 1, 365)});
     return std::format("{:%Y-%m-%dT%H:%M:%SZ}", expiry);
 }
 
 std::string playlist_invite_link(std::string_view playlist_id, std::string_view code)
 {
-    return "https://tidal.com/playlist/" + std::string{playlist_id} + "/invite?code="
-           + std::string{code};
+    return "https://tidal.com/playlist/" + std::string{playlist_id} + "/invite?code=" + std::string{code};
 }
 
 std::string extract_invite_code(std::string_view text)
 {
-    const auto is_uuid_at = [&](std::size_t start)
-    {
+    const auto is_uuid_at = [&](std::size_t start) {
         if (start + 36 > text.size())
             return false;
         for (std::size_t offset = 0; offset < 36; ++offset) {
@@ -76,9 +74,7 @@ std::string extract_invite_code(std::string_view text)
             if (offset == 8 || offset == 13 || offset == 18 || offset == 23) {
                 if (character != '-')
                     return false;
-            } else if (!((character >= '0' && character <= '9')
-                         || (character >= 'a' && character <= 'f')
-                         || (character >= 'A' && character <= 'F'))) {
+            } else if (!((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f') || (character >= 'A' && character <= 'F'))) {
                 return false;
             }
         }
@@ -101,7 +97,7 @@ std::string extract_invite_code(std::string_view text)
         return last;
 
     std::size_t begin = 0;
-    std::size_t end   = text.size();
+    std::size_t end = text.size();
     while (begin < end && std::isspace(static_cast<unsigned char>(text[begin])))
         ++begin;
     while (end > begin && std::isspace(static_cast<unsigned char>(text[end - 1])))

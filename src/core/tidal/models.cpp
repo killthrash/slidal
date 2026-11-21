@@ -6,9 +6,11 @@
 #include <charconv>
 #include <utility>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-namespace {
+namespace
+{
 
 int numeric_id(std::string_view text)
 {
@@ -54,8 +56,8 @@ std::vector<TrackArtist> parse_artists(simdjson::dom::element resource,
 
     for (auto reference : *data) {
         const std::string type = json::str(reference, "type");
-        const std::string id   = json::str(reference, "id");
-        const auto artist      = resolve(included, type, id);
+        const std::string id = json::str(reference, "id");
+        const auto artist = resolve(included, type, id);
         if (!artist)
             continue;
 
@@ -72,12 +74,12 @@ std::vector<TrackArtist> parse_artists(simdjson::dom::element resource,
 MediaCard album_card(simdjson::dom::element resource, const IncludedMap &included)
 {
     MediaCard card;
-    card.id   = json::str(resource, "id");
+    card.id = json::str(resource, "id");
     card.kind = MediaCardKind::album;
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        card.title        = json::str(*attributes, "title");
-        card.album_type   = json::str(*attributes, "albumType");
+        card.title = json::str(*attributes, "title");
+        card.album_type = json::str(*attributes, "albumType");
         card.release_date = json::str(*attributes, "releaseDate");
     }
 
@@ -88,7 +90,7 @@ MediaCard album_card(simdjson::dom::element resource, const IncludedMap &include
         card.artist_names.push_back(artist.name);
     if (!artists.empty()) {
         card.artist_id = artists.front().id;
-        card.subtitle  = artists.front().name;
+        card.subtitle = artists.front().name;
     }
     if (card.subtitle.empty() && card.release_date.size() >= 4)
         card.subtitle = card.release_date.substr(0, 4);
@@ -101,7 +103,7 @@ MediaCard album_card(simdjson::dom::element resource, const IncludedMap &include
 MediaCard artist_card(simdjson::dom::element resource, const IncludedMap &included)
 {
     MediaCard card;
-    card.id   = json::str(resource, "id");
+    card.id = json::str(resource, "id");
     card.kind = MediaCardKind::artist;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "name");
@@ -115,7 +117,7 @@ MediaCard artist_card(simdjson::dom::element resource, const IncludedMap &includ
 MediaCard playlist_card(simdjson::dom::element resource, const IncludedMap &included)
 {
     MediaCard card;
-    card.id   = json::str(resource, "id");
+    card.id = json::str(resource, "id");
     card.kind = MediaCardKind::playlist;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "name");
@@ -129,7 +131,7 @@ MediaCard playlist_card(simdjson::dom::element resource, const IncludedMap &incl
 MediaCard video_card(simdjson::dom::element resource, const IncludedMap &included)
 {
     MediaCard card;
-    card.id   = json::str(resource, "id");
+    card.id = json::str(resource, "id");
     card.kind = MediaCardKind::video;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "title");
@@ -143,7 +145,7 @@ MediaCard video_card(simdjson::dom::element resource, const IncludedMap &include
 MediaCard track_card(simdjson::dom::element resource, const IncludedMap &included)
 {
     MediaCard card;
-    card.id   = json::str(resource, "id");
+    card.id = json::str(resource, "id");
     card.kind = MediaCardKind::track;
     if (const auto attributes = json::field(resource, "attributes"))
         card.title = json::str(*attributes, "title");
@@ -199,8 +201,8 @@ PlaylistCollaborator collaborator_from(simdjson::dom::element reference,
 }
 
 std::vector<PlaylistCollaborator> playlist_collaborators(simdjson::dom::element resource,
-                                                        const IncludedMap &included,
-                                                        bool &visible)
+                                                         const IncludedMap &included,
+                                                         bool &visible)
 {
     std::vector<PlaylistCollaborator> collaborators;
 
@@ -239,15 +241,15 @@ Playlist Playlist::from_v2(simdjson::dom::element resource, const IncludedMap &i
     playlist.id = json::str(resource, "id");
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        playlist.title             = json::str(*attributes, "name");
-        playlist.description       = json::str(*attributes, "description");
-        playlist.number_of_items   = static_cast<int>(json::integer(*attributes, "numberOfItems"));
+        playlist.title = json::str(*attributes, "name");
+        playlist.description = json::str(*attributes, "description");
+        playlist.number_of_items = static_cast<int>(json::integer(*attributes, "numberOfItems"));
         playlist.number_of_followers =
             static_cast<int>(json::integer(*attributes, "numberOfFollowers"));
-        playlist.bounded       = json::boolean(*attributes, "bounded");
-        playlist.access_type   = json::str(*attributes, "accessType");
+        playlist.bounded = json::boolean(*attributes, "bounded");
+        playlist.access_type = json::str(*attributes, "accessType");
         playlist.playlist_type = json::str(*attributes, "playlistType");
-        playlist.duration      = iso_duration_seconds(json::str(*attributes, "duration"));
+        playlist.duration = iso_duration_seconds(json::str(*attributes, "duration"));
         playlist.last_modified_at =
             iso_timestamp_seconds(json::str(*attributes, "lastModifiedAt"));
 
@@ -295,7 +297,7 @@ Folder Folder::from_v2(simdjson::dom::element resource, const IncludedMap &inclu
     Folder folder;
     folder.id = json::str(resource, "id");
     if (const auto attributes = json::field(resource, "attributes")) {
-        folder.name            = json::str(*attributes, "name");
+        folder.name = json::str(*attributes, "name");
         folder.number_of_items = static_cast<int>(json::integer(*attributes, "numberOfItems"));
         folder.last_modified_at =
             iso_timestamp_seconds(json::str(*attributes, "lastModifiedAt"));
@@ -306,24 +308,23 @@ Folder Folder::from_v2(simdjson::dom::element resource, const IncludedMap &inclu
 Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &included)
 {
     Track track;
-    track.id      = numeric_id(json::str(resource, "id"));
+    track.id = numeric_id(json::str(resource, "id"));
     track.artists = parse_artists(resource, included);
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        track.title       = json::str(*attributes, "title");
-        track.version     = json::str(*attributes, "version");
-        track.duration    = iso_duration_seconds(json::str(*attributes, "duration"));
+        track.title = json::str(*attributes, "title");
+        track.version = json::str(*attributes, "version");
+        track.duration = iso_duration_seconds(json::str(*attributes, "duration"));
         track.is_explicit = json::boolean(*attributes, "explicit");
 
         if (const auto tags = json::array(*attributes, "mediaTags"))
             for (auto entry : *tags)
-                if (std::string_view tag; entry.get_string().get(tag) == simdjson::SUCCESS
-                    && tag == "DOLBY_ATMOS") {
+                if (std::string_view tag; entry.get_string().get(tag) == simdjson::SUCCESS && tag == "DOLBY_ATMOS") {
                     track.is_dolby_atmos = true;
                     break;
                 }
 
-        track.isrc        = json::str(*attributes, "isrc");
+        track.isrc = json::str(*attributes, "isrc");
         track.is_uploaded = track.isrc.starts_with("UPL");
     }
 
@@ -344,13 +345,13 @@ Track Track::video_from_v2(simdjson::dom::element resource, const IncludedMap &i
 {
     Track track;
     track.is_video = true;
-    track.id       = numeric_id(json::str(resource, "id"));
-    track.artists  = parse_artists(resource, included);
+    track.id = numeric_id(json::str(resource, "id"));
+    track.artists = parse_artists(resource, included);
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        track.title       = json::str(*attributes, "title");
-        track.version     = json::str(*attributes, "version");
-        track.duration    = iso_duration_seconds(json::str(*attributes, "duration"));
+        track.title = json::str(*attributes, "title");
+        track.version = json::str(*attributes, "version");
+        track.duration = iso_duration_seconds(json::str(*attributes, "duration"));
         track.is_explicit = json::boolean(*attributes, "explicit");
     }
 
@@ -368,14 +369,14 @@ Album Album::from_v2(simdjson::dom::element resource, const IncludedMap &include
     album.id = json::str(resource, "id");
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        album.title             = json::str(*attributes, "title");
-        album.version           = json::str(*attributes, "version");
-        album.album_type        = json::str(*attributes, "albumType");
-        album.release_date      = json::str(*attributes, "releaseDate");
-        album.number_of_items   = static_cast<int>(json::integer(*attributes, "numberOfItems"));
+        album.title = json::str(*attributes, "title");
+        album.version = json::str(*attributes, "version");
+        album.album_type = json::str(*attributes, "albumType");
+        album.release_date = json::str(*attributes, "releaseDate");
+        album.number_of_items = static_cast<int>(json::integer(*attributes, "numberOfItems"));
         album.number_of_volumes = static_cast<int>(json::integer(*attributes, "numberOfVolumes", 1));
-        album.duration          = iso_duration_seconds(json::str(*attributes, "duration"));
-        album.is_explicit       = json::boolean(*attributes, "explicit");
+        album.duration = iso_duration_seconds(json::str(*attributes, "duration"));
+        album.is_explicit = json::boolean(*attributes, "explicit");
 
         if (const auto copyright = json::field(*attributes, "copyright"))
             album.copyright = json::str(*copyright, "text");
@@ -396,7 +397,7 @@ Artist Artist::from_v2(simdjson::dom::element resource, const IncludedMap &inclu
     artist.id = json::str(resource, "id");
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        artist.name               = json::str(*attributes, "name");
+        artist.name = json::str(*attributes, "name");
         artist.number_of_followers =
             static_cast<int>(json::integer(*attributes, "numberOfFollowers"));
     }
@@ -423,11 +424,11 @@ std::optional<LibrarySnapshot> parse_library(simdjson::dom::element root)
 
     for (auto entry : *data) {
         const std::string type = json::str(entry, "type");
-        const std::string id   = json::str(entry, "id");
+        const std::string id = json::str(entry, "id");
 
         if (type == "playlists") {
             const auto resource = resolve(included, type, id);
-            Playlist playlist   = Playlist::from_v2(resource ? *resource : entry, included);
+            Playlist playlist = Playlist::from_v2(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta"))
                 playlist.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
             if (playlist.playlist_type == "MIX")
@@ -471,16 +472,16 @@ std::optional<PlaylistItemsPage> parse_playlist_items(simdjson::dom::element roo
     if (const auto data = json::array(root, "data")) {
         for (auto entry : *data) {
             const std::string type = json::str(entry, "type");
-            const std::string id   = json::str(entry, "id");
-            const auto resource    = resolve(included, type, id);
+            const std::string id = json::str(entry, "id");
+            const auto resource = resolve(included, type, id);
             Track track =
                 type == "videos" ? Track::video_from_v2(resource ? *resource : entry, included)
                                  : Track::from_v2(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta")) {
-                track.added_at     = iso_timestamp_seconds(json::str(*meta, "addedAt"));
-                track.item_id      = json::str(*meta, "itemId");
+                track.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
+                track.item_id = json::str(*meta, "itemId");
                 track.track_number = static_cast<int>(json::integer(*meta, "trackNumber"));
-                track.disc_number  = static_cast<int>(json::integer(*meta, "volumeNumber", 1));
+                track.disc_number = static_cast<int>(json::integer(*meta, "volumeNumber", 1));
             }
             page.tracks.push_back(std::move(track));
         }
@@ -600,10 +601,10 @@ std::optional<PlaylistShare> parse_playlist_share(simdjson::dom::element root)
         return std::nullopt;
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        share.code         = json::str(*attributes, "code");
-        share.role         = json::str(*attributes, "role");
-        share.created_at   = iso_timestamp_seconds(json::str(*attributes, "createdAt"));
-        share.expires_at   = iso_timestamp_seconds(json::str(*attributes, "expiresAt"));
+        share.code = json::str(*attributes, "code");
+        share.role = json::str(*attributes, "role");
+        share.created_at = iso_timestamp_seconds(json::str(*attributes, "createdAt"));
+        share.expires_at = iso_timestamp_seconds(json::str(*attributes, "expiresAt"));
         if (json::field(*attributes, "maxUses"))
             share.max_uses = static_cast<int>(json::integer(*attributes, "maxUses"));
         if (json::field(*attributes, "useCount"))
@@ -653,7 +654,7 @@ std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
 
     const IncludedMap included = build_included_map(root);
     AlbumDetail detail;
-    detail.album   = Album::from_v2(*data, included);
+    detail.album = Album::from_v2(*data, included);
     detail.artists = parse_artists(*data, included);
 
     if (const auto provider = relationship_first(*data, "providers", included)) {
@@ -682,11 +683,11 @@ std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
         Track track = Track::from_v2(*resource, included);
         if (const auto meta = json::field(entry, "meta")) {
             track.track_number = static_cast<int>(json::integer(*meta, "trackNumber"));
-            track.disc_number  = static_cast<int>(json::integer(*meta, "volumeNumber", 1));
+            track.disc_number = static_cast<int>(json::integer(*meta, "volumeNumber", 1));
         }
         if (track.disc_number != current_disc) {
             track.disc_start = true;
-            current_disc     = track.disc_number;
+            current_disc = track.disc_number;
         }
         detail.tracks.push_back(std::move(track));
     }
@@ -705,7 +706,7 @@ std::optional<AlbumDetail> parse_album_detail(simdjson::dom::element root)
 
 std::string format_biography(std::string_view text, bool markdown)
 {
-    constexpr std::string_view open_tag  = "[wimpLink";
+    constexpr std::string_view open_tag = "[wimpLink";
     constexpr std::string_view close_tag = "[/wimpLink]";
 
     std::string out;
@@ -717,8 +718,13 @@ std::string format_biography(std::string_view text, bool markdown)
             char value;
         };
         static constexpr Entity entities[] = {
-            {"&amp;", '&'},  {"&lt;", '<'},  {"&gt;", '>'},   {"&quot;", '"'},
-            {"&apos;", '\''}, {"&#39;", '\''}, {"&nbsp;", ' '},
+            {"&amp;", '&'},
+            {"&lt;", '<'},
+            {"&gt;", '>'},
+            {"&quot;", '"'},
+            {"&apos;", '\''},
+            {"&#39;", '\''},
+            {"&nbsp;", ' '},
         };
         for (const auto &entity : entities) {
             if (text.compare(i, entity.name.size(), entity.name) == 0)
@@ -730,13 +736,13 @@ std::string format_biography(std::string_view text, bool markdown)
     for (std::size_t i = 0; i < text.size();) {
         if (text.compare(i, open_tag.size(), open_tag) == 0) {
             const std::size_t attrs_start = i + open_tag.size();
-            const std::size_t attrs_end   = text.find(']', attrs_start);
+            const std::size_t attrs_end = text.find(']', attrs_start);
             const std::size_t label_start = attrs_end == std::string_view::npos
                                                 ? std::string_view::npos
                                                 : attrs_end + 1;
-            const std::size_t label_end   = label_start == std::string_view::npos
-                                                ? std::string_view::npos
-                                                : text.find(close_tag, label_start);
+            const std::size_t label_end = label_start == std::string_view::npos
+                                              ? std::string_view::npos
+                                              : text.find(close_tag, label_start);
             if (label_end == std::string_view::npos) {
                 i = text.size();
                 break;
@@ -764,7 +770,7 @@ std::string format_biography(std::string_view text, bool markdown)
                 if (value_end == std::string_view::npos)
                     continue;
                 kind = key;
-                id   = attrs.substr(value_start + 1, value_end - value_start - 1);
+                id = attrs.substr(value_start + 1, value_end - value_start - 1);
                 break;
             }
 
@@ -824,7 +830,7 @@ std::optional<ArtistDetail> parse_artist_detail(simdjson::dom::element root)
     if (const auto biography = relationship_first(*data, "biography", included)) {
         if (const auto attributes = json::field(*biography, "attributes")) {
             const std::string raw = json::str(*attributes, "text");
-            detail.biography         = format_biography(raw, true);
+            detail.biography = format_biography(raw, true);
             detail.biography_preview = format_biography(raw, false);
         }
     }
@@ -844,13 +850,13 @@ std::optional<MediaCardPage> parse_artist_albums_page(simdjson::dom::element roo
     if (!root.is_object())
         return std::nullopt;
     MediaCardPage page;
-    page.cards       = relationship_cards(root, "albums", &album_card);
+    page.cards = relationship_cards(root, "albums", &album_card);
     page.next_cursor = next_page_cursor(root);
     return page;
 }
 
 static std::optional<MediaCardPage> parse_collection_cards(simdjson::dom::element root,
-                                                          CardFactory make_card)
+                                                           CardFactory make_card)
 {
     if (!root.is_object())
         return std::nullopt;
@@ -861,7 +867,7 @@ static std::optional<MediaCardPage> parse_collection_cards(simdjson::dom::elemen
         page.cards.reserve((*data).size());
         for (auto entry : *data) {
             const auto resource = resolve(included, json::str(entry, "type"), json::str(entry, "id"));
-            MediaCard card     = make_card(resource ? *resource : entry, included);
+            MediaCard card = make_card(resource ? *resource : entry, included);
             if (const auto meta = json::field(entry, "meta"))
                 card.added_at = iso_timestamp_seconds(json::str(*meta, "addedAt"));
             page.cards.push_back(std::move(card));
@@ -967,7 +973,7 @@ std::optional<SearchSuggestions> parse_search_suggestions(simdjson::dom::element
 
     for (auto reference : *references) {
         const std::string type = json::str(reference, "type");
-        const auto hit         = resolve(included, type, json::str(reference, "id"));
+        const auto hit = resolve(included, type, json::str(reference, "id"));
         if (!hit)
             continue;
         if (type == "albums")
@@ -1039,15 +1045,15 @@ std::optional<SearchResults> parse_search_results(simdjson::dom::element root)
         }
     }
 
-    result.albums    = collect("albums", &album_card);
-    result.artists   = collect("artists", &artist_card);
+    result.albums = collect("albums", &album_card);
+    result.artists = collect("artists", &artist_card);
     result.playlists = collect("playlists", &playlist_card);
-    result.videos    = collect("videos", &video_card);
+    result.videos = collect("videos", &video_card);
 
     if (const auto entries = references("topHits")) {
         for (auto reference : *entries) {
             const std::string type = json::str(reference, "type");
-            CardFactory make       = nullptr;
+            CardFactory make = nullptr;
             if (type == "albums")
                 make = &album_card;
             else if (type == "artists")
@@ -1067,7 +1073,8 @@ std::optional<SearchResults> parse_search_results(simdjson::dom::element root)
     return result;
 }
 
-namespace {
+namespace
+{
 
 DynamicLayout module_layout(std::string_view preview_layout)
 {
@@ -1085,13 +1092,13 @@ DynamicItem module_item(simdjson::dom::element reference, const IncludedMap &inc
     DynamicItem item;
 
     const std::string type = json::str(reference, "type");
-    const auto resource    = resolve(included, type, json::str(reference, "id"));
+    const auto resource = resolve(included, type, json::str(reference, "id"));
     if (!resource)
         return item;
 
     if (type == "tracks") {
         item.is_track = true;
-        item.track    = Track::from_v2(*resource, included);
+        item.track = Track::from_v2(*resource, included);
         return item;
     }
 
@@ -1113,7 +1120,7 @@ DynamicModule module_from(simdjson::dom::element resource, const IncludedMap &in
     module.id = json::str(resource, "id");
 
     if (const auto attributes = json::field(resource, "attributes")) {
-        module.title  = json::str(*attributes, "title");
+        module.title = json::str(*attributes, "title");
         module.layout = module_layout(json::str(*attributes, "previewLayout"));
     }
 
@@ -1309,7 +1316,7 @@ std::optional<ArtworkStatus> parse_artwork_status(simdjson::dom::element root)
         return std::nullopt;
 
     ArtworkStatus result;
-    result.technical  = json::str(*status, "technicalFileStatus");
+    result.technical = json::str(*status, "technicalFileStatus");
     result.moderation = json::str(*status, "moderationFileStatus");
     return result;
 }

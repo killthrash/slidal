@@ -12,12 +12,18 @@
 #include <unordered_set>
 #include <utility>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-enum class fav_kind { track, video, album, artist, playlist };
+enum class fav_kind { track,
+                      video,
+                      album,
+                      artist,
+                      playlist };
 
-class FavoritesService {
-public:
+class FavoritesService
+{
+  public:
     using ChangeListener = std::function<void(fav_kind kind, const std::string &id, bool favorite)>;
     using HydratedListener = std::function<void(fav_kind kind)>;
     using HydrateFailureListener = std::function<void(const Error &)>;
@@ -37,7 +43,7 @@ public:
 
     void toggle(fav_kind kind, std::string id, DoneListener on_done = {});
 
-private:
+  private:
     struct IdHash {
         using is_transparent = void;
 
@@ -54,7 +60,10 @@ private:
         std::string next_cursor;
     };
 
-    enum class LoadState { idle, loading, ready, failed };
+    enum class LoadState { idle,
+                           loading,
+                           ready,
+                           failed };
 
     struct KindState {
         Ids ids;
@@ -65,7 +74,7 @@ private:
     [[nodiscard]] const KindState &state(fav_kind kind) const;
     void pump();
     [[nodiscard]] static std::optional<IdsPage> parse_ids_page(simdjson::dom::element root,
-                                                              fav_kind kind);
+                                                               fav_kind kind);
 
     TidalClient &client_;
     std::array<KindState, 5> kinds_;

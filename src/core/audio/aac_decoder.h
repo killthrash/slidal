@@ -9,10 +9,12 @@
 
 struct faad_decoder;
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class AacDecoder {
-public:
+class AacDecoder
+{
+  public:
     AacDecoder() = default;
     ~AacDecoder();
     AacDecoder(const AacDecoder &) = delete;
@@ -27,7 +29,7 @@ public:
     [[nodiscard]] bool failed() const { return failed_; }
     [[nodiscard]] const std::string &error() const { return error_; }
 
-private:
+  private:
     [[nodiscard]] bool fail(std::string message);
 
     faad_decoder *decoder_{nullptr};

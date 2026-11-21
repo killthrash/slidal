@@ -7,7 +7,8 @@
 #include <memory>
 #include <span>
 
-namespace slidal {
+namespace slidal
+{
 
 class CoverLoader;
 

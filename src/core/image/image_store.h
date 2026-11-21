@@ -13,7 +13,8 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
 inline constexpr unsigned k_image_workers = 4;
 
@@ -26,8 +27,9 @@ struct CoverCacheSummary {
 
 [[nodiscard]] CoverCacheSummary clear_cover_cache();
 
-class ImageStore {
-public:
+class ImageStore
+{
+  public:
     explicit ImageStore(Dispatcher dispatch, unsigned workers = k_image_workers);
     ~ImageStore();
 
@@ -36,7 +38,7 @@ public:
 
     void request(std::string url, std::function<void(std::string)> on_ready);
 
-private:
+  private:
     void run();
     [[nodiscard]] std::filesystem::path path_for(std::string_view url) const;
 

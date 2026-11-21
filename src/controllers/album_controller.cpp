@@ -15,12 +15,14 @@
 #include <unordered_set>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr int k_album_cover_size = 640;
-constexpr std::size_t k_shelf_cap       = 25;
+constexpr std::size_t k_shelf_cap = 25;
 constexpr std::size_t k_album_pages_cap = 10;
 
 std::string normalized(std::string text)
@@ -61,9 +63,9 @@ std::string unreleased_label(const std::string &release_date)
 {
     if (release_date.size() != 10)
         return {};
-    int year  = 0;
+    int year = 0;
     int month = 0;
-    int day   = 0;
+    int day = 0;
     if (std::sscanf(release_date.c_str(), "%d-%d-%d", &year, &month, &day) != 3)
         return {};
     const std::chrono::year_month_day released{
@@ -104,14 +106,12 @@ void AlbumController::open(std::string_view album_id)
 
     client_.get_json<tidal::AlbumDetail>(
         tidal::routes::album(album_id), std::move(params), tidal::parse_album_detail,
-        [this, generation](tidal::AlbumDetail detail)
-        {
+        [this, generation](tidal::AlbumDetail detail) {
             if (generation != generation_)
                 return;
             apply_detail(std::move(detail), generation);
         },
-        [this, generation](tidal::Error error)
-        {
+        [this, generation](tidal::Error error) {
             if (generation != generation_)
                 return;
             auto &view = window_->global<AlbumView>();
@@ -171,8 +171,7 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
     view.set_cover(covers_.get(url));
     if (!url.empty() && covers_.get(url).size().width == 0) {
         covers_.when_ready(url,
-                           [this, generation](slint::Image image)
-                           {
+                           [this, generation](slint::Image image) {
                                if (generation == generation_)
                                    window_->global<AlbumView>().set_cover(std::move(image));
                            });
@@ -190,7 +189,7 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
 
     if (!detail.next_cursor.empty()) {
         const std::string album_id = detail.album.id;
-        std::string cursor         = std::move(detail.next_cursor);
+        std::string cursor = std::move(detail.next_cursor);
         fetch_tracks_page(album_id, generation, std::move(cursor), std::move(songs_model));
     }
 
@@ -214,8 +213,7 @@ void AlbumController::fetch_tracks_page(const std::string &album_id, std::uint64
 
     client_.get_json<tidal::PlaylistItemsPage>(
         tidal::routes::album_items(album_id), std::move(params), tidal::parse_playlist_items,
-        [this, album_id, generation, model](tidal::PlaylistItemsPage page)
-        {
+        [this, album_id, generation, model](tidal::PlaylistItemsPage page) {
             if (generation != generation_)
                 return;
 
@@ -228,7 +226,7 @@ void AlbumController::fetch_tracks_page(const std::string &album_id, std::uint64
                 Song song = to_song(track, favorites_.is_favorite(tidal::fav_kind::track,
                                                                   std::to_string(track.id)));
                 song.track.disc_start = track.disc_number != current_disc;
-                current_disc          = track.disc_number;
+                current_disc = track.disc_number;
                 model->push_back(std::move(song));
             }
 
@@ -246,16 +244,14 @@ void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album 
             tidal::routes::album_similar(album.id),
             {{"include", "similarAlbums.coverArt,similarAlbums.artists"}},
             tidal::parse_similar_albums,
-            [this, generation](std::vector<tidal::MediaCard> cards)
-            {
+            [this, generation](std::vector<tidal::MediaCard> cards) {
                 if (generation != generation_)
                     return;
                 auto &view = window_->global<AlbumView>();
                 view.set_related_albums(build_cards(cards, generation));
                 view.set_related_albums_loading(false);
             },
-            [this, generation](tidal::Error)
-            {
+            [this, generation](tidal::Error) {
                 if (generation != generation_)
                     return;
                 window_->global<AlbumView>().set_related_albums_loading(false);
@@ -278,25 +274,23 @@ void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album 
     client_.get_json<std::vector<tidal::MediaCard>>(
         tidal::routes::artist_similar(artist_id), {{"include", "similarArtists.profileArt"}},
         tidal::parse_similar_artists,
-        [this, generation](std::vector<tidal::MediaCard> cards)
-        {
+        [this, generation](std::vector<tidal::MediaCard> cards) {
             if (generation != generation_)
                 return;
             auto &view = window_->global<AlbumView>();
             view.set_related_artists(build_cards(cards, generation));
             view.set_related_artists_loading(false);
         },
-        [this, generation](tidal::Error)
-        {
+        [this, generation](tidal::Error) {
             if (generation != generation_)
                 return;
             window_->global<AlbumView>().set_related_artists_loading(false);
         });
 
-    const std::string album_id    = album.id;
-    const std::string query       = title_base_raw(album.title);
+    const std::string album_id = album.id;
+    const std::string query = title_base_raw(album.title);
     const std::string wanted_base = title_base(album.title);
-    const int primary_artist      = artists.front().id;
+    const int primary_artist = artists.front().id;
 
     tidal::Params search = {
         {"filter[query]", query.empty() ? album.title : query},
@@ -305,8 +299,7 @@ void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album 
 
     client_.get_json<std::vector<tidal::MediaCard>>(
         tidal::routes::search_results(), std::move(search), tidal::parse_search_albums,
-        [this, generation, album_id, wanted_base, primary_artist](std::vector<tidal::MediaCard> cards)
-        {
+        [this, generation, album_id, wanted_base, primary_artist](std::vector<tidal::MediaCard> cards) {
             if (generation != generation_)
                 return;
 
@@ -324,8 +317,7 @@ void AlbumController::load_shelves(std::uint64_t generation, const tidal::Album 
             view.set_other_versions(build_cards(versions, generation));
             view.set_versions_loading(false);
         },
-        [this, generation](tidal::Error)
-        {
+        [this, generation](tidal::Error) {
             if (generation != generation_)
                 return;
             window_->global<AlbumView>().set_versions_loading(false);
@@ -342,8 +334,7 @@ void AlbumController::load_more_albums(const std::string &artist_id, std::uint64
 
     client_.get_json<tidal::MediaCardPage>(
         tidal::routes::artist_albums(artist_id), std::move(params), tidal::parse_artist_albums_page,
-        [this, artist_id, generation, page, accumulated](tidal::MediaCardPage result)
-        {
+        [this, artist_id, generation, page, accumulated](tidal::MediaCardPage result) {
             if (generation != generation_)
                 return;
 
@@ -359,8 +350,7 @@ void AlbumController::load_more_albums(const std::string &artist_id, std::uint64
 
             apply_more_albums(std::move(*accumulated), generation);
         },
-        [this, generation, accumulated](tidal::Error)
-        {
+        [this, generation, accumulated](tidal::Error) {
             if (generation != generation_)
                 return;
             apply_more_albums(std::move(*accumulated), generation);

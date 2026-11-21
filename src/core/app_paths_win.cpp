@@ -5,9 +5,11 @@
 
 #include <filesystem>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr std::string_view k_app_dir = "slidal";
 
@@ -19,14 +21,23 @@ std::filesystem::path app_dir()
         CoTaskMemFree(path);
         return result / k_app_dir;
     }
-    
+
     return std::filesystem::temp_directory_path() / k_app_dir;
 }
 
 } // namespace
 
-std::filesystem::path covers_dir()    { return app_dir() / "covers"; }
-std::filesystem::path settings_file() { return app_dir() / "settings.json"; }
-std::filesystem::path recent_searches_file() { return app_dir() / "recent_searches.json"; }
+std::filesystem::path covers_dir()
+{
+    return app_dir() / "covers";
+}
+std::filesystem::path settings_file()
+{
+    return app_dir() / "settings.json";
+}
+std::filesystem::path recent_searches_file()
+{
+    return app_dir() / "recent_searches.json";
+}
 
 } // namespace slidal

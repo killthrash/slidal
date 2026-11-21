@@ -90,6 +90,8 @@ Most of the code was written with AI. I used AI to draft implementations and the
 
 - [Slint](https://slint.dev) - declarative UI toolkit (GPL-3.0)
 - [miniaudio](https://miniaud.io) and [dr_libs](https://github.com/mackron/dr_libs) - audio playback and FLAC decoding (public domain / MIT-0), vendored in `third_party/`
+- [Bento4](https://github.com/axiomatic-systems/Bento4) - fragmented MP4 demuxing (GPL-2.0-or-later)
+- [FAAD](https://github.com/FreewareAdvancedAudio/faac) - AAC decoding (LGPL-2.1-or-later), vendored in `third_party/faad/`
 - [date](https://github.com/HowardHinnant/date) - ISO timestamp parsing (MIT), vendored as `third_party/date.h`
 - [cpr](https://github.com/libcpr/cpr) and [curl](https://curl.se) - HTTP client (MIT / curl)
 - [simdjson](https://simdjson.org) - JSON parsing (Apache-2.0)

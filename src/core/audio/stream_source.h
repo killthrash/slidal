@@ -10,10 +10,12 @@
 #include <thread>
 #include <vector>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class HttpStream {
-public:
+class HttpStream
+{
+  public:
     HttpStream(std::string url, std::array<unsigned char, 16> key, std::array<unsigned char, 16> iv,
                bool encrypted);
     ~HttpStream();
@@ -32,7 +34,7 @@ public:
     std::size_t read_at(std::uint64_t offset, unsigned char *destination, std::size_t bytes);
     void reposition(std::uint64_t offset);
 
-private:
+  private:
     struct Decryptor;
 
     void run();

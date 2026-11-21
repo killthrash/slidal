@@ -10,12 +10,14 @@
 #include <string>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr std::string_view k_free_page_type = "HOME_FREE";
-constexpr int k_row_cover_size              = 80;
+constexpr int k_row_cover_size = 80;
 
 // Keep the page include free of modules.items.albums: hydrating album resources
 // costs ~600ms of server time per request. Track covers arrive via per-module
@@ -36,7 +38,9 @@ tidal::Params device_params()
     };
 }
 
-enum class CoverTarget { card, entry, track };
+enum class CoverTarget { card,
+                         entry,
+                         track };
 
 struct PendingCover {
     std::size_t module{0};
@@ -87,20 +91,20 @@ void patch_cover(slint::VectorModel<HomeModuleRef> &model, const PendingCover &t
         if (!cards || task.index >= cards->row_count())
             return;
         MediaCardRef card = cards->row_data(task.index).value();
-        card.cover        = std::move(image);
+        card.cover = std::move(image);
         cards->set_row_data(task.index, card);
     } else if (task.target == CoverTarget::entry) {
         auto entries = std::static_pointer_cast<slint::VectorModel<HomeRowRef>>(module.rows);
         if (!entries || task.index >= entries->row_count())
             return;
         HomeRowRef entry = entries->row_data(task.index).value();
-        entry.cover       = std::move(image);
+        entry.cover = std::move(image);
         entries->set_row_data(task.index, entry);
     } else {
         auto tracks = std::static_pointer_cast<slint::VectorModel<Song>>(module.tracks);
         if (!tracks || task.index >= tracks->row_count())
             return;
-        Song song  = tracks->row_data(task.index).value();
+        Song song = tracks->row_data(task.index).value();
         song.cover = std::move(image);
         tracks->set_row_data(task.index, song);
     }
@@ -124,10 +128,10 @@ void DynamicFeedLoader::load(ModulesReady on_ready, Failed on_error)
         return;
     }
 
-    auto load  = std::make_shared<Load>();
+    auto load = std::make_shared<Load>();
     load->generation = ++generation_;
-    load->on_ready   = std::move(on_ready);
-    load->on_error   = std::move(on_error);
+    load->on_ready = std::move(on_ready);
+    load->on_error = std::move(on_error);
 
     fetch_page(load);
 }
@@ -148,15 +152,13 @@ void DynamicFeedLoader::fetch_page(const std::shared_ptr<Load> &load)
 
     client_.get_json<tidal::DynamicPage>(
         tidal::routes::dynamic_pages(), std::move(params), tidal::parse_dynamic_page,
-        [this, load](tidal::DynamicPage page)
-        {
+        [this, load](tidal::DynamicPage page) {
             if (load->generation != generation_)
                 return;
             load->modules = std::move(page.modules);
             fetch_missing_items(load);
         },
-        [this, load](tidal::Error error)
-        {
+        [this, load](tidal::Error error) {
             if (load->generation != generation_)
                 return;
             load->on_error(message_or(std::move(error), "Could not load home"));
@@ -167,8 +169,7 @@ void DynamicFeedLoader::fetch_missing_items(const std::shared_ptr<Load> &load)
 {
     std::vector<std::string> missing;
     for (const auto &module : load->modules) {
-        const bool rendered = module.layout == tidal::DynamicLayout::grid
-            || module.layout == tidal::DynamicLayout::list;
+        const bool rendered = module.layout == tidal::DynamicLayout::grid || module.layout == tidal::DynamicLayout::list;
         const bool has_tracks =
             std::any_of(module.items.begin(), module.items.end(),
                         [](const tidal::DynamicItem &item) { return item.is_track; });
@@ -191,8 +192,7 @@ void DynamicFeedLoader::fetch_missing_items(const std::shared_ptr<Load> &load)
         client_.get_json<tidal::DynamicModule>(
             tidal::routes::dynamic_module(module_id), std::move(params),
             tidal::parse_dynamic_module,
-            [this, load, module_id](tidal::DynamicModule module)
-            {
+            [this, load, module_id](tidal::DynamicModule module) {
                 if (load->generation != generation_)
                     return;
                 for (auto &existing : load->modules) {
@@ -201,8 +201,7 @@ void DynamicFeedLoader::fetch_missing_items(const std::shared_ptr<Load> &load)
                 }
                 settle(load);
             },
-            [this, load](tidal::Error)
-            {
+            [this, load](tidal::Error) {
                 if (load->generation != generation_)
                     return;
                 settle(load);
@@ -250,13 +249,13 @@ DynamicFeedLoader::build_modules(const Load &load)
         for (const auto &item : module.items) {
             if (item.is_track) {
                 HomeRowRef entry;
-                entry.kind        = MediaKind::Track;
-                entry.id          = slint::SharedString{std::to_string(item.track.id)};
-                entry.title       = slint::SharedString{track_title(item.track)};
-                entry.subtitle    = slint::SharedString{joined_artists(item.track.artists)};
-                entry.duration    = item.track.duration;
+                entry.kind = MediaKind::Track;
+                entry.id = slint::SharedString{std::to_string(item.track.id)};
+                entry.title = slint::SharedString{track_title(item.track)};
+                entry.subtitle = slint::SharedString{joined_artists(item.track.artists)};
+                entry.duration = item.track.duration;
                 entry.track_index = static_cast<int>(tracks.size());
-                entry.song        = to_song(item.track);
+                entry.song = to_song(item.track);
 
                 const std::string url = tidal::cover_url(item.track.cover, k_row_cover_size);
                 local_pending.push_back({0, entries.size(), CoverTarget::entry, url});
@@ -269,11 +268,11 @@ DynamicFeedLoader::build_modules(const Load &load)
 
             if (as_list) {
                 HomeRowRef entry;
-                entry.kind        = to_media_kind(item.card.kind);
-                entry.id          = slint::SharedString{item.card.id};
-                entry.title       = slint::SharedString{item.card.title};
-                entry.subtitle    = slint::SharedString{item.card.subtitle};
-                entry.duration    = 0;
+                entry.kind = to_media_kind(item.card.kind);
+                entry.id = slint::SharedString{item.card.id};
+                entry.title = slint::SharedString{item.card.title};
+                entry.subtitle = slint::SharedString{item.card.subtitle};
+                entry.duration = 0;
                 entry.track_index = 0;
 
                 local_pending.push_back({0, entries.size(), CoverTarget::entry,
@@ -295,10 +294,10 @@ DynamicFeedLoader::build_modules(const Load &load)
             pending.push_back({module_index, cover.index, cover.target, std::move(cover.url)});
 
         HomeModuleRef row;
-        row.title  = slint::SharedString{module.title};
+        row.title = slint::SharedString{module.title};
         row.layout = as_list ? ModuleLayout::List : ModuleLayout::Grid;
-        row.cards  = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(cards));
-        row.rows   = std::make_shared<slint::VectorModel<HomeRowRef>>(std::move(entries));
+        row.cards = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(cards));
+        row.rows = std::make_shared<slint::VectorModel<HomeRowRef>>(std::move(entries));
         row.tracks = std::make_shared<slint::VectorModel<Song>>(std::move(tracks));
         published.push_back(std::move(row));
     }
@@ -315,8 +314,7 @@ DynamicFeedLoader::build_modules(const Load &load)
         }
 
         covers_.when_ready(cover.url,
-                           [this, model, cover, generation = load.generation](slint::Image image)
-                           {
+                           [this, model, cover, generation = load.generation](slint::Image image) {
                                if (generation != generation_)
                                    return;
                                patch_cover(*model, cover, std::move(image));

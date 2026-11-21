@@ -1,0 +1,36 @@
+name: Bug report
+description: Report a crash or something that behaves incorrectly in Slidal.
+body:
+  - type: input
+    id: slidal-version
+    attributes:
+      label: Slidal version
+      placeholder: Release version or commit hash
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Share your operating system and any setup details relevant to the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Describe what happened and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that trigger the issue and say how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Logs or screenshots
+      description: If available, attach relevant logs or screenshots with account details and tokens removed.

@@ -6,16 +6,18 @@
 
 #include <chrono>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-namespace {
+namespace
+{
 
 constexpr std::string_view k_package = "slidal";
 constexpr std::string_view k_service = "slidal";
-constexpr std::string_view k_key     = "refresh_token";
+constexpr std::string_view k_key = "refresh_token";
 
 constexpr std::int64_t k_default_lifetime = 14400;
-constexpr std::int64_t k_expiry_slack     = 300;
+constexpr std::int64_t k_expiry_slack = 300;
 
 std::int64_t now_seconds()
 {

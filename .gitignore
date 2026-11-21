@@ -11,6 +11,8 @@ compile_commands.json
 
 tidal-api-oas.json
 AGENTS.md
+DESIGN.md
+ROADMAP.md
 
 CMakePresets.json
 

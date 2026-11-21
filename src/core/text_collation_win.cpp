@@ -4,9 +4,11 @@
 
 #include <string>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 std::wstring widen(std::string_view text)
 {
@@ -40,7 +42,7 @@ TextCollator::~TextCollator() = default;
 
 int TextCollator::compare(std::string_view lhs, std::string_view rhs) const
 {
-    const std::wstring left  = widen(lhs);
+    const std::wstring left = widen(lhs);
     const std::wstring right = widen(rhs);
 
     const int result = CompareStringEx(impl_->locale.empty() ? LOCALE_NAME_USER_DEFAULT

@@ -15,14 +15,16 @@
 #include <utility>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
 class CoverLoader;
 class LibraryController;
 class LibraryPagesController;
 
-class PlaylistController {
-public:
+class PlaylistController
+{
+  public:
     PlaylistController(tidal::TidalClient &client, slint::ComponentHandle<AppWindow> window,
                        LibraryController &library, LibraryPagesController &library_pages,
                        CoverLoader &covers);
@@ -38,7 +40,7 @@ public:
     void remove_track(int track_id, std::string item_id);
     void handle_confirm();
 
-private:
+  private:
     using ItemRefs = std::vector<std::pair<std::string, bool>>;
 
     void open_radio_copy_picker();

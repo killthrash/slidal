@@ -2,7 +2,8 @@
 
 #include <string_view>
 
-namespace slidal {
+namespace slidal
+{
 
 [[nodiscard]] bool copy_text_to_clipboard(void *native_window, std::string_view text);
 

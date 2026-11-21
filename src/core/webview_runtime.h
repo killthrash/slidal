@@ -3,7 +3,8 @@
 #include <optional>
 #include <string>
 
-namespace slidal::webview {
+namespace slidal::webview
+{
 
 std::optional<std::string> runtime_version();
 

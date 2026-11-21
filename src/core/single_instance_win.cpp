@@ -6,8 +6,10 @@
 #include <thread>
 #include <utility>
 
-namespace slidal::single_instance {
-namespace {
+namespace slidal::single_instance
+{
+namespace
+{
 
 constexpr int k_connect_attempts = 50;
 constexpr DWORD k_connect_retry_ms = 20;
@@ -56,8 +58,7 @@ void raise_native_window(void *native_window)
     // foreground thread's input queue makes SetForegroundWindow stick.
     const DWORD foreground_thread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
     const DWORD current_thread = GetCurrentThreadId();
-    const bool attached = foreground_thread && foreground_thread != current_thread
-                          && AttachThreadInput(current_thread, foreground_thread, TRUE);
+    const bool attached = foreground_thread && foreground_thread != current_thread && AttachThreadInput(current_thread, foreground_thread, TRUE);
     BringWindowToTop(hwnd);
     SetForegroundWindow(hwnd);
     if (attached)
@@ -76,10 +77,8 @@ Guard::Guard(std::vector<std::string> args, RemoteArgsHandler on_remote_args)
 {
     const std::wstring name = pipe_name();
     const HANDLE pipe = CreateNamedPipeW(name.c_str(),
-                                         PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE
-                                             | FILE_FLAG_OVERLAPPED,
-                                         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT
-                                             | PIPE_REJECT_REMOTE_CLIENTS,
+                                         PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE | FILE_FLAG_OVERLAPPED,
+                                         PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
                                          1,
                                          4096,
                                          4096,
@@ -99,13 +98,11 @@ Guard::Guard(std::vector<std::string> args, RemoteArgsHandler on_remote_args)
         return;
 
     impl_->listener = std::thread(
-        [impl = impl_.get(), handler = std::move(on_remote_args)]
-        {
+        [impl = impl_.get(), handler = std::move(on_remote_args)] {
             for (;;) {
                 impl->ov = {};
                 impl->ov.hEvent = impl->io_event;
-                if (!ConnectNamedPipe(impl->pipe, &impl->ov)
-                    && GetLastError() == ERROR_IO_PENDING) {
+                if (!ConnectNamedPipe(impl->pipe, &impl->ov) && GetLastError() == ERROR_IO_PENDING) {
                     const HANDLE waits[] = {impl->io_event, impl->stop};
                     if (WaitForMultipleObjects(2, waits, FALSE, INFINITE) != WAIT_OBJECT_0)
                         return;

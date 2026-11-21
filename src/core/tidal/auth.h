@@ -5,7 +5,8 @@
 #include <string>
 #include <string_view>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 struct Session {
     std::string verifier;
@@ -38,7 +39,10 @@ struct Tokens {
                                                   std::string_view redirect_uri,
                                                   std::string_view scope);
 
-enum class TokenRequestStatus { ok, revoked, transport, failed };
+enum class TokenRequestStatus { ok,
+                                revoked,
+                                transport,
+                                failed };
 
 struct TokenRefreshResult {
     std::optional<Tokens> tokens;

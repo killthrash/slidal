@@ -1,6 +1,7 @@
 #include "url_policy.h"
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 bool is_trusted_tidal_url(const ada::url_aggregator &url)
 {
@@ -27,9 +28,7 @@ std::optional<std::string> resolve_media_url(std::string_view base, std::string_
 
 bool same_origin_path(const ada::url_aggregator &a, const ada::url_aggregator &b)
 {
-    return a.get_protocol() == b.get_protocol()
-        && a.get_hostname() == b.get_hostname()
-        && a.get_pathname() == b.get_pathname();
+    return a.get_protocol() == b.get_protocol() && a.get_hostname() == b.get_hostname() && a.get_pathname() == b.get_pathname();
 }
 
 } // namespace slidal::tidal

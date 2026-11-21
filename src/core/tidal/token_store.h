@@ -7,13 +7,20 @@
 #include <mutex>
 #include <string>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-enum class KeychainResult { ok, empty, loaded, error };
-enum class RefreshResult { ok, revoked, failed };
+enum class KeychainResult { ok,
+                            empty,
+                            loaded,
+                            error };
+enum class RefreshResult { ok,
+                           revoked,
+                           failed };
 
-class TokenStore {
-public:
+class TokenStore
+{
+  public:
     [[nodiscard]] KeychainResult load();
     void store(const Tokens &tokens);
     void clear();
@@ -25,7 +32,7 @@ public:
 
     void set_on_keychain_error(std::function<void(std::string)> on_error);
 
-private:
+  private:
     bool store_locked(const Tokens &tokens);
     void report_keychain_error(std::string message);
 

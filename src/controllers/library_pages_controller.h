@@ -20,13 +20,20 @@
 #include <unordered_set>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
 class LibraryController;
 
-class LibraryPagesController {
-public:
-    enum class ViewKind : std::size_t { albums, profiles, playlists, mixes, folder, videos };
+class LibraryPagesController
+{
+  public:
+    enum class ViewKind : std::size_t { albums,
+                                        profiles,
+                                        playlists,
+                                        mixes,
+                                        folder,
+                                        videos };
 
     LibraryPagesController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                            LibraryController &library, CoverLoader &covers, std::shared_ptr<const TextCollator> collator,
@@ -45,7 +52,7 @@ public:
     void set_track_favorite(int track_id, bool favorite);
     void sort_tracks(SongSort column, bool ascending);
 
-private:
+  private:
     struct CardView {
         std::vector<tidal::MediaCard> all;
         std::unordered_map<std::string, std::size_t> index_by_id;

@@ -6,18 +6,25 @@
 
 #include <utility>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-namespace {
+namespace
+{
 
 std::string_view type_for(fav_kind kind)
 {
     switch (kind) {
-    case fav_kind::track: return "tracks";
-    case fav_kind::video: return "videos";
-    case fav_kind::album: return "albums";
-    case fav_kind::artist: return "artists";
-    case fav_kind::playlist: return "playlists";
+    case fav_kind::track:
+        return "tracks";
+    case fav_kind::video:
+        return "videos";
+    case fav_kind::album:
+        return "albums";
+    case fav_kind::artist:
+        return "artists";
+    case fav_kind::playlist:
+        return "playlists";
     }
     return "tracks";
 }
@@ -25,11 +32,16 @@ std::string_view type_for(fav_kind kind)
 Route route_for(fav_kind kind)
 {
     switch (kind) {
-    case fav_kind::track: return routes::user_tracks();
-    case fav_kind::video: return routes::user_videos();
-    case fav_kind::album: return routes::user_albums();
-    case fav_kind::artist: return routes::user_artists();
-    case fav_kind::playlist: return routes::user_playlists();
+    case fav_kind::track:
+        return routes::user_tracks();
+    case fav_kind::video:
+        return routes::user_videos();
+    case fav_kind::album:
+        return routes::user_albums();
+    case fav_kind::artist:
+        return routes::user_artists();
+    case fav_kind::playlist:
+        return routes::user_playlists();
     }
     return routes::user_tracks();
 }
@@ -97,9 +109,7 @@ void FavoritesService::toggle(fav_kind kind, std::string id, DoneListener on_don
     const auto load = state(kind).load;
     if (load != LoadState::ready) {
         if (on_done)
-            on_done(Error{0, "favorites-not-ready", load == LoadState::failed
-                ? "Favorites could not be loaded. Sign in again to retry."
-                : "Favorites are still loading"});
+            on_done(Error{0, "favorites-not-ready", load == LoadState::failed ? "Favorites could not be loaded. Sign in again to retry." : "Favorites are still loading"});
         return;
     }
 
@@ -127,16 +137,14 @@ void FavoritesService::toggle(fav_kind kind, std::string id, DoneListener on_don
     client_.mutate_json<bool>(
         existed ? http_method::del : http_method::post, route_for(kind), {}, body,
         [](simdjson::dom::element) { return std::optional<bool>{true}; },
-        [this, key, generation, on_done](bool)
-        {
+        [this, key, generation, on_done](bool) {
             if (generation != generation_)
                 return;
             in_flight_.erase(key);
             if (on_done)
                 on_done(std::nullopt);
         },
-        [this, key, generation, existed, on_done](Error error)
-        {
+        [this, key, generation, existed, on_done](Error error) {
             if (generation != generation_)
                 return;
             const auto &[kind, id] = key;
@@ -182,8 +190,7 @@ void FavoritesService::pump()
     client_.get_json<IdsPage>(
         route_for(kind), std::move(params),
         [kind](simdjson::dom::element root) { return parse_ids_page(root, kind); },
-        [this, kind, generation](IdsPage page)
-        {
+        [this, kind, generation](IdsPage page) {
             if (generation != generation_)
                 return;
             auto &entry = state(kind);
@@ -199,8 +206,7 @@ void FavoritesService::pump()
             }
             pump();
         },
-        [this, kind, generation, cursor = std::move(cursor)](const Error &error)
-        {
+        [this, kind, generation, cursor = std::move(cursor)](const Error &error) {
             if (generation != generation_)
                 return;
             hydrating_ = false;

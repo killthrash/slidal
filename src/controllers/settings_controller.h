@@ -7,12 +7,14 @@
 
 #include <string_view>
 
-namespace slidal {
+namespace slidal
+{
 
 class PlayerController;
 
-class SettingsController {
-public:
+class SettingsController
+{
+  public:
     SettingsController(SettingsStore &settings, PlayerController &player,
                        slint::ComponentHandle<AppWindow> window);
 
@@ -28,7 +30,7 @@ public:
     void restore_theme();
     void clear_cover_cache();
 
-private:
+  private:
     void publish();
 
     SettingsStore &settings_;

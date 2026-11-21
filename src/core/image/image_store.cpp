@@ -11,7 +11,8 @@
 #include <fstream>
 #include <system_error>
 
-namespace slidal {
+namespace slidal
+{
 
 std::string url_extension(std::string_view url)
 {
@@ -48,7 +49,8 @@ CoverCacheSummary clear_cover_cache()
     return summary;
 }
 
-namespace {
+namespace
+{
 
 std::uint64_t fnv1a64(std::string_view value)
 {

@@ -5,7 +5,8 @@
 #include <algorithm>
 #include <cstring>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
 AacDecoder::~AacDecoder()
 {
@@ -40,8 +41,7 @@ bool AacDecoder::open(const Fmp4TrackConfig &config)
 
     faad_stream_info info{};
     info.struct_size = sizeof(info);
-    if (faad_decoder_get_info(decoder_, &info) != FAAD_OK || info.sample_rate == 0
-        || info.channels == 0)
+    if (faad_decoder_get_info(decoder_, &info) != FAAD_OK || info.sample_rate == 0 || info.channels == 0)
         return fail("faad reported an unusable stream format");
 
     sample_rate_ = static_cast<int>(info.sample_rate);
@@ -70,9 +70,7 @@ bool AacDecoder::push(const unsigned char *access_unit, std::size_t bytes)
         info.struct_size = sizeof(info);
         if (faad_decoder_get_info(decoder_, &info) != FAAD_OK)
             return fail("faad get_info failed after format change");
-        if (format_locked_
-            && (static_cast<int>(info.sample_rate) != sample_rate_
-                || static_cast<int>(info.channels) != channels_))
+        if (format_locked_ && (static_cast<int>(info.sample_rate) != sample_rate_ || static_cast<int>(info.channels) != channels_))
             return fail("output format changed mid-stream");
         sample_rate_ = static_cast<int>(info.sample_rate);
         channels_ = static_cast<int>(info.channels);

@@ -5,9 +5,11 @@
 
 #include <algorithm>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-namespace {
+namespace
+{
 
 constexpr std::uint64_t k_aac_frame_samples = 1024;
 
@@ -125,8 +127,7 @@ std::uint64_t Fmp4Decoder::read_f32(float *destination, std::uint64_t frames)
 
 bool Fmp4Decoder::skip_to(std::uint64_t ticks)
 {
-    const std::uint64_t au_ticks = k_aac_frame_samples * config_.media_timescale
-                                 / static_cast<std::uint64_t>(config_.sample_rate);
+    const std::uint64_t au_ticks = k_aac_frame_samples * config_.media_timescale / static_cast<std::uint64_t>(config_.sample_rate);
     for (;;) {
         if (au_index_ < au_batch_.size()) {
             if (au_batch_[au_index_].decode_time + au_ticks > ticks)
@@ -152,8 +153,7 @@ bool Fmp4Decoder::restart_at(std::size_t media_segment_index)
     remaining.reserve(segment_urls_.size() - media_segment_index);
     remaining.push_back(segment_urls_.front());
     remaining.insert(remaining.end(),
-                     segment_urls_.begin()
-                         + static_cast<std::ptrdiff_t>(media_segment_index + 1),
+                     segment_urls_.begin() + static_cast<std::ptrdiff_t>(media_segment_index + 1),
                      segment_urls_.end());
     auto stream = std::make_shared<DashStream>(std::move(remaining));
     auto reader = std::make_unique<StreamReader>(*stream);
@@ -183,8 +183,7 @@ bool Fmp4Decoder::seek_frame(std::uint64_t frame)
         return true;
     const std::uint64_t target_ms = frame * 1000ULL / static_cast<std::uint64_t>(sample_rate_);
     std::size_t covering = 0;
-    while (covering + 1 < segment_starts_ms_.size()
-           && segment_starts_ms_[covering + 1] <= target_ms)
+    while (covering + 1 < segment_starts_ms_.size() && segment_starts_ms_[covering + 1] <= target_ms)
         ++covering;
     if (!restart_at(covering))
         return false;

@@ -24,10 +24,12 @@
 #include <string>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class PlayerController {
-public:
+class PlayerController
+{
+  public:
     PlayerController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                      CoverLoader &covers, Dispatcher dispatch,
                      SettingsStore &settings,
@@ -49,7 +51,7 @@ public:
     void apply_normalization_change(float target_lufs);
     void sign_out_reset();
 
-private:
+  private:
     struct Loudness {
         std::optional<float> track_gain_db;
         std::optional<float> album_gain_db;

@@ -7,18 +7,26 @@
 #include <utility>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
 MediaKind to_media_kind(tidal::MediaCardKind kind)
 {
     switch (kind) {
-    case tidal::MediaCardKind::album: return MediaKind::Album;
-    case tidal::MediaCardKind::artist: return MediaKind::Artist;
-    case tidal::MediaCardKind::playlist: return MediaKind::Playlist;
-    case tidal::MediaCardKind::mix: return MediaKind::Mix;
-    case tidal::MediaCardKind::track: return MediaKind::Track;
-    case tidal::MediaCardKind::folder: return MediaKind::Folder;
-    case tidal::MediaCardKind::video: return MediaKind::Video;
+    case tidal::MediaCardKind::album:
+        return MediaKind::Album;
+    case tidal::MediaCardKind::artist:
+        return MediaKind::Artist;
+    case tidal::MediaCardKind::playlist:
+        return MediaKind::Playlist;
+    case tidal::MediaCardKind::mix:
+        return MediaKind::Mix;
+    case tidal::MediaCardKind::track:
+        return MediaKind::Track;
+    case tidal::MediaCardKind::folder:
+        return MediaKind::Folder;
+    case tidal::MediaCardKind::video:
+        return MediaKind::Video;
     }
     return MediaKind::None;
 }

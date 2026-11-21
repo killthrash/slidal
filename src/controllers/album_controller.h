@@ -15,10 +15,12 @@
 #include <string_view>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class AlbumController {
-public:
+class AlbumController
+{
+  public:
     AlbumController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                     CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
@@ -28,7 +30,7 @@ public:
     void set_album_favorite(const std::string &album_id, bool favorite);
     void refresh_favorites(tidal::fav_kind kind);
 
-private:
+  private:
     void apply_detail(tidal::AlbumDetail detail, std::uint64_t generation);
     void fetch_tracks_page(const std::string &album_id, std::uint64_t generation, std::string cursor,
                            std::shared_ptr<slint::VectorModel<Song>> model);

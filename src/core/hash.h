@@ -8,7 +8,8 @@
 #include <string>
 #include <string_view>
 
-namespace slidal {
+namespace slidal
+{
 
 inline std::optional<std::string> md5_hex(std::string_view bytes)
 {
@@ -20,8 +21,8 @@ inline std::optional<std::string> md5_hex(std::string_view bytes)
     std::size_t written = 0;
     if (psa_hash_compute(PSA_ALG_MD5,
                          reinterpret_cast<const std::uint8_t *>(bytes.data()), bytes.size(),
-                         digest.data(), digest.size(), &written) != PSA_SUCCESS
-        || written != digest.size())
+                         digest.data(), digest.size(), &written) != PSA_SUCCESS ||
+        written != digest.size())
         return std::nullopt;
 
     static constexpr char hex[] = "0123456789abcdef";

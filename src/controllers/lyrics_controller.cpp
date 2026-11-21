@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr std::int64_t k_scrub_back_ms = -100;
 constexpr std::int64_t k_scrub_forward_ms = 1000;
@@ -21,8 +23,7 @@ LyricsController::LyricsController(tidal::TidalClient &client,
     auto &lyrics = window_->global<Lyrics>();
     lyrics.set_lines(model_);
     lyrics.on_toggled(
-        [this]
-        {
+        [this] {
             if (!window_->global<Lyrics>().get_visible())
                 return;
             const int track_id = current_track_id();
@@ -55,8 +56,7 @@ void LyricsController::set_position(std::int64_t position_ms)
     const std::int64_t now = position_ms + lyrics.get_offset_ms();
 
     std::int64_t index = active_;
-    if (!last_position_ || now - *last_position_ < k_scrub_back_ms
-        || now - *last_position_ > k_scrub_forward_ms) {
+    if (!last_position_ || now - *last_position_ < k_scrub_back_ms || now - *last_position_ > k_scrub_forward_ms) {
         index = -1;
         for (std::size_t i = 0; i < lines_.size(); ++i) {
             if (lines_[i].is_gap || lines_[i].time_ms > now)
@@ -109,17 +109,14 @@ void LyricsController::fetch(int track_id)
 
     client_.get_json<tidal::Lyrics>(
         tidal::routes::track_lyrics(std::to_string(track_id)), {{"include", "lyrics"}},
-        [](simdjson::dom::element root)
-        { return std::optional<tidal::Lyrics>{tidal::parse_lyrics_response(root)}; },
-        [this, generation, track_id](tidal::Lyrics value)
-        {
+        [](simdjson::dom::element root) { return std::optional<tidal::Lyrics>{tidal::parse_lyrics_response(root)}; },
+        [this, generation, track_id](tidal::Lyrics value) {
             if (generation_ != generation || applied_id_ != track_id)
                 return;
             cache_.insert_or_assign(track_id, value);
             apply(std::move(value));
         },
-        [this, generation, track_id](tidal::Error error)
-        {
+        [this, generation, track_id](tidal::Error error) {
             if (generation_ != generation || applied_id_ != track_id)
                 return;
             auto &ui = window_->global<Lyrics>();

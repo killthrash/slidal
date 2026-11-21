@@ -14,9 +14,11 @@
 #include <utility>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 std::optional<std::string> parse_user_id(simdjson::dom::element root)
 {
@@ -98,14 +100,12 @@ void LibraryController::fetch_user_id()
 {
     client_.get_json<std::string>(
         tidal::routes::me_user(), {}, parse_user_id,
-        [this, generation = library_generation_](std::string id)
-        {
+        [this, generation = library_generation_](std::string id) {
             if (generation != library_generation_)
                 return;
             user_id_ = std::move(id);
             window_->global<Library>().set_user_id(slint::SharedString{user_id_});
-            if (!current_owner_id_.empty()
-                && window_->global<Navigation>().get_page() == NavPage::Playlist) {
+            if (!current_owner_id_.empty() && window_->global<Navigation>().get_page() == NavPage::Playlist) {
                 auto &view = window_->global<PlaylistView>();
                 view.set_is_owned(current_owner_id_ == user_id_);
                 view.set_is_collaborator(current_collaborator_ids_.count(user_id_) != 0);
@@ -126,8 +126,7 @@ void LibraryController::fetch_library_page(std::uint64_t generation, std::string
 
     client_.get_json<tidal::LibrarySnapshot>(
         tidal::routes::user_playlists(), std::move(params), tidal::parse_library,
-        [this, generation](tidal::LibrarySnapshot page)
-        {
+        [this, generation](tidal::LibrarySnapshot page) {
             if (generation != library_generation_)
                 return;
 
@@ -147,8 +146,7 @@ void LibraryController::fetch_library_page(std::uint64_t generation, std::string
             if (!page.next_cursor.empty())
                 fetch_library_page(generation, std::move(page.next_cursor));
         },
-        [this, generation](tidal::Error error)
-        {
+        [this, generation](tidal::Error error) {
             if (generation != library_generation_)
                 return;
 
@@ -174,8 +172,7 @@ void LibraryController::append_collection(const tidal::LibrarySnapshot &page)
                                               slint::SharedString{playlist.owner_id}});
         if (needs_cover) {
             covers_.when_ready(url,
-                               [model = std::weak_ptr{playlist_refs_}, index](slint::Image image)
-                               {
+                               [model = std::weak_ptr{playlist_refs_}, index](slint::Image image) {
                                    if (const auto rows = model.lock()) {
                                        auto row = rows->row_data(index).value();
                                        row.cover = std::move(image);
@@ -187,8 +184,8 @@ void LibraryController::append_collection(const tidal::LibrarySnapshot &page)
 
     for (const auto &folder : page.folders) {
         folder_refs_->push_back(FolderRef{slint::SharedString{folder.id},
-                                         slint::SharedString{folder.name},
-                                         folder.number_of_items});
+                                          slint::SharedString{folder.name},
+                                          folder.number_of_items});
     }
 }
 
@@ -212,8 +209,7 @@ void LibraryController::select(std::string_view playlist_id)
     view.set_error(slint::SharedString{});
 
     const auto found = std::find_if(collection_.playlists.begin(), collection_.playlists.end(),
-                                    [playlist_id](const tidal::Playlist &playlist)
-                                    { return playlist.id == playlist_id; });
+                                    [playlist_id](const tidal::Playlist &playlist) { return playlist.id == playlist_id; });
 
     if (found != collection_.playlists.end()) {
         apply_playlist(*found, generation);
@@ -234,14 +230,12 @@ void LibraryController::fetch_playlist_detail(std::string playlist_id, std::uint
         tidal::routes::playlist(playlist_id),
         {{"include", "coverArt,owners,ownerProfiles,collaborators"}},
         tidal::parse_playlist_detail,
-        [this, generation](tidal::Playlist playlist)
-        {
+        [this, generation](tidal::Playlist playlist) {
             if (generation != request_generation_)
                 return;
 
             const auto cached = items_cache_.find(playlist.id);
-            const bool stale = cached != items_cache_.end() && cached->second.modified_at
-                               && *cached->second.modified_at != playlist.last_modified_at;
+            const bool stale = cached != items_cache_.end() && cached->second.modified_at && *cached->second.modified_at != playlist.last_modified_at;
             current_items_modified_at_ = playlist.last_modified_at;
             apply_playlist(playlist, generation);
 
@@ -252,8 +246,7 @@ void LibraryController::fetch_playlist_detail(std::string playlist_id, std::uint
                 cached->second.modified_at = current_items_modified_at_;
             }
         },
-        [this, generation, has_cached](tidal::Error error)
-        {
+        [this, generation, has_cached](tidal::Error error) {
             if (generation != request_generation_ || has_cached)
                 return;
             auto &view = window_->global<PlaylistView>();
@@ -319,8 +312,7 @@ void LibraryController::apply_playlist(const tidal::Playlist &playlist, std::uin
     }
 
     view.set_is_owned(!user_id_.empty() && current_owner_id_ == user_id_);
-    view.set_is_collaborator(!user_id_.empty()
-                             && current_collaborator_ids_.count(user_id_) != 0);
+    view.set_is_collaborator(!user_id_.empty() && current_collaborator_ids_.count(user_id_) != 0);
     view.set_is_public(playlist.access_type == "PUBLIC");
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::playlist, playlist.id));
 
@@ -329,8 +321,7 @@ void LibraryController::apply_playlist(const tidal::Playlist &playlist, std::uin
     view.set_cover(covers_.get(url));
     if (!url.empty() && covers_.get(url).size().width == 0) {
         covers_.when_ready(url,
-                           [this, generation](slint::Image image)
-                           {
+                           [this, generation](slint::Image image) {
                                if (generation == request_generation_)
                                    window_->global<PlaylistView>().set_cover(std::move(image));
                            });
@@ -347,8 +338,7 @@ void LibraryController::remove_song(const std::string &playlist_id, const std::s
 
     auto &songs = cached->second.songs;
     songs.erase(std::remove_if(songs.begin(), songs.end(),
-                               [&item_id](const Song &song)
-                               { return std::string_view(song.item_id) == item_id; }),
+                               [&item_id](const Song &song) { return std::string_view(song.item_id) == item_id; }),
                 songs.end());
 
     if (std::string_view(window_->global<PlaylistView>().get_playlist_id()) != playlist_id)
@@ -406,8 +396,7 @@ void LibraryController::fetch_card_songs(
 
     client_.get_json<tidal::PlaylistItemsPage>(
         tidal::routes::playlist_items(playlist_id), std::move(params), tidal::parse_playlist_items,
-        [this, playlist_id, generation, accumulated, on_ready](tidal::PlaylistItemsPage page)
-        {
+        [this, playlist_id, generation, accumulated, on_ready](tidal::PlaylistItemsPage page) {
             if (generation != card_songs_generation_)
                 return;
 
@@ -426,8 +415,7 @@ void LibraryController::fetch_card_songs(
             seed_track_favorites(*model, favorites_);
             on_ready(std::move(model));
         },
-        [this, generation, on_ready](tidal::Error)
-        {
+        [this, generation, on_ready](tidal::Error) {
             if (generation != card_songs_generation_)
                 return;
             window_->global<Notifier>().invoke_show(
@@ -485,8 +473,7 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
 
     client_.get_json<tidal::PlaylistItemsPage>(
         tidal::routes::playlist_items(playlist_id), std::move(params), tidal::parse_playlist_items,
-        [this, playlist_id, generation, model, accumulated](tidal::PlaylistItemsPage page) mutable
-        {
+        [this, playlist_id, generation, model, accumulated](tidal::PlaylistItemsPage page) mutable {
             if (generation != request_generation_)
                 return;
 
@@ -520,8 +507,7 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
             if (accumulated)
                 cache_items(playlist_id, std::move(*accumulated), current_items_modified_at_);
         },
-        [this, generation, model](tidal::Error error)
-        {
+        [this, generation, model](tidal::Error error) {
             if (generation != request_generation_)
                 return;
 
@@ -551,8 +537,7 @@ void LibraryController::cache_items(const std::string &playlist_id, std::vector<
     while (items_cache_.size() > max_cached_playlists || total_rows > max_cached_rows) {
         const auto oldest = std::min_element(
             items_cache_.begin(), items_cache_.end(),
-            [](const auto &left, const auto &right)
-            {
+            [](const auto &left, const auto &right) {
                 return left.second.last_used < right.second.last_used;
             });
         total_rows -= oldest->second.songs.size();
@@ -561,21 +546,21 @@ void LibraryController::cache_items(const std::string &playlist_id, std::vector<
 }
 
 void LibraryController::attach_covers(const std::shared_ptr<slint::VectorModel<Song>> &model,
-                                     std::size_t first_row, std::uint64_t generation)
+                                      std::size_t first_row, std::uint64_t generation)
 {
     attach_song_covers(covers_, model, first_row,
                        [this, weak = std::weak_ptr{model}, generation](std::size_t index,
-                                                                      const Song &) {
-        return [this, weak, index, generation](slint::Image image) {
-            if (generation != request_generation_)
-                return;
-            if (const auto rows = weak.lock()) {
-                auto row = rows->row_data(index).value();
-                row.cover = std::move(image);
-                rows->set_row_data(index, row);
-            }
-        };
-    });
+                                                                       const Song &) {
+                           return [this, weak, index, generation](slint::Image image) {
+                               if (generation != request_generation_)
+                                   return;
+                               if (const auto rows = weak.lock()) {
+                                   auto row = rows->row_data(index).value();
+                                   row.cover = std::move(image);
+                                   rows->set_row_data(index, row);
+                               }
+                           };
+                       });
 }
 
 void LibraryController::clear()
@@ -613,8 +598,7 @@ void LibraryController::clear()
 slint::Image LibraryController::playlist_cover(const std::string &playlist_id) const
 {
     const auto found = std::find_if(collection_.playlists.begin(), collection_.playlists.end(),
-                                    [&](const tidal::Playlist &playlist)
-                                    { return playlist.id == playlist_id; });
+                                    [&](const tidal::Playlist &playlist) { return playlist.id == playlist_id; });
     if (found == collection_.playlists.end())
         return slint::Image{};
     return covers_.get(tidal::cover_url(found->cover, 160));

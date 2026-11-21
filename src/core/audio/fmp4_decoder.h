@@ -10,13 +10,15 @@
 #include <string>
 #include <vector>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
 class DashStream;
 class AacDecoder;
 
-class Fmp4Decoder final : public AudioDecoder {
-public:
+class Fmp4Decoder final : public AudioDecoder
+{
+  public:
     Fmp4Decoder(std::shared_ptr<DashStream> stream, std::vector<std::string> segment_urls,
                 std::vector<std::uint64_t> segment_starts_ms, std::uint64_t duration_hint_ms);
     ~Fmp4Decoder() override;
@@ -31,14 +33,15 @@ public:
     [[nodiscard]] bool failed() const override;
     [[nodiscard]] const std::string &error() const { return error_; }
 
-private:
-    class StreamReader final : public Fmp4ByteReader {
-    public:
+  private:
+    class StreamReader final : public Fmp4ByteReader
+    {
+      public:
         explicit StreamReader(DashStream &stream) : stream_(stream) {}
         std::size_t read_at(std::uint64_t offset, unsigned char *destination,
                             std::size_t bytes) override;
 
-    private:
+      private:
         DashStream &stream_;
     };
 

@@ -4,7 +4,8 @@
 
 #include <functional>
 
-namespace slidal {
+namespace slidal
+{
 
 inline void dispatch_to_ui(std::function<void()> fn)
 {

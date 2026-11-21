@@ -18,17 +18,20 @@
 #include <thread>
 #include <utility>
 
-namespace slidal::video {
+namespace slidal::video
+{
 
-namespace {
+namespace
+{
 
 using Microsoft::WRL::ComPtr;
 
 constexpr auto k_pull_interval = std::chrono::milliseconds(8);
 constexpr std::uint32_t k_max_render_failures = 50;
 
-class EngineNotify : public IMFMediaEngineNotify {
-public:
+class EngineNotify : public IMFMediaEngineNotify
+{
+  public:
     EngineNotify(std::function<void()> on_ended, std::function<void(std::string)> on_error)
         : on_ended_(std::move(on_ended)), on_error_(std::move(on_error))
     {
@@ -68,12 +71,23 @@ public:
             const auto code = static_cast<MF_MEDIA_ENGINE_ERR>(param1);
             const char *name = "unknown";
             switch (code) {
-            case MF_MEDIA_ENGINE_ERR_ABORTED: name = "aborted"; break;
-            case MF_MEDIA_ENGINE_ERR_NETWORK: name = "network"; break;
-            case MF_MEDIA_ENGINE_ERR_DECODE: name = "decode"; break;
-            case MF_MEDIA_ENGINE_ERR_SRC_NOT_SUPPORTED: name = "source not supported"; break;
-            case MF_MEDIA_ENGINE_ERR_ENCRYPTED: name = "encrypted"; break;
-            default: break;
+            case MF_MEDIA_ENGINE_ERR_ABORTED:
+                name = "aborted";
+                break;
+            case MF_MEDIA_ENGINE_ERR_NETWORK:
+                name = "network";
+                break;
+            case MF_MEDIA_ENGINE_ERR_DECODE:
+                name = "decode";
+                break;
+            case MF_MEDIA_ENGINE_ERR_SRC_NOT_SUPPORTED:
+                name = "source not supported";
+                break;
+            case MF_MEDIA_ENGINE_ERR_ENCRYPTED:
+                name = "encrypted";
+                break;
+            default:
+                break;
             }
             if (auto on_error = on_error_)
                 on_error_(std::string("Video playback failed: ") + name);
@@ -81,7 +95,7 @@ public:
         return S_OK;
     }
 
-private:
+  private:
     std::atomic<ULONG> ref_{1};
     std::function<void()> on_ended_;
     std::function<void(std::string)> on_error_;
@@ -372,8 +386,7 @@ bool VideoEngine::load(const std::string &url)
     ComPtr<IMFMediaEngineClassFactory> factory;
     hr = CoCreateInstance(CLSID_MFMediaEngineClassFactory, nullptr, CLSCTX_INPROC_SERVER,
                           IID_PPV_ARGS(&factory));
-    if (FAILED(hr)
-        || FAILED(factory->CreateInstance(0, attributes.Get(), &impl_->engine))) {
+    if (FAILED(hr) || FAILED(factory->CreateInstance(0, attributes.Get(), &impl_->engine))) {
         impl_->set_error("Media engine creation failed");
         unload();
         return false;

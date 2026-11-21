@@ -2,10 +2,12 @@
 
 #include <Ap4.h>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class Fmp4Demux::ReaderByteStream final : public AP4_ByteStream {
-public:
+class Fmp4Demux::ReaderByteStream final : public AP4_ByteStream
+{
+  public:
     explicit ReaderByteStream(Fmp4ByteReader &reader) : reader_(reader) {}
 
     AP4_Result ReadPartial(void *buffer, AP4_Size bytes_to_read,
@@ -41,7 +43,7 @@ public:
     void AddReference() override {}
     void Release() override {}
 
-private:
+  private:
     Fmp4ByteReader &reader_;
     AP4_Position position_{0};
 };

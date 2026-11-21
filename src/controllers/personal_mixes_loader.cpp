@@ -6,19 +6,21 @@
 #include <algorithm>
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr int k_cover_size = 160;
 
 MediaCardRef mix_card(const tidal::Playlist &mix)
 {
     MediaCardRef ref;
-    ref.id       = slint::SharedString{mix.id};
-    ref.title    = slint::SharedString{mix.title};
+    ref.id = slint::SharedString{mix.id};
+    ref.title = slint::SharedString{mix.title};
     ref.subtitle = slint::SharedString{mix.description};
-    ref.kind     = MediaKind::Mix;
+    ref.kind = MediaKind::Mix;
     return ref;
 }
 
@@ -44,9 +46,9 @@ void PersonalMixesLoader::load(std::function<void()> on_ready)
         return;
     }
 
-    auto fetch        = std::make_shared<Fetch>();
+    auto fetch = std::make_shared<Fetch>();
     fetch->generation = ++generation_;
-    fetch->on_ready   = std::move(on_ready);
+    fetch->on_ready = std::move(on_ready);
     fetch_mix_ids(fetch);
 }
 
@@ -75,8 +77,7 @@ void PersonalMixesLoader::fetch_mix_ids(const std::shared_ptr<Fetch> &fetch)
     for (const auto &[route, sink] : sources) {
         client_.get_json<std::vector<std::string>>(
             route(), {}, tidal::parse_playlist_ids,
-            [this, fetch, sink](std::vector<std::string> ids)
-            {
+            [this, fetch, sink](std::vector<std::string> ids) {
                 if (fetch->generation != generation_)
                     return;
                 for (auto &id : ids)
@@ -84,8 +85,7 @@ void PersonalMixesLoader::fetch_mix_ids(const std::shared_ptr<Fetch> &fetch)
                         sink->push_back(std::move(id));
                 settle(fetch);
             },
-            [this, fetch](tidal::Error)
-            {
+            [this, fetch](tidal::Error) {
                 if (fetch->generation != generation_)
                     return;
                 fetch->id_lists_failed = true;
@@ -107,16 +107,14 @@ void PersonalMixesLoader::hydrate_mixes(const std::shared_ptr<Fetch> &fetch,
         tidal::Params params{{"include", "coverArt"}};
         client_.get_json<tidal::Playlist>(
             tidal::routes::playlist(id), std::move(params), tidal::parse_playlist_detail,
-            [this, fetch](tidal::Playlist playlist)
-            {
+            [this, fetch](tidal::Playlist playlist) {
                 if (fetch->generation != generation_)
                     return;
                 if (playlist.playlist_type == "MIX")
                     mixes_.push_back(std::move(playlist));
                 settle(fetch);
             },
-            [this, fetch](tidal::Error)
-            {
+            [this, fetch](tidal::Error) {
                 if (fetch->generation != generation_)
                     return;
                 settle(fetch);
@@ -171,7 +169,7 @@ void PersonalMixesLoader::build_modules()
     }
 
     HomeModuleRef row = grid_module("Custom Mixes", std::move(cards));
-    auto card_model   = std::static_pointer_cast<slint::VectorModel<MediaCardRef>>(row.cards);
+    auto card_model = std::static_pointer_cast<slint::VectorModel<MediaCardRef>>(row.cards);
     for (std::size_t c = 0; c < card_model->row_count(); ++c) {
         const std::string &url = cover_urls[c];
         if (url.empty())
@@ -179,16 +177,15 @@ void PersonalMixesLoader::build_modules()
 
         if (const slint::Image cached = covers_.get(url); cached.size().width > 0) {
             MediaCardRef card = card_model->row_data(c).value();
-            card.cover        = cached;
+            card.cover = cached;
             card_model->set_row_data(c, card);
             continue;
         }
 
         covers_.when_ready(url,
-                           [card_model, c](slint::Image image)
-                           {
+                           [card_model, c](slint::Image image) {
                                MediaCardRef card = card_model->row_data(c).value();
-                               card.cover        = std::move(image);
+                               card.cover = std::move(image);
                                card_model->set_row_data(c, card);
                            });
     }

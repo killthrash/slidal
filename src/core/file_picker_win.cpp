@@ -5,9 +5,11 @@
 
 #include <string>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 std::string utf8_from_wide(const wchar_t *wide)
 {
@@ -28,13 +30,11 @@ FilePickResult pick_image_file(void *owner_window)
     const HRESULT initialized =
         CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     if (initialized == RPC_E_CHANGED_MODE)
-        return {file_pick_status::failed, {},
-                "The image picker requires a single-threaded COM apartment."};
+        return {file_pick_status::failed, {}, "The image picker requires a single-threaded COM apartment."};
     if (FAILED(initialized))
         return {file_pick_status::failed, {}, "Could not initialize the image picker."};
 
-    const auto finish = [initialized](FilePickResult result)
-    {
+    const auto finish = [initialized](FilePickResult result) {
         if (initialized == S_OK || initialized == S_FALSE)
             CoUninitialize();
         return result;
@@ -56,8 +56,7 @@ FilePickResult pick_image_file(void *owner_window)
 
     DWORD options = 0;
     dialog->GetOptions(&options);
-    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST
-                       | FOS_NOCHANGEDIR);
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
 
     const HRESULT shown = dialog->Show(static_cast<HWND>(owner_window));
     if (shown == HRESULT_FROM_WIN32(ERROR_CANCELLED)) {

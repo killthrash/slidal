@@ -11,10 +11,12 @@
 #include <optional>
 #include <string>
 
-namespace slidal {
+namespace slidal
+{
 
-class RadioController {
-public:
+class RadioController
+{
+  public:
     RadioController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                     CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
@@ -26,7 +28,7 @@ public:
     void set_song_favorite(int track_id, bool favorite, bool is_video = false);
     void refresh_favorites(tidal::fav_kind kind);
 
-private:
+  private:
     struct Seed {
         bool artist{false};
         bool mix{false};

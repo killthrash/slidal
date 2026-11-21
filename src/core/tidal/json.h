@@ -10,7 +10,8 @@
 #include <string_view>
 #include <type_traits>
 
-namespace slidal::tidal::json {
+namespace slidal::tidal::json
+{
 
 [[nodiscard]] inline std::optional<simdjson::dom::element> field(simdjson::dom::element object,
                                                                  std::string_view key)
@@ -91,7 +92,8 @@ namespace slidal::tidal::json {
 
 class Writer;
 
-namespace writer_detail {
+namespace writer_detail
+{
 
 inline void comma_if_needed(simdjson::builder::string_builder &b, bool &first)
 {
@@ -102,8 +104,9 @@ inline void comma_if_needed(simdjson::builder::string_builder &b, bool &first)
 
 } // namespace writer_detail
 
-class Writer {
-public:
+class Writer
+{
+  public:
     Writer(const Writer &) = delete;
     Writer &operator=(const Writer &) = delete;
     Writer(Writer &&) = delete;
@@ -118,9 +121,7 @@ public:
     }
 
     template <typename T>
-        requires std::integral<T> && (!std::is_same_v<T, char>
-                                      && !std::is_same_v<T, unsigned char>
-                                      && !std::is_same_v<T, signed char>)
+        requires std::integral<T> && (!std::is_same_v<T, char> && !std::is_same_v<T, unsigned char> && !std::is_same_v<T, signed char>)
     void kv(std::string_view key, T number)
     {
         writer_detail::comma_if_needed(*b_, first_);
@@ -145,8 +146,7 @@ public:
     {
         if (!keep)
             return;
-        if constexpr (std::is_same_v<T, char> || std::is_same_v<T, unsigned char>
-                      || std::is_same_v<T, signed char>)
+        if constexpr (std::is_same_v<T, char> || std::is_same_v<T, unsigned char> || std::is_same_v<T, signed char>)
             kv(key, std::string_view{&value, 1});
         else
             kv(key, value);
@@ -213,9 +213,7 @@ public:
     }
 
     template <typename T>
-        requires std::integral<T> && (!std::is_same_v<T, char>
-                                      && !std::is_same_v<T, unsigned char>
-                                      && !std::is_same_v<T, signed char>)
+        requires std::integral<T> && (!std::is_same_v<T, char> && !std::is_same_v<T, unsigned char> && !std::is_same_v<T, signed char>)
     void item(T number)
     {
         writer_detail::comma_if_needed(*b_, first_);
@@ -236,7 +234,7 @@ public:
         b_->append_null();
     }
 
-private:
+  private:
     friend std::string emit(std::function<void(Writer &)> body);
 
     explicit Writer(simdjson::builder::string_builder &b) : b_{&b} {}

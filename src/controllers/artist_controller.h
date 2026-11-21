@@ -15,10 +15,12 @@
 #include <string_view>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class ArtistController {
-public:
+class ArtistController
+{
+  public:
     ArtistController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                      CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
@@ -29,7 +31,7 @@ public:
     void set_following(const std::string &artist_id, bool following);
     void refresh_favorites(tidal::fav_kind kind);
 
-private:
+  private:
     void apply_detail(tidal::ArtistDetail detail, std::uint64_t generation);
     void load_top_tracks(const std::string &artist_id, std::uint64_t generation);
     void fetch_top_tracks_page(const std::string &artist_id, std::uint64_t generation,

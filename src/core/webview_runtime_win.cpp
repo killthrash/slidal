@@ -7,9 +7,11 @@
 extern "C" HRESULT __stdcall GetAvailableCoreWebView2BrowserVersionString(const wchar_t *browser_executable_folder,
                                                                           wchar_t **version_info);
 
-namespace slidal::webview {
+namespace slidal::webview
+{
 
-namespace {
+namespace
+{
 
 std::string utf8_from_wide(const wchar_t *wide)
 {

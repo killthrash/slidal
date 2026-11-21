@@ -12,13 +12,15 @@
 #include <string>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
 // Loads the account's personal mixes ("My Mix 1..8", "My Daily Discovery",
 // "My New Arrivals") as home-page grid modules. Mixes are playlists; opening
 // one routes through MediaKind::Mix -> NavEntry::Radio "m:{id}".
-class PersonalMixesLoader {
-public:
+class PersonalMixesLoader
+{
+  public:
     PersonalMixesLoader(tidal::TidalClient &client, CoverLoader &covers);
 
     void load(std::function<void()> on_ready);
@@ -26,7 +28,7 @@ public:
 
     [[nodiscard]] std::shared_ptr<slint::Model<HomeModuleRef>> modules() const;
 
-private:
+  private:
     struct Fetch {
         std::uint64_t generation{0};
         std::size_t pending{0};

@@ -6,10 +6,12 @@
 #include <cstdint>
 #include <cstring>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class AudioRingBuffer {
-public:
+class AudioRingBuffer
+{
+  public:
     bool init(ma_format format, ma_uint32 channels, ma_uint32 capacity)
     {
         channels_ = channels;
@@ -47,7 +49,7 @@ public:
             last_seen_flush_gen_ = gen;
             flush_observed_gen_.store(gen, std::memory_order_release);
             flush_observed_seq_.store(flush_seq_.load(std::memory_order_acquire),
-                                       std::memory_order_release);
+                                      std::memory_order_release);
         }
     }
 
@@ -84,7 +86,7 @@ public:
 
     ma_uint32 available_read() { return ma_pcm_rb_available_read(&rb_); }
 
-private:
+  private:
     ma_pcm_rb rb_;
     ma_uint32 channels_{2};
     std::atomic<std::uint64_t> flush_generation_{0};

@@ -14,9 +14,11 @@
 #include <cstdio>
 #include <sstream>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-namespace {
+namespace
+{
 
 constexpr std::string_view k_master_key_b64 = "UIlTTEMmmLfGowo/UC60x2H45W6MdGgTRfo/umg4754=";
 constexpr std::size_t k_max_dash_segments = 1000;
@@ -237,8 +239,7 @@ std::optional<std::string> pick_hls_variant(
             if (!starts_attribute || value_pos >= line.size() || line[value_pos] != '=')
                 continue;
             long parsed = 0;
-            if (std::from_chars(line.data() + value_pos + 1, line.data() + line.size(), parsed).ec
-                == std::errc{})
+            if (std::from_chars(line.data() + value_pos + 1, line.data() + line.size(), parsed).ec == std::errc{})
                 return parsed;
         }
         return -1;
@@ -269,8 +270,7 @@ std::optional<std::string> pick_hls_variant(
     const auto *best = &variants.front();
     for (const auto &variant : variants) {
         if (target_bandwidth) {
-            if (std::labs(variant.first - *target_bandwidth)
-                < std::labs(best->first - *target_bandwidth))
+            if (std::labs(variant.first - *target_bandwidth) < std::labs(best->first - *target_bandwidth))
                 best = &variant;
         } else if (variant.first > best->first) {
             best = &variant;
@@ -331,10 +331,14 @@ std::optional<ResolvedTrack> parse_playback_info(const std::string &body)
 std::string_view quality_name(StreamingQuality quality)
 {
     switch (quality) {
-    case StreamingQuality::low: return "LOW";
-    case StreamingQuality::high: return "HIGH";
-    case StreamingQuality::lossless: return "LOSSLESS";
-    case StreamingQuality::hi_res_lossless: return "HI_RES_LOSSLESS";
+    case StreamingQuality::low:
+        return "LOW";
+    case StreamingQuality::high:
+        return "HIGH";
+    case StreamingQuality::lossless:
+        return "LOSSLESS";
+    case StreamingQuality::hi_res_lossless:
+        return "HI_RES_LOSSLESS";
     }
     return "HI_RES_LOSSLESS";
 }
@@ -355,17 +359,22 @@ std::optional<StreamingQuality> parse_quality(std::string_view name)
 std::optional<StreamingQuality> next_quality(StreamingQuality quality)
 {
     switch (quality) {
-    case StreamingQuality::hi_res_lossless: return StreamingQuality::lossless;
-    case StreamingQuality::lossless: return StreamingQuality::high;
-    case StreamingQuality::high: return StreamingQuality::low;
-    case StreamingQuality::low: return std::nullopt;
+    case StreamingQuality::hi_res_lossless:
+        return StreamingQuality::lossless;
+    case StreamingQuality::lossless:
+        return StreamingQuality::high;
+    case StreamingQuality::high:
+        return StreamingQuality::low;
+    case StreamingQuality::low:
+        return std::nullopt;
     }
     return std::nullopt;
 }
 
 } // namespace slidal::tidal
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 std::string format_quality(int bit_depth, int sample_rate, int bitrate)
 {

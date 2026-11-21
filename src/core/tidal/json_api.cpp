@@ -8,7 +8,8 @@
 #include <sstream>
 #include <utility>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 IncludedMap build_included_map(simdjson::dom::element root)
 {
@@ -16,7 +17,7 @@ IncludedMap build_included_map(simdjson::dom::element root)
     if (auto included = json::array(root, "included")) {
         for (auto item : *included) {
             const std::string type = json::str(item, "type");
-            const std::string id   = json::str(item, "id");
+            const std::string id = json::str(item, "id");
             if (!type.empty() && !id.empty())
                 map.emplace(type + ':' + id, item);
         }
@@ -108,8 +109,8 @@ std::vector<ArtworkFile> artwork_files(simdjson::dom::element resource,
 std::string cover_url(const std::vector<ArtworkFile> &files, int size)
 {
     const ArtworkFile *smallest_fit = nullptr;
-    const ArtworkFile *largest      = nullptr;
-    const ArtworkFile *first        = nullptr;
+    const ArtworkFile *largest = nullptr;
+    const ArtworkFile *first = nullptr;
 
     for (const auto &file : files) {
         if (file.href.empty())
@@ -154,10 +155,17 @@ int iso_duration_seconds(std::string_view iso)
             break;
 
         switch (iso[index++]) {
-        case 'H': hours = value; break;
-        case 'M': minutes = value; break;
-        case 'S': seconds = value; break;
-        default: break;
+        case 'H':
+            hours = value;
+            break;
+        case 'M':
+            minutes = value;
+            break;
+        case 'S':
+            seconds = value;
+            break;
+        default:
+            break;
         }
     }
     return hours * 3600 + minutes * 60 + seconds;

@@ -9,9 +9,11 @@
 #include <memory>
 #include <utility>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-namespace {
+namespace
+{
 
 constexpr std::size_t k_chunk_request_timeout_ms = 10000;
 constexpr std::size_t k_connect_timeout_ms = 15000;
@@ -57,8 +59,7 @@ void recycle_session(std::unique_ptr<cpr::Session> session)
 
 cpr::AsyncResponse launch_fetch(const std::string &url)
 {
-    return cpr::async([url]
-    {
+    return cpr::async([url] {
         std::unique_ptr<cpr::Session> session = acquire_session();
         session->SetUrl(cpr::Url{url});
         cpr::Response response = session->Get();
@@ -74,10 +75,8 @@ cpr::Response fetch_with_retry(const std::string &url)
     for (int attempt = 0; attempt < k_max_fetch_attempts; ++attempt) {
         session->SetUrl(cpr::Url{url});
         response = session->Get();
-        const bool ok = response.error.code == cpr::ErrorCode::OK
-                        && (response.status_code == 200 || response.status_code == 206);
-        const bool retryable = response.error.code != cpr::ErrorCode::OK
-                               || response.status_code >= 500 || response.status_code == 429;
+        const bool ok = response.error.code == cpr::ErrorCode::OK && (response.status_code == 200 || response.status_code == 206);
+        const bool retryable = response.error.code != cpr::ErrorCode::OK || response.status_code >= 500 || response.status_code == 429;
         if (ok || !retryable)
             break;
         if (attempt + 1 < k_max_fetch_attempts)
@@ -140,8 +139,7 @@ bool DashStream::fetch_done() const
 bool DashStream::wait_for_complete_segments(std::size_t count, std::chrono::milliseconds timeout)
 {
     std::unique_lock lock(mutex_);
-    const bool reached = cv_.wait_for(lock, timeout, [&]
-    {
+    const bool reached = cv_.wait_for(lock, timeout, [&] {
         if (records_.size() < count && window_start_ + buffer_.size() > read_frontier_) {
             read_frontier_ = window_start_ + buffer_.size() - 1;
             cv_.notify_all();
@@ -173,16 +171,13 @@ std::size_t DashStream::serve_evicted(std::uint64_t offset, unsigned char *desti
         if (record_end == 0 || record_index >= segments_.size())
             return 0;
         generation = reset_generation_;
-        have_cache = cached_segment_index_ == record_index
-                     && cached_segment_generation_ == generation;
+        have_cache = cached_segment_index_ == record_index && cached_segment_generation_ == generation;
     }
 
     if (!have_cache) {
         const cpr::Response response = fetch_with_retry(segments_[record_index]);
         std::lock_guard lock(mutex_);
-        if (stopped_ || generation != reset_generation_
-            || response.error.code != cpr::ErrorCode::OK
-            || (response.status_code != 200 && response.status_code != 206))
+        if (stopped_ || generation != reset_generation_ || response.error.code != cpr::ErrorCode::OK || (response.status_code != 200 && response.status_code != 206))
             return 0;
         cached_segment_index_ = record_index;
         cached_segment_generation_ = generation;
@@ -267,10 +262,8 @@ void DashStream::run()
                     return;
                 const std::uint64_t fetch_end = window_start_ + buffer_.size();
                 const bool lookahead_full =
-                    read_frontier_ + static_cast<std::uint64_t>(k_window_bytes)
-                    <= fetch_end;
-                while (next_launch < pending_.size() && error_.empty() && !lookahead_full
-                       && inflight.size() < k_parallel_fetch) {
+                    read_frontier_ + static_cast<std::uint64_t>(k_window_bytes) <= fetch_end;
+                while (next_launch < pending_.size() && error_.empty() && !lookahead_full && inflight.size() < k_parallel_fetch) {
                     const std::size_t position = next_launch++;
                     const std::size_t index = pending_[position];
                     inflight.push_back(
@@ -306,12 +299,9 @@ void DashStream::run()
                 return;
             if (generation != reset_generation_ || !error_.empty())
                 continue;
-            const bool ok = response.error.code == cpr::ErrorCode::OK
-                            && (response.status_code == 200 || response.status_code == 206);
+            const bool ok = response.error.code == cpr::ErrorCode::OK && (response.status_code == 200 || response.status_code == 206);
             if (!ok) {
-                const bool retryable = response.error.code != cpr::ErrorCode::OK
-                                       || response.status_code >= 500
-                                       || response.status_code == 429;
+                const bool retryable = response.error.code != cpr::ErrorCode::OK || response.status_code >= 500 || response.status_code == 429;
                 if (retryable && front_retries < k_max_fetch_rounds) {
                     ++front_retries;
                     inflight.push_front({segment_index, generation,

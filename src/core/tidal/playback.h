@@ -7,7 +7,8 @@
 #include <string_view>
 #include <vector>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 struct ResolvedTrack {
     std::string url;
@@ -28,7 +29,10 @@ struct ResolvedTrack {
     [[nodiscard]] bool is_dash() const { return !dash_segments.empty(); }
 };
 
-enum class StreamingQuality { low, high, lossless, hi_res_lossless };
+enum class StreamingQuality { low,
+                              high,
+                              lossless,
+                              hi_res_lossless };
 
 struct ResolvedVideoManifest {
     std::string url;

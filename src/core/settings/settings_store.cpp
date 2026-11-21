@@ -10,25 +10,37 @@
 #include <optional>
 #include <sstream>
 
-namespace slidal {
+namespace slidal
+{
 
-namespace {
+namespace
+{
 
 constexpr std::string_view k_version = "1";
 
 std::string_view theme_id_name(ThemeId id)
 {
     switch (id) {
-    case ThemeId::plum_dark: return "plum-dark";
-    case ThemeId::olive_dark: return "olive-dark";
-    case ThemeId::espresso_dark: return "espresso-dark";
-    case ThemeId::graphite_dark: return "graphite-dark";
-    case ThemeId::cobalt_dark: return "cobalt-dark";
-    case ThemeId::honey_dark: return "honey-dark";
-    case ThemeId::linen_light: return "linen-light";
-    case ThemeId::linen_dark: return "linen-dark";
-    case ThemeId::cobalt_light: return "cobalt-light";
-    case ThemeId::forest_dark: return "forest-dark";
+    case ThemeId::plum_dark:
+        return "plum-dark";
+    case ThemeId::olive_dark:
+        return "olive-dark";
+    case ThemeId::espresso_dark:
+        return "espresso-dark";
+    case ThemeId::graphite_dark:
+        return "graphite-dark";
+    case ThemeId::cobalt_dark:
+        return "cobalt-dark";
+    case ThemeId::honey_dark:
+        return "honey-dark";
+    case ThemeId::linen_light:
+        return "linen-light";
+    case ThemeId::linen_dark:
+        return "linen-dark";
+    case ThemeId::cobalt_light:
+        return "cobalt-light";
+    case ThemeId::forest_dark:
+        return "forest-dark";
     }
     return "cobalt-dark";
 }
@@ -36,51 +48,73 @@ std::string_view theme_id_name(ThemeId id)
 std::string_view video_quality_name(VideoQualityTier quality)
 {
     switch (quality) {
-    case VideoQualityTier::best: return "best";
-    case VideoQualityTier::medium: return "medium";
-    case VideoQualityTier::data_saver: return "data-saver";
+    case VideoQualityTier::best:
+        return "best";
+    case VideoQualityTier::medium:
+        return "medium";
+    case VideoQualityTier::data_saver:
+        return "data-saver";
     }
     return "best";
 }
 
 std::optional<VideoQualityTier> parse_video_quality(std::string_view name)
 {
-    if (name == "best") return VideoQualityTier::best;
-    if (name == "medium") return VideoQualityTier::medium;
-    if (name == "data-saver") return VideoQualityTier::data_saver;
+    if (name == "best")
+        return VideoQualityTier::best;
+    if (name == "medium")
+        return VideoQualityTier::medium;
+    if (name == "data-saver")
+        return VideoQualityTier::data_saver;
     return std::nullopt;
 }
 
 std::string_view loudness_mode_name(LoudnessMode mode)
 {
     switch (mode) {
-    case LoudnessMode::off: return "off";
-    case LoudnessMode::track: return "track";
-    case LoudnessMode::album: return "album";
+    case LoudnessMode::off:
+        return "off";
+    case LoudnessMode::track:
+        return "track";
+    case LoudnessMode::album:
+        return "album";
     }
     return "album";
 }
 
 std::optional<LoudnessMode> parse_normalization_mode(std::string_view name)
 {
-    if (name == "off") return LoudnessMode::off;
-    if (name == "track") return LoudnessMode::track;
-    if (name == "album") return LoudnessMode::album;
+    if (name == "off")
+        return LoudnessMode::off;
+    if (name == "track")
+        return LoudnessMode::track;
+    if (name == "album")
+        return LoudnessMode::album;
     return std::nullopt;
 }
 
 std::optional<ThemeId> parse_theme_id(std::string_view name)
 {
-    if (name == "plum-dark") return ThemeId::plum_dark;
-    if (name == "olive-dark") return ThemeId::olive_dark;
-    if (name == "espresso-dark") return ThemeId::espresso_dark;
-    if (name == "graphite-dark") return ThemeId::graphite_dark;
-    if (name == "cobalt-dark") return ThemeId::cobalt_dark;
-    if (name == "honey-dark") return ThemeId::honey_dark;
-    if (name == "linen-light") return ThemeId::linen_light;
-    if (name == "linen-dark") return ThemeId::linen_dark;
-    if (name == "cobalt-light") return ThemeId::cobalt_light;
-    if (name == "forest-dark") return ThemeId::forest_dark;
+    if (name == "plum-dark")
+        return ThemeId::plum_dark;
+    if (name == "olive-dark")
+        return ThemeId::olive_dark;
+    if (name == "espresso-dark")
+        return ThemeId::espresso_dark;
+    if (name == "graphite-dark")
+        return ThemeId::graphite_dark;
+    if (name == "cobalt-dark")
+        return ThemeId::cobalt_dark;
+    if (name == "honey-dark")
+        return ThemeId::honey_dark;
+    if (name == "linen-light")
+        return ThemeId::linen_light;
+    if (name == "linen-dark")
+        return ThemeId::linen_dark;
+    if (name == "cobalt-light")
+        return ThemeId::cobalt_light;
+    if (name == "forest-dark")
+        return ThemeId::forest_dark;
     return std::nullopt;
 }
 
@@ -291,8 +325,7 @@ void SettingsStore::set_window_geometry(int x, int y, int width, int height)
 {
     if (width <= 0 || height <= 0)
         return;
-    if (x == settings_.window_x && y == settings_.window_y && width == settings_.window_width
-        && height == settings_.window_height && !settings_.window_maximized)
+    if (x == settings_.window_x && y == settings_.window_y && width == settings_.window_width && height == settings_.window_height && !settings_.window_maximized)
         return;
     settings_.window_x = x;
     settings_.window_y = y;

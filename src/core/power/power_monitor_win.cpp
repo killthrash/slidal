@@ -6,19 +6,21 @@
 
 #include <utility>
 
-namespace slidal::power {
-namespace {
+namespace slidal::power
+{
+namespace
+{
 
-class PowerMonitorWin : public PowerMonitor {
-public:
+class PowerMonitorWin : public PowerMonitor
+{
+  public:
     explicit PowerMonitorWin(std::function<void()> on_resume) : on_resume_(std::move(on_resume))
     {
         DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS params{};
         params.Callback = &PowerMonitorWin::device_notify_callback;
         params.Context = this;
         if (PowerRegisterSuspendResumeNotification(DEVICE_NOTIFY_CALLBACK, &params,
-                                                   &registration_)
-            != ERROR_SUCCESS)
+                                                   &registration_) != ERROR_SUCCESS)
             registration_ = nullptr;
     }
 
@@ -28,7 +30,7 @@ public:
             PowerUnregisterSuspendResumeNotification(registration_);
     }
 
-private:
+  private:
     static ULONG CALLBACK device_notify_callback(PVOID context, ULONG type, PVOID setting)
     {
         (void)setting;

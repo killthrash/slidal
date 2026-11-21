@@ -2,9 +2,11 @@
 
 #include <algorithm>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
-namespace {
+namespace
+{
 
 std::optional<std::int64_t> parse_all_digits(std::string_view text)
 {
@@ -67,8 +69,8 @@ std::vector<LyricLine> parse_lrc(std::string_view lrc_text)
     while (pos < lrc_text.size()) {
         const std::size_t end = lrc_text.find('\n', pos);
         const std::string_view raw = lrc_text.substr(pos, end == std::string_view::npos
-                                                               ? std::string_view::npos
-                                                               : end - pos);
+                                                              ? std::string_view::npos
+                                                              : end - pos);
         pos = end == std::string_view::npos ? lrc_text.size() : end + 1;
 
         std::string_view text = raw;
@@ -110,12 +112,10 @@ Lyrics parse_lyrics_response(simdjson::dom::element root)
         if (entry["type"].get_string().get(type) != simdjson::SUCCESS || type != "lyrics")
             continue;
         std::string_view lrc_text;
-        if (entry["attributes"]["lrcText"].get_string().get(lrc_text) == simdjson::SUCCESS
-            && !lrc_text.empty())
+        if (entry["attributes"]["lrcText"].get_string().get(lrc_text) == simdjson::SUCCESS && !lrc_text.empty())
             lyrics.lines = parse_lrc(lrc_text);
         std::string_view direction;
-        if (entry["attributes"]["direction"].get_string().get(direction) == simdjson::SUCCESS
-            && direction == "RIGHT_TO_LEFT")
+        if (entry["attributes"]["direction"].get_string().get(direction) == simdjson::SUCCESS && direction == "RIGHT_TO_LEFT")
             lyrics.right_to_left = true;
         break;
     }

@@ -11,17 +11,19 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class LyricsController {
-public:
+class LyricsController
+{
+  public:
     LyricsController(tidal::TidalClient &client, slint::ComponentHandle<AppWindow> window);
 
     void on_track_changed(int track_id);
     void set_position(std::int64_t position_ms);
     void reset();
 
-private:
+  private:
     void fetch(int track_id);
     void apply(tidal::Lyrics lyrics);
     [[nodiscard]] int current_track_id() const;

@@ -7,7 +7,8 @@
 #include <string_view>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
 // A recent search is either a bare search term (query set, id empty) or a
 // media item the user opened from search (id set). key is unique per entry.
@@ -21,8 +22,9 @@ struct RecentSearch {
     tidal::MediaCardKind kind{tidal::MediaCardKind::track};
 };
 
-class RecentSearchStore {
-public:
+class RecentSearchStore
+{
+  public:
     RecentSearchStore();
 
     [[nodiscard]] const std::vector<RecentSearch> &all() const { return recents_; }
@@ -32,7 +34,7 @@ public:
     void remove(std::string_view key);
     void clear();
 
-private:
+  private:
     void load();
     void save() const;
 

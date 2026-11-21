@@ -21,10 +21,12 @@
 #include <utility>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class LibraryController {
-public:
+class LibraryController
+{
+  public:
     LibraryController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
                       CoverLoader &covers, std::shared_ptr<const TextCollator> collator,
                       slint::ComponentHandle<AppWindow> window);
@@ -46,7 +48,7 @@ public:
     void refresh_favorites(tidal::fav_kind kind);
     void sort_tracks(SongSort column, bool ascending);
 
-private:
+  private:
     void append_collection(const tidal::LibrarySnapshot &page);
     void cache_items(const std::string &playlist_id, std::vector<Song> songs,
                      std::optional<std::int64_t> modified_at = std::nullopt);
