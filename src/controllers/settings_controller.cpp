@@ -85,6 +85,7 @@ ThemeId to_theme_id(ThemeKind kind)
     case ThemeKind::LinenLight: return ThemeId::linen_light;
     case ThemeKind::LinenDark: return ThemeId::linen_dark;
     case ThemeKind::CobaltLight: return ThemeId::cobalt_light;
+    case ThemeKind::ForestDark: return ThemeId::forest_dark;
     }
     return ThemeId::cobalt_dark;
 }
@@ -101,6 +102,7 @@ ThemeKind to_theme_kind(ThemeId id)
     case ThemeId::linen_light: return ThemeKind::LinenLight;
     case ThemeId::linen_dark: return ThemeKind::LinenDark;
     case ThemeId::cobalt_light: return ThemeKind::CobaltLight;
+    case ThemeId::forest_dark: return ThemeKind::ForestDark;
     }
     return ThemeKind::CobaltDark;
 }

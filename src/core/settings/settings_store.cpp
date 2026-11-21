@@ -28,6 +28,7 @@ std::string_view theme_id_name(ThemeId id)
     case ThemeId::linen_light: return "linen-light";
     case ThemeId::linen_dark: return "linen-dark";
     case ThemeId::cobalt_light: return "cobalt-light";
+    case ThemeId::forest_dark: return "forest-dark";
     }
     return "cobalt-dark";
 }
@@ -79,6 +80,7 @@ std::optional<ThemeId> parse_theme_id(std::string_view name)
     if (name == "linen-light") return ThemeId::linen_light;
     if (name == "linen-dark") return ThemeId::linen_dark;
     if (name == "cobalt-light") return ThemeId::cobalt_light;
+    if (name == "forest-dark") return ThemeId::forest_dark;
     return std::nullopt;
 }
 

@@ -18,6 +18,7 @@ enum class ThemeId {
     linen_light,
     linen_dark,
     cobalt_light,
+    forest_dark,
 };
 
 enum class VideoQualityTier { best, medium, data_saver };
