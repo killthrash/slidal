@@ -43,6 +43,7 @@ export component LyricsPanel inherits Rectangle {
         root.sync-escape-focus();
     }
 
+    init => { root.sync-escape-focus(); }
     changed docked => { root.sync-escape-focus(); }
 
     function sync-escape-focus() {

@@ -591,13 +591,11 @@ export component AppWindow inherits Window {
                     visible: root.lyrics-shown && LyricsMode.docked;
                 }
 
-                lyrics-panel := LyricsPanel {
+                lyrics-panel := Rectangle {
                     y: 0;
                     height: 100%;
                     x: shell-row.width;
                     width: 0px;
-                    docked: LyricsMode.docked;
-                    bottom-inset: root.page-bottom-inset;
 
                     states [
                         docked-open when root.lyrics-shown && LyricsMode.docked: {
@@ -626,13 +624,19 @@ export component AppWindow inherits Window {
                             in {
                                 animate x, width {
                                     duration: root.lyrics-anim-duration;
-                                    easing: root.live-resize ? ease : spring(0.3);
+                                    easing: ease-out;
                                 }
                             }
                         }
                     ]
 
-                    lyrics-dismissed => { root.toggle-lyrics(); }
+                    if lyrics-panel.width > 0px: LyricsPanel {
+                        width: 100%;
+                        height: 100%;
+                        docked: LyricsMode.docked;
+                        bottom-inset: root.page-bottom-inset;
+                        lyrics-dismissed => { root.toggle-lyrics(); }
+                    }
                 }
 
                 dock := PlayerDock {
