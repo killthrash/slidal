@@ -29,8 +29,6 @@ export component AlbumPage inherits PageSurface {
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-label:
         AlbumView.track-count == 1 ? "1 track" : AlbumView.track-count + " tracks";
-    private property <string> more-albums-title:
-        AlbumView.artists.length > 0 ? "More albums by " + AlbumView.artists[0].name : "More albums";
     private property <string> type-label:
         AlbumView.album-type != "" && AlbumView.album-type != "ALBUM"
         ? (AlbumView.album-type == "SINGLE" ? "Single" : (AlbumView.album-type == "EP" ? "EP" : AlbumView.album-type))
@@ -173,6 +171,7 @@ export component AlbumPage inherits PageSurface {
         if AlbumView.release-date != "" || AlbumView.copyright != "" || AlbumView.label != "": metadata-footer := VerticalLayout {
             padding-top: Theme.spacing-lg;
             spacing: Theme.spacing-xs;
+            height: self.preferred-height;
 
             if AlbumView.release-date != "": Text {
                 text: AlbumView.release-date;
@@ -205,44 +204,27 @@ export component AlbumPage inherits PageSurface {
             }
         }
 
-        if AlbumView.versions-loading || AlbumView.other-versions.length > 0: Rectangle {
-            height: Theme.spacing-lg;
-        }
-        if AlbumView.versions-loading || AlbumView.other-versions.length > 0: CardShelf {
-            title: "Other versions";
-            items: AlbumView.other-versions;
-            is-loading: AlbumView.versions-loading;
-            activated(index) => { Navigation.open-card(AlbumView.other-versions[index].kind, AlbumView.other-versions[index].id); }
+        for shelf in AlbumView.shelves: VerticalLayout {
+            vertical-stretch: 0;
+
+            if shelf.items.length > 0: VerticalLayout {
+                padding-top: Theme.spacing-lg;
+
+                CardShelf {
+                    title: shelf.title;
+                    items: shelf.items;
+                    activated(index) => {
+                        Navigation.open-card(shelf.items[index].kind, shelf.items[index].id);
+                    }
+                }
+            }
         }
 
-        if AlbumView.more-albums-loading || AlbumView.more-albums.length > 0: Rectangle {
-            height: Theme.spacing-lg;
-        }
-        if AlbumView.more-albums-loading || AlbumView.more-albums.length > 0: CardShelf {
-            title: root.more-albums-title;
-            items: AlbumView.more-albums;
-            is-loading: AlbumView.more-albums-loading;
-            activated(index) => { Navigation.open-card(AlbumView.more-albums[index].kind, AlbumView.more-albums[index].id); }
-        }
+        if AlbumView.shelves-loading: VerticalLayout {
+            vertical-stretch: 0;
+            padding-top: Theme.spacing-lg;
 
-        if AlbumView.related-artists-loading || AlbumView.related-artists.length > 0: Rectangle {
-            height: Theme.spacing-lg;
-        }
-        if AlbumView.related-artists-loading || AlbumView.related-artists.length > 0: CardShelf {
-            title: "Related artists";
-            items: AlbumView.related-artists;
-            is-loading: AlbumView.related-artists-loading;
-            activated(index) => { Navigation.open-card(AlbumView.related-artists[index].kind, AlbumView.related-artists[index].id); }
-        }
-
-        if AlbumView.related-albums-loading || AlbumView.related-albums.length > 0: Rectangle {
-            height: Theme.spacing-lg;
-        }
-        if AlbumView.related-albums-loading || AlbumView.related-albums.length > 0: CardShelf {
-            title: "Related albums";
-            items: AlbumView.related-albums;
-            is-loading: AlbumView.related-albums-loading;
-            activated(index) => { Navigation.open-card(AlbumView.related-albums[index].kind, AlbumView.related-albums[index].id); }
+            CardShelf { is-loading: true; }
         }
     }
 }

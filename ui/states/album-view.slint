@@ -1,4 +1,4 @@
-import { ArtistRef, MediaCardRef, Song } from "../models/index.slint";
+import { ArtistRef, DiscographyShelfRef, Song } from "../models/index.slint";
 
 export global AlbumView {
     in-out property <string> album-id;
@@ -17,14 +17,8 @@ export global AlbumView {
     in-out property <string> label;
     in-out property <bool> is-favorite: false;
     in-out property <[Song]> songs;
-    in-out property <[MediaCardRef]> other-versions;
-    in-out property <[MediaCardRef]> more-albums;
-    in-out property <[MediaCardRef]> related-artists;
-    in-out property <[MediaCardRef]> related-albums;
-    in-out property <bool> versions-loading: false;
-    in-out property <bool> more-albums-loading: false;
-    in-out property <bool> related-artists-loading: false;
-    in-out property <bool> related-albums-loading: false;
+    in-out property <[DiscographyShelfRef]> shelves;
+    in-out property <bool> shelves-loading: false;
     in-out property <bool> loading: false;
     in-out property <string> error;
 
@@ -45,14 +39,8 @@ export global AlbumView {
         label = "";
         is-favorite = false;
         songs = [];
-        other-versions = [];
-        more-albums = [];
-        related-artists = [];
-        related-albums = [];
-        versions-loading = false;
-        more-albums-loading = false;
-        related-artists-loading = false;
-        related-albums-loading = false;
+        shelves = [];
+        shelves-loading = false;
         loading = false;
         error = "";
     }

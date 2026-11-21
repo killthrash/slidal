@@ -1,8 +1,7 @@
-import { ListView } from "std-widgets.slint";
+import { ListView } from "../primitives/list-view.slint";
 import { Theme } from "../../theme.slint";
 import { MediaCardRef } from "../../models/index.slint";
 import { GridLayout } from "../primitives/grid-layout.slint";
-import { ScrollBar } from "../primitives/scroll-bar.slint";
 import { MediaCard } from "media-card.slint";
 
 export component MediaGrid inherits Rectangle {
@@ -26,49 +25,33 @@ export component MediaGrid inherits Rectangle {
     preferred-height: 0px;
     preferred-width: 0px;
 
-    body := Rectangle {
-        vertical-stretch: 1;
-        clip: true;
+    grid := ListView {
+        width: 100%;
+        height: 100%;
 
-        HorizontalLayout {
-            spacing: Theme.spacing-sm;
+        for r in root.rows: Rectangle {
+            height: r == root.rows - 1
+                ? root.row-height + root.bottom-inset
+                : root.row-height;
 
-            grid := ListView {
-                horizontal-stretch: 1;
-                vertical-scrollbar-policy: always-off;
-                horizontal-scrollbar-policy: always-off;
+            HorizontalLayout {
+                alignment: start;
+                spacing: root.cell-spacing;
 
-                for r in root.rows : Rectangle {
-                    height: r == root.rows - 1
-                        ? root.row-height + root.bottom-inset
-                        : root.row-height;
+                for k in GridLayout.cols-at-row(root.cards.length, root.columns, r): MediaCard {
+                    width: root.cell-width;
+                    title: root.cards[r * root.columns + k].title;
+                    subtitle: root.cards[r * root.columns + k].subtitle;
+                    cover: root.cards[r * root.columns + k].cover;
+                    kind: root.cards[r * root.columns + k].kind;
+                    menu-enabled: root.menu-enabled;
 
-                    HorizontalLayout {
-                        alignment: start;
-                        spacing: root.cell-spacing;
-
-                        for k in GridLayout.cols-at-row(root.cards.length, root.columns, r) : MediaCard {
-                            width: root.cell-width;
-                            title: root.cards[r * root.columns + k].title;
-                            subtitle: root.cards[r * root.columns + k].subtitle;
-                            cover: root.cards[r * root.columns + k].cover;
-                            kind: root.cards[r * root.columns + k].kind;
-                            menu-enabled: root.menu-enabled;
-
-                            activated => { root.activated(r * root.columns + k); }
-                            menu-requested => {
-                                root.menu-requested(r * root.columns + k, self.absolute-position.x,
-                                                    self.absolute-position.y);
-                            }
-                        }
+                    activated => { root.activated(r * root.columns + k); }
+                    menu-requested => {
+                        root.menu-requested(r * root.columns + k, self.absolute-position.x,
+                                            self.absolute-position.y);
                     }
                 }
-            }
-
-            ScrollBar {
-                content-y <=> grid.content-y;
-                content-height: grid.content-height;
-                viewport-height: grid.visible-height;
             }
         }
     }
