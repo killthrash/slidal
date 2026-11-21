@@ -1,16 +1,74 @@
-# Slidal
+<div align="center">
+  <img src="resources/slidal.png" width="128" alt="Slidal logo">
+  <h1 align="center">
+    Slidal
+  </h1>
+  <div align="center">
+    <h3>A fast, native desktop client for TIDAL</h3>
+    <p>Built from the ground up for speed. Slidal brings native performance to TIDAL, with quick library browsing and responsive playback controls.</p>
+  </div>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/szaaamerik/slidal" alt="License: GPL-3.0"></a>
+    <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/downloads/szaaamerik/slidal/total" alt="Downloads across all releases"></a>
+    <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/v/release/szaaamerik/slidal?display_name=tag&include_prereleases&sort=semver&label=release" alt="Latest release"></a>
+  </p>
+</div>
 
-A native TIDAL desktop client built with C++20 and [Slint](https://slint.dev) for the UI, with a custom audio pipeline on top of [miniaudio](https://miniaud.io).
+<img alt="slidal-double-theme-preview" src="https://github.com/user-attachments/assets/c0b7b559-08f7-4ab4-9add-537c5874a88c" />
+
+## Getting started
+
+Get the latest build for your platform from [GitHub Releases](https://github.com/szaaamerik/slidal/releases). Open Slidal and sign in with your TIDAL account.
+
+On Windows, if Slidal says WebView2 is missing, install the [Microsoft Edge WebView2 Runtime](https://go.microsoft.com/fwlink/?LinkId=2124703) and reopen the app.
 
 ## Features
 
-- Home feed, explore, and search
-- Albums, artists, playlists, and track lists
-- Personal library and favorites
-- Synced lyrics
-- Queue with playback history
-- HiFi and HiRes playback: DASH streaming, fMP4 demuxing, AAC and FLAC decoding, gapless-friendly buffer management
-- OAuth login through the system browser, tokens stored in the OS credential store
+Slidal has nearly full feature parity with the official TIDAL desktop client. Stream in HiRes Lossless, watch music videos, and follow along with lyrics. Browse your saved music, start radio from a track or artist, or put on one of your mixes.
+
+## Performance
+
+| App | Idle memory (Private bytes) |  Startup Time | Avg. CPU% (visible) | Avg. CPU% (minimized) | Avg. GPU (fullscreen video) |
+| --- | --- | --- | --- | --- | --- |
+| Slidal (CPU renderer) | **32.21-33.88 MiB** | **~1.02-1.36s** | 0%-0.5% | **0%** | N/A |
+| Slidal (GPU renderer) | 246.16-249.79 MiB (+650%) | **~1.02-1.36s** | **0%-0.2%** | **0%** | 3.6%-3.8% |
+| TIDAL | 613.94-619.11 MiB (+1,766%) | ~3.92s-4.21s | 1.8% | 0.1% | **0.9%-1%** |
+
+> Memory percentages are relative to Slidal with the CPU renderer. Playback started in about the same time in both apps during testing.
+
+### Test environment
+
+- Tests ran on an AMD Ryzen 7 5700X, 32 GB 3600MT/s CL16, RX7800XT, Windows 10 IOT Enterprise LTSC (19044.7846), and a 600/150 Mbps connection.
+- Slidal was built in Release mode using MSVC `19.51.36256` from commit `7ea590420e5a342876a0012ab3d30375618a10aa`.
+- TIDAL was tested with client version `2.48.0.25-release (W: 2026.11.19) (NP: 3.1.5.322)`.
+
+### Benchmark methodology
+
+- Startup was timed from executable launch until the music page fully loaded.
+- Idle memory is the lowest and highest private-bytes reading during the 15 seconds after the music page loaded.
+- CPU usage was averaged during playback of the same four-minute, 24-bit, 96kHz track. For the visible-window test the mouse cursor was outside of the window.
+- GPU usage was averaged during playback of the same three-minute 1080p 30 FPS clip in fullscreen (maximized window for Slidal).  
+
+## Platform support
+
+- Windows is the only supported platform today.
+- Linux support is planned.
+- macOS support is to-be-determined.
+
+## Building on Windows
+
+Requirements:
+
+- CMake 3.25 or newer, Ninja, and Git.
+- Visual Studio or Build Tools with the Desktop development with C++ workload and a Windows SDK.
+- Rust and Cargo for x64 MSVC. The current Slint checkout requires Rust 1.95 or newer.
+
+From an "x64 Native Tools Command Prompt for VS", run:
+
+```bash
+cmake -G Ninja -B build-release -DCMAKE_BUILD_TYPE=Release
+cmake --build build-release
+```
 
 ## Keyboard Shortcuts
 
@@ -20,39 +78,13 @@ Not available, and currently not planned. Slint loses track of keyboard focus on
 
 Slidal has no built-in Discord status, and we plan to keep it that way. [Music Presence](https://github.com/ungive/discord-music-presence) shows what you play on Discord and works with Slidal out of the box. It supports Windows, macOS, and Linux. Install it once and any player you use gets a presence, not just this one.
 
-## Platform support
-
-Windows today. Linux and macOS are planned; platform-specific pieces (media codecs, credential storage, clipboard) are isolated behind core interfaces for that reason.
-
-## Building
-
-Requirements:
-
-- CMake 3.21 or newer
-- A C++20 compiler and your platform toolchain (MSVC on Windows)
-- A Rust toolchain only if CMake builds Slint from source instead of finding a binary install
-
-```bash
-cmake -B build
-cmake --build build --config Release
-```
-
-Run the Windows Debug UI regression checks with `.\scripts\build.bat --target check_slidal_ui`. The checks use local fixtures and a mocked clipboard.
-
-## Repository layout
-
-- `src/core/` - TIDAL API client, auth, playback resolution, audio engine, streaming
-- `src/controllers/` - per-page controllers bridging API state to the UI
-- `src/tools/` - dev-only CLI probe against the live API
-- `ui/` - Slint UI: pages, components, shared state and theme
-- `third_party/` - vendored single-header libraries (see below)
-- `resources/` - fonts
-
-The top level of `src/` holds the application entry point, main-window wiring, and shared page plumbing.
-
 ## License
 
 GPL-3.0-or-later, see [LICENSE](LICENSE). GPL is required by the Slint toolkit this project builds against.
+
+## AI-assisted development
+
+Most of the code was written with AI. I used AI to draft implementations and then iterate on them, then reviewed the resulting code myself. I take responsibility for what ships.
 
 ## Acknowledgements
 
