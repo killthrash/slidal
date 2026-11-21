@@ -14,14 +14,13 @@ export component ListModule inherits Rectangle {
 
     width: 100%;
     height: module-layout.preferred-height;
-    background: transparent;
 
     module-layout := VerticalLayout {
         width: 100%;
         spacing: Theme.spacing-sm;
         alignment: start;
 
-        if root.title != "" : Text {
+        if root.title != "": Text {
             text: root.title;
             font-size: Theme.section-size;
             font-weight: Theme.font-weight-semibold;
@@ -30,9 +29,11 @@ export component ListModule inherits Rectangle {
             accessible-role: none;
         }
 
-        if root.title != "" : Rectangle { height: Theme.spacing-sm; }
+        if root.title != "": Rectangle {
+            height: Theme.spacing-sm;
+        }
 
-        for entry[i] in root.entries : ModuleRow {
+        for entry[i] in root.entries: ModuleRow {
             item: entry;
             is-current: entry.kind == MediaKind.track && root.current-track-id == entry.song.track.id;
             activated => { root.activated(i); }

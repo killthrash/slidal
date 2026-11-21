@@ -27,7 +27,6 @@ export component InputField inherits Rectangle {
         width: parent.width - 2 * Theme.spacing-sm;
         height: 100%;
         vertical-alignment: center;
-        single-line: true;
         font-size: Theme.body-size;
         color: Theme.text-primary;
         selection-background-color: Theme.selected-bg;
@@ -38,7 +37,7 @@ export component InputField inherits Rectangle {
         accessible-label: root.label;
     }
 
-    if root.text == "" : Text {
+    if root.text == "": Text {
         x: Theme.spacing-sm;
         height: 100%;
         vertical-alignment: center;

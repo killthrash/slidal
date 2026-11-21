@@ -20,17 +20,16 @@ export component ThemeGrid inherits Rectangle {
 
     width: 100%;
     height: layout.preferred-height;
-    background: transparent;
 
     layout := VerticalLayout {
         width: 100%;
         spacing: root.row-spacing;
 
-        for r in root.rows : HorizontalLayout {
+        for r in root.rows: HorizontalLayout {
             alignment: start;
             spacing: root.cell-spacing;
 
-            for k in GridLayout.cols-at-row(root.items.length, root.columns, r) : ThemeOption {
+            for k in GridLayout.cols-at-row(root.items.length, root.columns, r): ThemeOption {
                 width: root.cell-width;
                 title: root.items[r * root.columns + k].title;
                 description: root.items[r * root.columns + k].description;

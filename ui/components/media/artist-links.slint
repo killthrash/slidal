@@ -19,9 +19,8 @@ export component ArtistLinks inherits Rectangle {
         height: 100%;
         x: 0;
         y: 0;
-        spacing: 0;
 
-        for artist[j] in root.artists : slot := Rectangle {
+        for artist[j] in root.artists: slot := Rectangle {
             width: run.preferred-width;
             height: 100%;
             property <bool> fits: self.x + self.width <= chain.width;
@@ -30,9 +29,8 @@ export component ArtistLinks inherits Rectangle {
                 visible: slot.fits;
                 width: 100%;
                 height: 100%;
-                spacing: 0;
 
-                if j > 0 : Text {
+                if j > 0: Text {
                     text: ", ";
                     font-size: root.font-size;
                     color: Theme.text-tertiary;

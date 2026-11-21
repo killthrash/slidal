@@ -1,11 +1,21 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
-import { CollaboratorsDialog, InviteDialog, Layout, Library, Navigation, Player, PlaylistView } from "../states/index.slint";
+import {
+    CollaboratorsDialog,
+    InviteDialog,
+    Layout,
+    Library,
+    Navigation,
+    Player,
+    PlaylistView,
+} from "../states/index.slint";
 import { ArtistRef } from "../models/index.slint";
 import { PlaybackContext } from "../enums/index.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
-import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
+import {
+    CopyLinkButton,
+} from "../components/primitives/copy-link-button.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { MenuItem } from "../components/primitives/menu-item.slint";
 import { PopupPanel } from "../components/primitives/popup-panel.slint";
@@ -14,7 +24,9 @@ import { SongListView } from "../components/song-list/song-list-view.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { DetailHeader } from "../components/media/detail-header.slint";
-import { CollaboratorAvatar } from "../components/media/collaborator-avatar.slint";
+import {
+    CollaboratorAvatar,
+} from "../components/media/collaborator-avatar.slint";
 
 export component PlaylistPage inherits PageSurface {
     private property <string> filter-text: "";
@@ -42,13 +54,12 @@ export component PlaylistPage inherits PageSurface {
         padding-left: Theme.spacing-xl;
         padding-right: Theme.spacing-xl;
         padding-top: Theme.spacing-xl;
-        spacing: 0;
 
         DetailHeader {
             cover: PlaylistView.cover;
             title: PlaylistView.title;
 
-            if PlaylistView.description != "" : Text {
+            if PlaylistView.description != "": Text {
                 text: PlaylistView.description;
                 font-size: Theme.small-size;
                 color: Theme.text-secondary;
@@ -57,7 +68,7 @@ export component PlaylistPage inherits PageSurface {
                 overflow: elide;
             }
 
-            if PlaylistView.owner-name != "" || PlaylistView.is-owned || PlaylistView.collaborator-count > 0 : HorizontalLayout {
+            if PlaylistView.owner-name != "" || PlaylistView.is-owned || PlaylistView.collaborator-count > 0: HorizontalLayout {
                 alignment: start;
                 spacing: Theme.spacing-xs;
 
@@ -69,7 +80,7 @@ export component PlaylistPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if PlaylistView.is-owned : Text {
+                if PlaylistView.is-owned: Text {
                     text: "you";
                     font-size: Theme.small-size;
                     font-weight: Theme.font-weight-semibold;
@@ -78,14 +89,14 @@ export component PlaylistPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if !PlaylistView.is-owned && PlaylistView.owner-artist-id != 0 : LinkText {
+                if !PlaylistView.is-owned && PlaylistView.owner-artist-id != 0: LinkText {
                     text: PlaylistView.owner-name;
                     font-weight: Theme.font-weight-semibold;
                     text-color: Theme.text-secondary;
                     clicked => { Navigation.open-artist(PlaylistView.owner-artist-id); }
                 }
 
-                if !PlaylistView.is-owned && PlaylistView.owner-artist-id == 0 : Text {
+                if !PlaylistView.is-owned && PlaylistView.owner-artist-id == 0: Text {
                     min-width: 0;
                     text: PlaylistView.owner-name;
                     font-size: Theme.small-size;
@@ -96,7 +107,7 @@ export component PlaylistPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned : Text {
+                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned: Text {
                     text: "·";
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
@@ -104,22 +115,22 @@ export component PlaylistPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if !root.compact-mode && PlaylistView.collaborator-count > 0 : HorizontalLayout {
+                if !root.compact-mode && PlaylistView.collaborator-count > 0: HorizontalLayout {
                     spacing: Theme.spacing-xs;
                     cross-axis-alignment: center;
 
-                    for person in PlaylistView.collaborator-avatars : CollaboratorAvatar {
+                    for person in PlaylistView.collaborator-avatars: CollaboratorAvatar {
                         initials: person.initials;
                         avatar-size: Theme.control-sm;
                     }
                 }
 
-                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned : LinkText {
+                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned: LinkText {
                     min-width: Theme.cover-lg;
                     text: PlaylistView.collaborator-count == 0 ? "Invite collaborators"
                         : PlaylistView.collaborator-count == 1
-                            ? "1 collaborator"
-                            : PlaylistView.collaborator-count + " collaborators";
+                        ? "1 collaborator"
+                        : PlaylistView.collaborator-count + " collaborators";
                     text-color: Theme.text-secondary;
                     clicked => {
                         if (PlaylistView.collaborator-count == 0) {
@@ -162,7 +173,9 @@ export component PlaylistPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle {
+            height: Theme.spacing-md;
+        }
 
         controls := HorizontalLayout {
             spacing: Theme.spacing-xs;
@@ -184,7 +197,7 @@ export component PlaylistPage inherits PageSurface {
                 clicked => { root.shuffle-playlist(); }
             }
 
-            if !PlaylistView.is-owned : ActionButton {
+            if !PlaylistView.is-owned: ActionButton {
                 icon-only: true;
                 icon-commands: PlaylistView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
                 label: PlaylistView.is-favorite ? "Remove from favorites" : "Add to favorites";
@@ -194,7 +207,7 @@ export component PlaylistPage inherits PageSurface {
                 }
             }
 
-            if PlaylistView.is-owned : ActionButton {
+            if PlaylistView.is-owned: ActionButton {
                 label: "Edit";
                 icon-commands: Icons.edit;
                 icon-only: root.compact-mode;
@@ -212,13 +225,12 @@ export component PlaylistPage inherits PageSurface {
                 text <=> root.filter-text;
             }
 
-            if PlaylistView.share-url != "" : CopyLinkButton {
+            if PlaylistView.share-url != "": CopyLinkButton {
                 copy-label: "Copy playlist link";
                 share-url: PlaylistView.share-url;
-
             }
 
-            if PlaylistView.is-owned || PlaylistView.songs.length > 0 : more-menu-wrap := Rectangle {
+            if PlaylistView.is-owned || PlaylistView.songs.length > 0: more-menu-wrap := Rectangle {
                 width: Theme.control-md;
                 height: Theme.control-md;
 
@@ -237,41 +249,43 @@ export component PlaylistPage inherits PageSurface {
                     width: Theme.menu-width;
                     height: more-menu-layout.preferred-height;
 
-                PopupPanel {
-                    width: 100%;
-                    height: 100%;
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
 
-                    more-menu-layout := VerticalLayout {
-                        padding: Theme.spacing-sm;
-                        spacing: Theme.spacing-xs;
+                        more-menu-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
 
-                        if PlaylistView.songs.length > 0 : MenuItem {
-                            text: "Add playlist to queue";
-                            icon-commands: Icons.queue;
-                            clicked => {
-                                root.add-to-queue();
-                                more-popup.close();
+                            if PlaylistView.songs.length > 0: MenuItem {
+                                text: "Add playlist to queue";
+                                icon-commands: Icons.queue;
+                                clicked => {
+                                    root.add-to-queue();
+                                    more-popup.close();
+                                }
                             }
-                        }
 
-                        if PlaylistView.is-owned : MenuItem {
-                            text: "Delete playlist…";
-                            danger: true;
-                            icon-commands: Icons.window-close;
-                            clicked => {
-                                more-popup.close();
-                                root.delete-playlist();
+                            if PlaylistView.is-owned: MenuItem {
+                                text: "Delete playlist…";
+                                danger: true;
+                                icon-commands: Icons.window-close;
+                                clicked => {
+                                    more-popup.close();
+                                    root.delete-playlist();
+                                }
                             }
                         }
                     }
                 }
-                }
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle {
+            height: Theme.spacing-md;
+        }
 
-        if PlaylistView.loading || PlaylistView.error != "" : VerticalLayout {
+        if PlaylistView.loading || PlaylistView.error != "": VerticalLayout {
             vertical-stretch: 1;
             alignment: center;
             spacing: Theme.spacing-md;
@@ -282,7 +296,7 @@ export component PlaylistPage inherits PageSurface {
                 error: PlaylistView.error;
             }
 
-            if !PlaylistView.loading && PlaylistView.error != "" : HorizontalLayout {
+            if !PlaylistView.loading && PlaylistView.error != "": HorizontalLayout {
                 alignment: center;
 
                 ActionButton {
@@ -293,7 +307,7 @@ export component PlaylistPage inherits PageSurface {
             }
         }
 
-        if !PlaylistView.loading && PlaylistView.error == "" : SongListView {
+        if !PlaylistView.loading && PlaylistView.error == "": SongListView {
             vertical-stretch: 1;
             songs: PlaylistView.songs;
             query: root.filter-text;
@@ -314,7 +328,11 @@ export component PlaylistPage inherits PageSurface {
             }
 
             play(index) => {
-                Player.play-context(PlaylistView.songs, index, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title });
+                Player.play-context(PlaylistView.songs, index, {
+                    kind: PlaybackContext.playlist,
+                    id: PlaylistView.playlist-id,
+                    title: PlaylistView.title
+                });
             }
 
             toggle-favorite(index) => {

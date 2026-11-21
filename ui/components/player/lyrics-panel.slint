@@ -62,10 +62,8 @@ export component LyricsPanel inherits Rectangle {
         }
     }
 
-    if !root.docked : TouchArea {
-        width: 100%;
-        height: 100%;
-        clicked => { }
+    if !root.docked: TouchArea {
+        clicked => {}
     }
 
     VerticalLayout {
@@ -89,7 +87,10 @@ export component LyricsPanel inherits Rectangle {
             vertical-stretch: 1;
             content-height: lyric-list.preferred-height;
             content-width: self.width;
-            animate content-y { duration: Theme.duration-fast; easing: ease-out; }
+            animate content-y {
+                duration: Theme.duration-fast;
+                easing: ease-out;
+            }
             flicked => { root.follow = false; }
 
             lyric-list := VerticalLayout {
@@ -98,9 +99,8 @@ export component LyricsPanel inherits Rectangle {
                 height: self.preferred-height;
                 padding-top: Theme.spacing-xl;
                 padding-bottom: root.bottom-inset;
-                spacing: 0;
 
-                for line[i] in Lyrics.lines : LyricLineView {
+                for line[i] in Lyrics.lines: LyricLineView {
                     time-ms: line.time-ms;
                     lyric-text: line.text;
                     is-gap: line.is-gap;
@@ -118,7 +118,7 @@ export component LyricsPanel inherits Rectangle {
         }
     }
 
-    if !root.follow && Lyrics.lines.length > 0 : ActionButton {
+    if !root.follow && Lyrics.lines.length > 0: ActionButton {
         label: "Jump to current line";
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - root.bottom-inset;
@@ -129,9 +129,7 @@ export component LyricsPanel inherits Rectangle {
         }
     }
 
-    if Lyrics.loading : Rectangle {
-        width: 100%;
-        height: 100%;
+    if Lyrics.loading: Rectangle {
         background: Theme.page-bg-raised;
 
         VerticalLayout {
@@ -157,7 +155,7 @@ export component LyricsPanel inherits Rectangle {
         }
     }
 
-    if !Lyrics.loading && Lyrics.lines.length == 0 : Text {
+    if !Lyrics.loading && Lyrics.lines.length == 0: Text {
         x: Theme.spacing-lg;
         y: (parent.height - self.height) / 2;
         width: parent.width - 2 * Theme.spacing-lg;

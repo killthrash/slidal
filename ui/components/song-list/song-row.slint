@@ -32,8 +32,8 @@ export component SongRow inherits Clickable {
 
     private property <string> title-text:
         root.song.track.version == ""
-            ? root.song.track.title
-            : root.song.track.title + " (" + root.song.track.version + ")";
+        ? root.song.track.title
+        : root.song.track.title + " (" + root.song.track.version + ")";
 
     private property <length> menu-x;
     private property <length> menu-y;
@@ -56,16 +56,15 @@ export component SongRow inherits Clickable {
     background: root.has-hover
         ? Theme.hover-bg
         : root.is-current
-            ? Theme.selected-bg-dim
-            : (root.alternate ? Theme.row-alt-bg : transparent);
+        ? Theme.selected-bg-dim
+        : (root.alternate ? Theme.row-alt-bg : transparent);
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label:
-        root.number + ". " + root.title-text
-            + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name)
-            + (root.song.track.is-video ? ", video" : "")
-            + ", " + Format.track-duration(root.song.track.duration);
+    accessible-label: root.number + ". " + root.title-text
+        + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name)
+        + (root.song.track.is-video ? ", video" : "")
+        + ", " + Format.track-duration(root.song.track.duration);
     accessible-action-default => { root.play(); }
 
     HorizontalLayout {
@@ -80,7 +79,7 @@ export component SongRow inherits Clickable {
         Rectangle {
             width: SongColumns.number;
 
-            if root.is-current : Path {
+            if root.is-current: Path {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 width: Theme.icon-sm;
@@ -91,7 +90,7 @@ export component SongRow inherits Clickable {
                 fill: Theme.accent;
             }
 
-            if !root.is-current && root.has-hover : Path {
+            if !root.is-current && root.has-hover: Path {
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 width: Theme.icon-sm;
@@ -102,7 +101,7 @@ export component SongRow inherits Clickable {
                 fill: Theme.text-primary;
             }
 
-            if !root.is-current && !root.has-hover : Text {
+            if !root.is-current && !root.has-hover: Text {
                 width: 100%;
                 height: 100%;
                 text: root.number;
@@ -115,7 +114,7 @@ export component SongRow inherits Clickable {
             }
         }
 
-        if root.show-covers : Rectangle {
+        if root.show-covers: Rectangle {
             width: SongColumns.cover;
 
             CoverArt {
@@ -148,25 +147,25 @@ export component SongRow inherits Clickable {
                 accessible-role: none;
             }
 
-            if root.song.track.is-video : Badge {
+            if root.song.track.is-video: Badge {
                 icon-commands: Icons.video;
                 icon-viewbox-w: 640;
                 icon-viewbox-h: 640;
                 badge-color: Theme.text-tertiary;
             }
 
-            if root.song.track.is-explicit : Badge {
+            if root.song.track.is-explicit: Badge {
                 text: "E";
             }
 
-            if root.song.track.is-dolby-atmos : Badge {
+            if root.song.track.is-dolby-atmos: Badge {
                 icon-commands: Icons.dolby-atmos;
                 icon-viewbox-w: 24;
                 icon-viewbox-h: 24;
                 badge-color: Theme.text-tertiary;
             }
 
-            if root.song.track.is-uploaded : Badge {
+            if root.song.track.is-uploaded: Badge {
                 icon-commands: Icons.uploaded-badge;
                 icon-viewbox-w: 640;
                 icon-viewbox-h: 640;
@@ -174,7 +173,7 @@ export component SongRow inherits Clickable {
             }
         }
 
-        if root.show-artists : ArtistLinks {
+        if root.show-artists: ArtistLinks {
             horizontal-stretch: SongColumns.artist-stretch;
             preferred-width: 0px;
             min-width: 0px;
@@ -183,10 +182,9 @@ export component SongRow inherits Clickable {
             open-artist(artist) => { root.open-artist(artist); }
         }
 
-        if root.show-album : LinkText {
+        if root.show-album: LinkText {
             horizontal-stretch: SongColumns.album-stretch;
             preferred-width: 0px;
-            min-width: 0px;
             text: root.song.track.album;
             clicked => {
                 if (root.song.track.album-id > 0) {
@@ -195,7 +193,7 @@ export component SongRow inherits Clickable {
             }
         }
 
-        if root.show-date-added : Text {
+        if root.show-date-added: Text {
             width: SongColumns.date-added;
             text: root.song.date-added;
             font-size: Theme.caption-size;

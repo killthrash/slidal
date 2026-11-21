@@ -25,15 +25,13 @@ export component SongListRow inherits VerticalLayout {
     callback open-album;
     callback remove(string);
 
-    spacing: 0;
     height: SongColumns.row-height
         + (root.shows-disc-header && root.song.track.disc-start ? SongColumns.disc-header-height : 0px)
         + root.bottom-inset;
 
-    if root.shows-disc-header && root.song.track.disc-start : HorizontalLayout {
+    if root.shows-disc-header && root.song.track.disc-start: HorizontalLayout {
         height: SongColumns.disc-header-height;
         padding-left: SongColumns.padding-left;
-        spacing: 0;
         alignment: start;
 
         Text {

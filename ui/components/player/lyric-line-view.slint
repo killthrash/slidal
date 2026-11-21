@@ -27,8 +27,6 @@ export component LyricLineView inherits Rectangle {
     }
 
     touch := TouchArea {
-        width: 100%;
-        height: 100%;
         mouse-cursor: root.is-gap ? MouseCursor.default : MouseCursor.pointer;
         clicked => {
             if !root.is-gap {
@@ -37,7 +35,7 @@ export component LyricLineView inherits Rectangle {
         }
     }
 
-    if root.is-gap : Path {
+    if root.is-gap: Path {
         width: Theme.icon-sm;
         height: Theme.icon-sm;
         x: root.right-to-left ? parent.width - self.width - Theme.spacing-lg : Theme.spacing-lg;

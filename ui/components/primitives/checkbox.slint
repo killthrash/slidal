@@ -14,7 +14,6 @@ export component Checkbox inherits Clickable {
 
     width: Theme.control-md;
     height: Theme.control-md;
-    background: transparent;
 
     clicked => { root.toggled(!root.checked); }
 
@@ -34,15 +33,15 @@ export component Checkbox inherits Clickable {
         border-color: root.has-focus
             ? Theme.accent-bright
             : (root.checked
-                ? Theme.accent
-                : (root.is-pressed || root.has-hover ? Theme.text-secondary : Theme.text-tertiary));
+            ? Theme.accent
+            : (root.is-pressed || root.has-hover ? Theme.text-secondary : Theme.text-tertiary));
         background: root.checked
             ? (root.is-pressed ? Theme.accent-dim : Theme.accent)
             : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
         animate background { duration: Theme.duration-fast; }
         animate border-color { duration: Theme.duration-fast; }
 
-        if root.checked : Path {
+        if root.checked: Path {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
             width: Theme.icon-sm;

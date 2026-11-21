@@ -1,7 +1,12 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { MusicTab, PlaybackContext } from "../enums/index.slint";
-import { ExploreView, HomeView, MusicView, UploadsView } from "../states/index.slint";
+import {
+    ExploreView,
+    HomeView,
+    MusicView,
+    UploadsView,
+} from "../states/index.slint";
 import { FeedPage } from "feed-page.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 
@@ -66,7 +71,6 @@ export component MusicPage inherits PageSurface {
         alignment: start;
 
         music-tab-home := MusicTabButton {
-            tab: MusicTab.home;
             icon: Icons.home;
             icon-viewbox: 640;
             label: "Home";

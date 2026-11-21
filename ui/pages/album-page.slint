@@ -3,10 +3,18 @@ import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
 import { ArtistRef } from "../models/index.slint";
 import { MediaKind, PlaybackContext } from "../enums/index.slint";
-import { Layout, Library, Navigation, Player, AlbumView } from "../states/index.slint";
+import {
+    Layout,
+    Library,
+    Navigation,
+    Player,
+    AlbumView,
+} from "../states/index.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
 import { ArtistLinks } from "../components/media/artist-links.slint";
-import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
+import {
+    CopyLinkButton,
+} from "../components/primitives/copy-link-button.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
 import { CardShelf } from "../components/media/card-shelf.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
@@ -38,7 +46,7 @@ export component AlbumPage inherits PageSurface {
             eyebrow-badge: AlbumView.unreleased-label;
             title: AlbumView.version == "" ? AlbumView.title : AlbumView.title + " (" + AlbumView.version + ")";
 
-            if AlbumView.artists.length > 0 : ArtistLinks {
+            if AlbumView.artists.length > 0: ArtistLinks {
                 artists: AlbumView.artists;
                 font-size: Theme.body-size;
                 font-weight: Theme.font-weight-semibold;
@@ -77,7 +85,10 @@ export component AlbumPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
+        Rectangle {
+            height: Theme.spacing-md;
+            vertical-stretch: 0;
+        }
 
         controls := HorizontalLayout {
             spacing: Theme.spacing-xs;
@@ -109,18 +120,22 @@ export component AlbumPage inherits PageSurface {
                 }
             }
 
-            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
 
             CopyLinkButton {
                 copy-label: "Copy album link";
                 share-url: AlbumView.share-url;
-
             }
         }
 
-        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
+        Rectangle {
+            height: Theme.spacing-md;
+            vertical-stretch: 0;
+        }
 
-        if AlbumView.loading || AlbumView.error != "" : LoadState {
+        if AlbumView.loading || AlbumView.error != "": LoadState {
             vertical-stretch: 1;
             height: 96px;
             loading: AlbumView.loading;
@@ -128,12 +143,11 @@ export component AlbumPage inherits PageSurface {
             error: AlbumView.error;
         }
 
-        if !AlbumView.loading && AlbumView.error == "" : SongListView {
+        if !AlbumView.loading && AlbumView.error == "": SongListView {
             embedded: true;
             songs: AlbumView.songs;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: 0px;
             show-covers: false;
             show-album: false;
             show-disc-headers: AlbumView.disc-count > 1;
@@ -156,11 +170,11 @@ export component AlbumPage inherits PageSurface {
             }
         }
 
-        if AlbumView.release-date != "" || AlbumView.copyright != "" || AlbumView.label != "" : metadata-footer := VerticalLayout {
+        if AlbumView.release-date != "" || AlbumView.copyright != "" || AlbumView.label != "": metadata-footer := VerticalLayout {
             padding-top: Theme.spacing-lg;
             spacing: Theme.spacing-xs;
 
-            if AlbumView.release-date != "" : Text {
+            if AlbumView.release-date != "": Text {
                 text: AlbumView.release-date;
                 font-size: Theme.caption-size;
                 color: Theme.text-tertiary;
@@ -174,7 +188,7 @@ export component AlbumPage inherits PageSurface {
                 accessible-role: none;
             }
 
-            if AlbumView.copyright != "" : Text {
+            if AlbumView.copyright != "": Text {
                 text: AlbumView.copyright;
                 font-size: Theme.caption-size;
                 color: Theme.text-tertiary;
@@ -182,7 +196,7 @@ export component AlbumPage inherits PageSurface {
                 accessible-role: none;
             }
 
-            if AlbumView.label != "" : Text {
+            if AlbumView.label != "": Text {
                 text: AlbumView.label;
                 font-size: Theme.caption-size;
                 font-weight: Theme.font-weight-semibold;
@@ -191,32 +205,40 @@ export component AlbumPage inherits PageSurface {
             }
         }
 
-        if AlbumView.versions-loading || AlbumView.other-versions.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if AlbumView.versions-loading || AlbumView.other-versions.length > 0 : CardShelf {
+        if AlbumView.versions-loading || AlbumView.other-versions.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if AlbumView.versions-loading || AlbumView.other-versions.length > 0: CardShelf {
             title: "Other versions";
             items: AlbumView.other-versions;
             is-loading: AlbumView.versions-loading;
             activated(index) => { Navigation.open-card(AlbumView.other-versions[index].kind, AlbumView.other-versions[index].id); }
         }
 
-        if AlbumView.more-albums-loading || AlbumView.more-albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if AlbumView.more-albums-loading || AlbumView.more-albums.length > 0 : CardShelf {
+        if AlbumView.more-albums-loading || AlbumView.more-albums.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if AlbumView.more-albums-loading || AlbumView.more-albums.length > 0: CardShelf {
             title: root.more-albums-title;
             items: AlbumView.more-albums;
             is-loading: AlbumView.more-albums-loading;
             activated(index) => { Navigation.open-card(AlbumView.more-albums[index].kind, AlbumView.more-albums[index].id); }
         }
 
-        if AlbumView.related-artists-loading || AlbumView.related-artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if AlbumView.related-artists-loading || AlbumView.related-artists.length > 0 : CardShelf {
+        if AlbumView.related-artists-loading || AlbumView.related-artists.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if AlbumView.related-artists-loading || AlbumView.related-artists.length > 0: CardShelf {
             title: "Related artists";
             items: AlbumView.related-artists;
             is-loading: AlbumView.related-artists-loading;
             activated(index) => { Navigation.open-card(AlbumView.related-artists[index].kind, AlbumView.related-artists[index].id); }
         }
 
-        if AlbumView.related-albums-loading || AlbumView.related-albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if AlbumView.related-albums-loading || AlbumView.related-albums.length > 0 : CardShelf {
+        if AlbumView.related-albums-loading || AlbumView.related-albums.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if AlbumView.related-albums-loading || AlbumView.related-albums.length > 0: CardShelf {
             title: "Related albums";
             items: AlbumView.related-albums;
             is-loading: AlbumView.related-albums-loading;

@@ -1,7 +1,13 @@
 import { Theme } from "../theme.slint";
 import { ArtistRef } from "../models/index.slint";
 import { MediaKind, PlaybackContext } from "../enums/index.slint";
-import { Layout, Library, Navigation, Player, SearchResultsView } from "../states/index.slint";
+import {
+    Layout,
+    Library,
+    Navigation,
+    Player,
+    SearchResultsView,
+} from "../states/index.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
@@ -31,17 +37,21 @@ export component SearchResultsPage inherits PageSurface {
             overflow: elide;
         }
 
-        if SearchResultsView.did-you-mean != "" : Rectangle { height: Theme.spacing-xs; }
-        if SearchResultsView.did-you-mean != "" : LinkText {
+        if SearchResultsView.did-you-mean != "": Rectangle {
+            height: Theme.spacing-xs;
+        }
+        if SearchResultsView.did-you-mean != "": LinkText {
             text: "Did you mean \"" + SearchResultsView.did-you-mean + "\"?";
             font-size: Theme.small-size;
             font-weight: Theme.font-weight-semibold;
             clicked => { root.search-again(SearchResultsView.did-you-mean); }
         }
 
-        Rectangle { height: Theme.spacing-lg; }
+        Rectangle {
+            height: Theme.spacing-lg;
+        }
 
-        if SearchResultsView.loading || SearchResultsView.error != "" || (root.loaded && !root.has-results) : search-status := LoadState {
+        if SearchResultsView.loading || SearchResultsView.error != "" || (root.loaded && !root.has-results): search-status := LoadState {
             height: 96px;
             loading: SearchResultsView.loading;
             loading-text: "Searching…";
@@ -49,24 +59,23 @@ export component SearchResultsPage inherits PageSurface {
             empty-text: "No results for \"" + SearchResultsView.query + "\"";
         }
 
-        if root.loaded && SearchResultsView.top-result.id != "" : TopResult {
+        if root.loaded && SearchResultsView.top-result.id != "": TopResult {
             result: SearchResultsView.top-result;
             activated => { Navigation.open-card(SearchResultsView.top-result.kind, SearchResultsView.top-result.id); }
         }
 
-        if root.loaded && SearchResultsView.tracks.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if root.loaded && SearchResultsView.tracks.length > 0 : SectionHeader {
+        if root.loaded && SearchResultsView.tracks.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if root.loaded && SearchResultsView.tracks.length > 0: SectionHeader {
             title: "Tracks";
         }
 
-        if root.loaded && SearchResultsView.tracks.length > 0 : SongListView {
+        if root.loaded && SearchResultsView.tracks.length > 0: SongListView {
             embedded: true;
             songs: SearchResultsView.tracks;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: 0px;
-            show-covers: true;
-            show-album: true;
             empty-text: "No tracks found.";
 
             play(index) => {
@@ -86,29 +95,37 @@ export component SearchResultsPage inherits PageSurface {
             }
         }
 
-        if root.loaded && SearchResultsView.videos.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if root.loaded && SearchResultsView.videos.length > 0 : CardShelf {
+        if root.loaded && SearchResultsView.videos.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if root.loaded && SearchResultsView.videos.length > 0: CardShelf {
             title: "Videos";
             items: SearchResultsView.videos;
             activated(index) => { Navigation.open-card(SearchResultsView.videos[index].kind, SearchResultsView.videos[index].id); }
         }
 
-        if root.loaded && SearchResultsView.albums.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if root.loaded && SearchResultsView.albums.length > 0 : CardShelf {
+        if root.loaded && SearchResultsView.albums.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if root.loaded && SearchResultsView.albums.length > 0: CardShelf {
             title: "Albums";
             items: SearchResultsView.albums;
             activated(index) => { Navigation.open-card(SearchResultsView.albums[index].kind, SearchResultsView.albums[index].id); }
         }
 
-        if root.loaded && SearchResultsView.artists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if root.loaded && SearchResultsView.artists.length > 0 : CardShelf {
+        if root.loaded && SearchResultsView.artists.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if root.loaded && SearchResultsView.artists.length > 0: CardShelf {
             title: "Artists";
             items: SearchResultsView.artists;
             activated(index) => { Navigation.open-card(SearchResultsView.artists[index].kind, SearchResultsView.artists[index].id); }
         }
 
-        if root.loaded && SearchResultsView.playlists.length > 0 : Rectangle { height: Theme.spacing-lg; }
-        if root.loaded && SearchResultsView.playlists.length > 0 : CardShelf {
+        if root.loaded && SearchResultsView.playlists.length > 0: Rectangle {
+            height: Theme.spacing-lg;
+        }
+        if root.loaded && SearchResultsView.playlists.length > 0: CardShelf {
             title: "Playlists";
             items: SearchResultsView.playlists;
             activated(index) => { Navigation.open-card(SearchResultsView.playlists[index].kind, SearchResultsView.playlists[index].id); }

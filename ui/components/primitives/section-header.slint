@@ -7,7 +7,6 @@ export component SectionHeader inherits Rectangle {
     callback action;
 
     height: Theme.control-sm;
-    background: transparent;
 
     HorizontalLayout {
         width: 100%;
@@ -24,9 +23,10 @@ export component SectionHeader inherits Rectangle {
             accessible-role: none;
         }
 
-        if root.action-label != "" : LinkText {
+        if root.action-label != "": LinkText {
             text: root.action-label;
             font-weight: Theme.font-weight-semibold;
+            horizontal-stretch: 0;
             clicked => { root.action(); }
         }
     }

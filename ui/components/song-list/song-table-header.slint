@@ -29,7 +29,6 @@ export component SongTableHeader inherits Rectangle {
     }
 
     height: SongColumns.header-height;
-    background: transparent;
 
     HorizontalLayout {
         padding-left: SongColumns.padding-left;
@@ -44,7 +43,7 @@ export component SongTableHeader inherits Rectangle {
             clicked => { root.request-sort(SongSort.none); }
         }
 
-        if root.show-covers : Rectangle {
+        if root.show-covers: Rectangle {
             width: SongColumns.cover;
             accessible-role: none;
         }
@@ -60,7 +59,7 @@ export component SongTableHeader inherits Rectangle {
             clicked => { root.request-sort(SongSort.title); }
         }
 
-        if root.show-artists : SongHeaderCell {
+        if root.show-artists: SongHeaderCell {
             horizontal-stretch: SongColumns.artist-stretch;
             preferred-width: 0px;
             min-width: 0px;
@@ -71,7 +70,7 @@ export component SongTableHeader inherits Rectangle {
             clicked => { root.request-sort(SongSort.artist); }
         }
 
-        if root.show-album : SongHeaderCell {
+        if root.show-album: SongHeaderCell {
             horizontal-stretch: SongColumns.album-stretch;
             preferred-width: 0px;
             min-width: 0px;
@@ -82,7 +81,7 @@ export component SongTableHeader inherits Rectangle {
             clicked => { root.request-sort(SongSort.album); }
         }
 
-        if root.show-date-added : SongHeaderCell {
+        if root.show-date-added: SongHeaderCell {
             width: SongColumns.date-added;
             text: "Date added";
             sortable: root.sortable;

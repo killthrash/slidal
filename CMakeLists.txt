@@ -60,7 +60,7 @@ if(NOT HOST_LOGICAL_CORES OR HOST_LOGICAL_CORES LESS 1)
     set(HOST_LOGICAL_CORES 4)
 endif()
 
-slint_target_sources(slidal ui/app-window.slint COMPILATION_UNITS ${HOST_LOGICAL_CORES})
+slint_target_sources(slidal slint-project.json COMPILATION_UNITS ${HOST_LOGICAL_CORES})
 set_property(TARGET slidal PROPERTY SLINT_EMBED_RESOURCES embed-files)
 
 target_precompile_headers(slidal PRIVATE

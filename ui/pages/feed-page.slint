@@ -30,17 +30,16 @@ export component FeedPage inherits Rectangle {
             padding-left: Theme.spacing-xl;
             padding-right: Theme.spacing-xl;
             padding-top: Theme.spacing-sm;
-            spacing: 0;
             alignment: start;
 
-            if root.is-loading || root.load-error != "" || root.modules.length == 0 : LoadState {
+            if root.is-loading || root.load-error != "" || root.modules.length == 0: LoadState {
                 height: 96px;
                 loading: root.is-loading;
                 error: root.load-error;
                 empty-text: "Nothing to show right now.";
             }
 
-            if root.loaded : ModuleFeed {
+            if root.loaded: ModuleFeed {
                 modules: root.modules;
                 current-track-id: Player.current-track.id;
 
@@ -62,7 +61,9 @@ export component FeedPage inherits Rectangle {
                 open-album(id) => { Navigation.open-album(id); }
             }
 
-            Rectangle { height: Layout.page-bottom-inset; }
+            Rectangle {
+                height: Layout.page-bottom-inset;
+            }
         }
     }
 }

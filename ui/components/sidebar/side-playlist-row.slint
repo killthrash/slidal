@@ -36,8 +36,6 @@ export component SidePlaylistRow inherits SideClickable {
         // Owns all pointer interaction so it stays an ancestor of the menu
         // button; a sibling TouchArea would lose hover to it and oscillate.
         interaction := TouchArea {
-            width: 100%;
-            height: 100%;
             mouse-cursor: pointer;
             changed has-hover => { root.row-hover = self.has-hover; }
             clicked => { root.activated(); }
@@ -55,14 +53,14 @@ export component SidePlaylistRow inherits SideClickable {
                 spacing: Theme.spacing-sm;
                 alignment: root.compact ? LayoutAlignment.center : LayoutAlignment.stretch;
 
-                if root.compact : CoverArt {
+                if root.compact: CoverArt {
                     width: Theme.cover-md;
                     height: Theme.cover-md;
                     icon-size: Theme.icon-sm;
                     cover: root.cover;
                 }
 
-                if !root.compact : MediaInfo {
+                if !root.compact: MediaInfo {
                     cover-size: Theme.cover-md;
                     cover: root.cover;
                     kind: MediaKind.playlist;
@@ -70,7 +68,7 @@ export component SidePlaylistRow inherits SideClickable {
                     subtitle: root.count-text;
                 }
 
-                if !root.compact : Rectangle {
+                if !root.compact: Rectangle {
                     width: Theme.control-sm;
 
                     // Focus-less on purpose: Clickable's fs.focus() on click
@@ -79,7 +77,6 @@ export component SidePlaylistRow inherits SideClickable {
                         width: Theme.control-sm;
                         height: Theme.control-sm;
                         border-radius: Theme.radius-m;
-                        background: transparent;
                         opacity: interaction.has-hover ? 1 : 0;
                         animate opacity { duration: Theme.duration-fast; }
                         accessible-role: button;

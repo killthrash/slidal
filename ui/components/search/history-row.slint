@@ -18,8 +18,6 @@ export component HistoryRow inherits Rectangle {
     accessible-label: root.text;
 
     touch := TouchArea {
-        width: 100%;
-        height: 100%;
         mouse-cursor: pointer;
         clicked => { root.activated(); }
     }

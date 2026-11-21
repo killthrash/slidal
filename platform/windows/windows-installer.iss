@@ -40,11 +40,12 @@ Name: "{userprograms}\Slidal"; Filename: "{app}\slidal.exe"
 Filename: "{app}\slidal.exe"; Description: "Open Slidal"; Flags: postinstall nowait skipifsilent
 
 [Code]
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
   StartupApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
   ValueName = 'slidal';
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Command: String;
 begin

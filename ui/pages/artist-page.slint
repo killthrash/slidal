@@ -2,9 +2,17 @@ import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { ArtistRef } from "../models/index.slint";
 import { MediaKind, PlaybackContext } from "../enums/index.slint";
-import { Layout, Library, Navigation, Player, ArtistView } from "../states/index.slint";
+import {
+    Layout,
+    Library,
+    Navigation,
+    Player,
+    ArtistView,
+} from "../states/index.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
-import { CopyLinkButton } from "../components/primitives/copy-link-button.slint";
+import {
+    CopyLinkButton,
+} from "../components/primitives/copy-link-button.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
 import { SongListView } from "../components/song-list/song-list-view.slint";
@@ -31,14 +39,14 @@ export component ArtistPage inherits PageSurface {
             icon: Icons.account;
             title: ArtistView.name;
 
-            if ArtistView.fan-count-text != "" : Text {
+            if ArtistView.fan-count-text != "": Text {
                 text: ArtistView.fan-count-text;
                 font-size: Theme.small-size;
                 color: Theme.text-secondary;
                 accessible-role: none;
             }
 
-            if ArtistView.biography-short != "" : Text {
+            if ArtistView.biography-short != "": Text {
                 text: ArtistView.biography-short;
                 max-height: 64px;
                 font-size: Theme.small-size;
@@ -47,7 +55,7 @@ export component ArtistPage inherits PageSurface {
                 overflow: elide;
             }
 
-            if ArtistView.biography-expandable : HorizontalLayout {
+            if ArtistView.biography-expandable: HorizontalLayout {
                 alignment: start;
 
                 LinkText {
@@ -58,7 +66,10 @@ export component ArtistPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
+        Rectangle {
+            height: Theme.spacing-md;
+            vertical-stretch: 0;
+        }
 
         controls := HorizontalLayout {
             spacing: Theme.spacing-xs;
@@ -80,7 +91,7 @@ export component ArtistPage inherits PageSurface {
                 clicked => { root.shuffle-artist(); }
             }
 
-            if ArtistView.has-radio : ActionButton {
+            if ArtistView.has-radio: ActionButton {
                 label: "Radio";
                 icon-commands: Icons.mixes-radio;
                 icon-viewbox: 640;
@@ -99,18 +110,22 @@ export component ArtistPage inherits PageSurface {
                 }
             }
 
-            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
 
             CopyLinkButton {
                 copy-label: "Copy artist link";
                 share-url: ArtistView.share-url;
-
             }
         }
 
-        Rectangle { height: Theme.spacing-md; vertical-stretch: 0; }
+        Rectangle {
+            height: Theme.spacing-md;
+            vertical-stretch: 0;
+        }
 
-        if ArtistView.loading || ArtistView.error != "" : LoadState {
+        if ArtistView.loading || ArtistView.error != "": LoadState {
             vertical-stretch: 1;
             height: 96px;
             loading: ArtistView.loading;
@@ -118,20 +133,17 @@ export component ArtistPage inherits PageSurface {
             error: ArtistView.error;
         }
 
-        if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SectionHeader {
+        if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0: SectionHeader {
             title: "Top tracks";
             action-label: "View all";
             action => { Navigation.open-artist-top-tracks(); }
         }
 
-        if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0 : SongListView {
+        if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0: SongListView {
             embedded: true;
             songs: ArtistView.top-tracks;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: 0px;
-            show-covers: true;
-            show-album: true;
             empty-text: "No top tracks.";
 
             play(index) => {
@@ -151,10 +163,9 @@ export component ArtistPage inherits PageSurface {
             }
         }
 
-        for shelf[i] in ArtistView.discography : VerticalLayout {
+        for shelf[i] in ArtistView.discography: VerticalLayout {
             vertical-stretch: 0;
             padding-top: Theme.spacing-lg;
-            spacing: 0;
 
             CardShelf {
                 title: shelf.title;

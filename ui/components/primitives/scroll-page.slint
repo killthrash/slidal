@@ -15,11 +15,13 @@ export component ScrollPage inherits Rectangle {
             padding-left: Theme.spacing-xl;
             padding-right: Theme.spacing-xl;
             padding-top: Theme.spacing-xl;
-            spacing: 0;
 
             @children
 
-            Rectangle { height: root.bottom-inset; vertical-stretch: 0; }
+            Rectangle {
+                height: root.bottom-inset;
+                vertical-stretch: 0;
+            }
         }
     }
 }

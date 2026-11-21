@@ -5,7 +5,9 @@ import { CollectionSort, MediaKind } from "../enums/index.slint";
 import { Layout, Navigation } from "../states/index.slint";
 import { SearchBar } from "../components/search/search-bar.slint";
 import { MediaGrid } from "../components/media/media-grid.slint";
-import { CollectionItemMenu } from "../components/media/collection-item-menu.slint";
+import {
+    CollectionItemMenu,
+} from "../components/media/collection-item-menu.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
 import { ActionButton } from "../components/primitives/action-button.slint";
@@ -81,7 +83,6 @@ export component LibraryCollectionPage inherits PageSurface {
         padding-left: Theme.spacing-xl;
         padding-right: Theme.spacing-xl;
         padding-top: Theme.spacing-xl;
-        spacing: 0;
 
         HorizontalLayout {
             spacing: Theme.spacing-xs;
@@ -98,7 +99,6 @@ export component LibraryCollectionPage inherits PageSurface {
 
             SearchBar {
                 preferred-width: 224px;
-                min-width: 144px;
                 max-width: 224px;
                 placeholder-text: root.filter-placeholder;
                 text <=> root.filter-text;
@@ -118,7 +118,7 @@ export component LibraryCollectionPage inherits PageSurface {
                 clicked => { sort-popup.show(); }
             }
 
-            if root.in-folder : more-wrap := Rectangle {
+            if root.in-folder: more-wrap := Rectangle {
                 width: Theme.control-md;
                 height: Theme.control-md;
 
@@ -178,7 +178,7 @@ export component LibraryCollectionPage inherits PageSurface {
                 }
             }
 
-            if !root.in-folder && (root.show-create-playlist || root.show-create-folder || root.show-join) : create-wrap := Rectangle {
+            if !root.in-folder && (root.show-create-playlist || root.show-create-folder || root.show-join): create-wrap := Rectangle {
                 width: Theme.control-md;
                 height: Theme.control-md;
 
@@ -205,7 +205,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             padding: Theme.spacing-sm;
                             spacing: Theme.spacing-xs;
 
-                            if root.show-create-playlist : MenuItem {
+                            if root.show-create-playlist: MenuItem {
                                 text: "New playlist…";
                                 icon-commands: Icons.playlists;
                                 icon-viewbox: 640;
@@ -215,7 +215,7 @@ export component LibraryCollectionPage inherits PageSurface {
                                 }
                             }
 
-                            if root.show-create-folder : MenuItem {
+                            if root.show-create-folder: MenuItem {
                                 text: "New folder…";
                                 icon-commands: Icons.folder;
                                 clicked => {
@@ -224,7 +224,7 @@ export component LibraryCollectionPage inherits PageSurface {
                                 }
                             }
 
-                            if root.show-join : MenuItem {
+                            if root.show-join: MenuItem {
                                 text: "Join playlist…";
                                 icon-commands: Icons.user-circle;
                                 icon-viewbox: 512;
@@ -239,9 +239,11 @@ export component LibraryCollectionPage inherits PageSurface {
             }
         }
 
-        Rectangle { height: Theme.spacing-lg; }
+        Rectangle {
+            height: Theme.spacing-lg;
+        }
 
-        if root.is-loading || root.load-error != "" || root.cards.length == 0 : LoadState {
+        if root.is-loading || root.load-error != "" || root.cards.length == 0: LoadState {
             height: 96px;
             loading: root.is-loading;
             loading-text: "Loading " + root.page-title + "…";
@@ -249,7 +251,7 @@ export component LibraryCollectionPage inherits PageSurface {
             empty-text: root.filter-text == "" ? root.empty-text : "No results match your search.";
         }
 
-        if root.loaded && root.cards.length > 0 : MediaGrid {
+        if root.loaded && root.cards.length > 0: MediaGrid {
             vertical-stretch: 1;
             cards: root.cards;
             bottom-inset: Layout.page-bottom-inset;
@@ -277,7 +279,7 @@ export component LibraryCollectionPage inherits PageSurface {
                 padding: Theme.spacing-sm;
                 spacing: Theme.spacing-xs;
 
-                for option in root.sort-options : MenuItem {
+                for option in root.sort-options: MenuItem {
                     text: option.label;
                     trailing-icon-commands: root.sort-field == option.field
                         ? (root.sort-ascending ? Icons.caret-up : Icons.caret-down)

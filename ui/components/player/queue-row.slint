@@ -26,14 +26,11 @@ export component QueueRow inherits Rectangle {
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label:
-        root.song.track.title
+    accessible-label: root.song.track.title
         + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name);
     accessible-action-default => { root.activated(); }
 
     row-touch := TouchArea {
-        width: 100%;
-        height: 100%;
         mouse-cursor: pointer;
         clicked => {
             if (!actions-touch.has-hover) {
@@ -63,15 +60,12 @@ export component QueueRow inherits Rectangle {
 
                 open-artist(artist) => { root.open-artist(artist); }
             }
-            
+
             actions := Rectangle {
                 horizontal-stretch: 0;
                 visible: row-touch.has-hover;
 
                 actions-touch := TouchArea {
-                    width: 100%;
-                    height: 100%;
-
                     HorizontalLayout {
                         spacing: Theme.spacing-xs;
 

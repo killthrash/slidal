@@ -52,7 +52,7 @@ export component MediaInfo inherits HorizontalLayout {
             cover: root.cover;
         }
 
-        if root.video-shortcut && root.video-cover.width > 0 : Image {
+        if root.video-shortcut && root.video-cover.width > 0: Image {
             width: 100%;
             height: 100%;
             source: root.video-cover;
@@ -97,7 +97,6 @@ export component MediaInfo inherits HorizontalLayout {
         horizontal-stretch: 1;
         min-width: 0;
         max-height: root.cover-size;
-        spacing: 0;
         alignment: center;
 
         HorizontalLayout {
@@ -118,13 +117,13 @@ export component MediaInfo inherits HorizontalLayout {
                 accessible-label: root.title;
             }
 
-            if root.is-explicit : Badge {
+            if root.is-explicit: Badge {
                 horizontal-stretch: 0;
                 text: "E";
                 badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
             }
 
-            if root.is-dolby-atmos : Badge {
+            if root.is-dolby-atmos: Badge {
                 horizontal-stretch: 0;
                 icon-commands: Icons.dolby-atmos;
                 icon-viewbox-w: 24;
@@ -132,7 +131,7 @@ export component MediaInfo inherits HorizontalLayout {
                 badge-color: root.dim ? Theme.text-tertiary : Theme.text-secondary;
             }
 
-            if root.is-uploaded : Badge {
+            if root.is-uploaded: Badge {
                 horizontal-stretch: 0;
                 icon-commands: Icons.uploaded-badge;
                 icon-viewbox-w: 640;
@@ -141,14 +140,14 @@ export component MediaInfo inherits HorizontalLayout {
             }
         }
 
-        if root.artists.length > 0 : ArtistLinks {
+        if root.artists.length > 0: ArtistLinks {
             artists: root.artists;
             font-size: Theme.caption-size;
             text-color: root.subtitle-color;
             open-artist(artist) => { root.open-artist(artist); }
         }
 
-        if root.artists.length == 0 && root.subtitle != "" : Text {
+        if root.artists.length == 0 && root.subtitle != "": Text {
             text: root.subtitle;
             font-size: Theme.caption-size;
             color: root.subtitle-color;

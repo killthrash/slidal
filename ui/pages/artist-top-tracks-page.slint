@@ -1,7 +1,13 @@
 import { Theme } from "../theme.slint";
 import { ArtistRef } from "../models/index.slint";
 import { PlaybackContext } from "../enums/index.slint";
-import { Layout, Library, Player, ArtistTopTracksView, Navigation } from "../states/index.slint";
+import {
+    Layout,
+    Library,
+    Player,
+    ArtistTopTracksView,
+    Navigation,
+} from "../states/index.slint";
 import { LinkText } from "../components/primitives/link-text.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { LoadState } from "../components/primitives/load-state.slint";
@@ -14,7 +20,6 @@ export component ArtistTopTracksPage inherits PageSurface {
         padding-left: Theme.spacing-xl;
         padding-right: Theme.spacing-xl;
         padding-top: Theme.spacing-xl;
-        spacing: 0;
 
         HorizontalLayout {
             alignment: start;
@@ -43,25 +48,27 @@ export component ArtistTopTracksPage inherits PageSurface {
             vertical-stretch: 0;
         }
 
-        if ArtistTopTracksView.loading || ArtistTopTracksView.error != "" : LoadState {
+        if ArtistTopTracksView.loading || ArtistTopTracksView.error != "": LoadState {
             vertical-stretch: 1;
             loading: ArtistTopTracksView.loading;
             loading-text: "Loading tracks…";
             error: ArtistTopTracksView.error;
         }
 
-        if root.loaded : SongListView {
+        if root.loaded: SongListView {
             vertical-stretch: 1;
             songs: ArtistTopTracksView.songs;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
             bottom-inset: Layout.page-bottom-inset;
-            show-covers: true;
-            show-album: true;
             empty-text: "No top tracks.";
 
             play(index) => {
-                Player.play-context(ArtistTopTracksView.songs, index, { kind: PlaybackContext.artist, id: ArtistTopTracksView.artist-id, title: ArtistTopTracksView.artist-name });
+                Player.play-context(ArtistTopTracksView.songs, index, {
+                    kind: PlaybackContext.artist,
+                    id: ArtistTopTracksView.artist-id,
+                    title: ArtistTopTracksView.artist-name
+                });
             }
 
             toggle-favorite(index) => {

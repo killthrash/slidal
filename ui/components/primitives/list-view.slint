@@ -30,9 +30,6 @@ component HoverScrollBase inherits Rectangle {
     // offsets instead.
 
     hover-capture := TouchArea {
-        width: 100%;
-        height: 100%;
-
         scroll-event(event) => { root.hover-scrollbar ? accept : reject }
 
         flick := Flickable {
@@ -43,7 +40,7 @@ component HoverScrollBase inherits Rectangle {
             @children
         }
 
-        if root.hover-scrollbar : ScrollBar {
+        if root.hover-scrollbar: ScrollBar {
             x: parent.width - self.width;
             y: 0;
             height: 100%;
@@ -53,7 +50,10 @@ component HoverScrollBase inherits Rectangle {
             viewport-height: root.visible-height;
             opacity: hover-capture.has-hover ? 1 : 0;
             visible: self.opacity > 0 && self.has-overflow;
-            animate opacity { enabled: !Theme.reduce-motion; duration: Theme.duration-fast; }
+            animate opacity {
+                enabled: !Theme.reduce-motion;
+                duration: Theme.duration-fast;
+            }
         }
     }
 }

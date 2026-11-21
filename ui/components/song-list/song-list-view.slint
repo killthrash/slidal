@@ -58,19 +58,16 @@ export component SongListView inherits Rectangle {
     }
 
     preferred-height: root.embedded ? content-layout.preferred-height : 0px;
-    background: transparent;
 
     content-layout := VerticalLayout {
         width: 100%;
         height: 100%;
-        spacing: 0;
 
-        if !root.embedded : HorizontalLayout {
+        if !root.embedded: HorizontalLayout {
             spacing: Theme.spacing-sm;
 
             VerticalLayout {
                 horizontal-stretch: 1;
-                spacing: 0;
 
                 SongTableHeader {
                     show-covers: root.show-covers;
@@ -97,7 +94,7 @@ export component SongListView inherits Rectangle {
                         height: 100%;
                         hover-scrollbar: root.hover-scrollbar;
 
-                        for song[i] in root.visible-songs : SongListRow {
+                        for song[i] in root.visible-songs: SongListRow {
                             song: song;
                             source-index: root.source-index(i);
                             number: root.row-number(song, self.source-index);
@@ -121,7 +118,7 @@ export component SongListView inherits Rectangle {
                         }
                     }
 
-                    if root.visible-songs.length == 0 : Text {
+                    if root.visible-songs.length == 0: Text {
                         y: 0;
                         width: 100%;
                         height: 96px;
@@ -134,7 +131,7 @@ export component SongListView inherits Rectangle {
                 }
             }
 
-            if !root.hover-scrollbar : VerticalLayout {
+            if !root.hover-scrollbar: VerticalLayout {
                 padding-top: SongColumns.header-height;
 
                 ScrollBar {
@@ -146,9 +143,7 @@ export component SongListView inherits Rectangle {
             }
         }
 
-        if root.embedded : VerticalLayout {
-            spacing: 0;
-
+        if root.embedded: VerticalLayout {
             SongTableHeader {
                 show-covers: root.show-covers;
                 show-album: root.album-visible;
@@ -160,7 +155,7 @@ export component SongListView inherits Rectangle {
                 sort-requested(column, ascending) => { root.sort-changed(column, ascending); }
             }
 
-            if root.visible-songs.length == 0 : Text {
+            if root.visible-songs.length == 0: Text {
                 height: 96px;
                 text: root.songs.length == 0 ? root.empty-text : "No tracks match your search.";
                 font-size: Theme.body-size;
@@ -169,7 +164,7 @@ export component SongListView inherits Rectangle {
                 vertical-alignment: center;
             }
 
-            for song[i] in root.visible-songs : SongListRow {
+            for song[i] in root.visible-songs: SongListRow {
                 song: song;
                 source-index: root.source-index(i);
                 number: root.row-number(song, self.source-index);

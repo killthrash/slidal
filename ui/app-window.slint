@@ -290,8 +290,6 @@ export component AppWindow inherits Window {
         clip: true;
 
         search-backdrop := TouchArea {
-            width: 100%;
-            height: 100%;
             visible: SearchView.visible;
             clicked => { search-host.dismiss(); }
         }
@@ -386,8 +384,6 @@ export component AppWindow inherits Window {
                     ]
 
                     music-page := MusicPage {
-                        page: NavPage.music;
-
                         tab-selected(tab) => { root.music-tab-selected(tab); }
                     }
 

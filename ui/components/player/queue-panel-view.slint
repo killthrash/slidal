@@ -108,7 +108,6 @@ export component QueuePanelView inherits PopupPanel {
 
                         Text {
                             text: "Currently playing";
-                            y: (parent.height - self.height) / 2;
                             font-size: Theme.body-size;
                             font-weight: Theme.font-weight-semibold;
                             color: Theme.text-primary;
@@ -117,14 +116,12 @@ export component QueuePanelView inherits PopupPanel {
 
                         if Player.queue-context.title != "" : Text {
                             text: "from";
-                            y: (parent.height - self.height) / 2;
                             font-size: Theme.small-size;
                             color: Theme.text-tertiary;
                             vertical-alignment: center;
                         }
 
                         if Player.queue-context.title != "" : ContextLink {
-                            y: (parent.height - self.height) / 2;
                             open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                         }
 
@@ -171,7 +168,6 @@ export component QueuePanelView inherits PopupPanel {
 
                         Text {
                             text: "Up next";
-                            y: (parent.height - self.height) / 2;
                             font-size: Theme.body-size;
                             font-weight: Theme.font-weight-semibold;
                             color: Theme.text-primary;
@@ -180,14 +176,12 @@ export component QueuePanelView inherits PopupPanel {
 
                         if Player.queue-context.title != "" : Text {
                             text: "from";
-                            y: (parent.height - self.height) / 2;
                             font-size: Theme.small-size;
                             color: Theme.text-tertiary;
                             vertical-alignment: center;
                         }
 
                         if Player.queue-context.title != "" : ContextLink {
-                            y: (parent.height - self.height) / 2;
                             horizontal-stretch: 1;
                             open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                         }
@@ -196,7 +190,6 @@ export component QueuePanelView inherits PopupPanel {
                             width: 40px;
                             height: Theme.control-sm;
                             mouse-cursor: pointer;
-                            y: (parent.height - self.height) / 2;
                             accessible-role: button;
                             accessible-label: root.clear-armed ? "Confirm clearing the queue" : "Clear queue";
                             accessible-action-default => { root.clear-queue(); }

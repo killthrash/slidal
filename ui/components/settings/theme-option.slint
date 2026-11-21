@@ -19,13 +19,13 @@ export component ThemeOption inherits Clickable {
     border-color: root.has-focus
         ? Theme.accent
         : root.selected
-            ? Theme.accent-dim
-            : Theme.border;
+        ? Theme.accent-dim
+        : Theme.border;
     background: root.is-pressed
         ? Theme.selected-bg
         : root.has-hover
-            ? Theme.hover-bg
-            : Theme.page-bg-raised;
+        ? Theme.hover-bg
+        : Theme.page-bg-raised;
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: radio-button;
@@ -50,20 +50,36 @@ export component ThemeOption inherits Clickable {
             clip: true;
 
             VerticalLayout {
-                spacing: 0;
-
                 Rectangle {
                     height: 24px;
                     background: root.preview.app-bg;
+
                     HorizontalLayout {
                         padding-left: Theme.spacing-sm;
                         padding-right: Theme.spacing-sm;
                         spacing: Theme.spacing-xs;
                         cross-axis-alignment: center;
 
-                        Rectangle { width: 4px; height: 4px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
-                        Rectangle { width: 4px; height: 4px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
-                        Rectangle { width: 4px; height: 4px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
+                        Rectangle {
+                            width: 4px;
+                            height: 4px;
+                            border-radius: Theme.radius-s;
+                            background: root.preview.text-secondary;
+                        }
+
+                        Rectangle {
+                            width: 4px;
+                            height: 4px;
+                            border-radius: Theme.radius-s;
+                            background: root.preview.text-secondary;
+                        }
+
+                        Rectangle {
+                            width: 4px;
+                            height: 4px;
+                            border-radius: Theme.radius-s;
+                            background: root.preview.text-secondary;
+                        }
 
                         Text {
                             text: "slidal";
@@ -75,12 +91,13 @@ export component ThemeOption inherits Clickable {
                             overflow: elide;
                         }
 
-                        Rectangle { width: Theme.spacing-lg; }
+                        Rectangle {
+                            width: Theme.spacing-lg;
+                        }
                     }
                 }
 
                 HorizontalLayout {
-                    spacing: 0;
                     height: 100%;
                     vertical-stretch: 1;
 
@@ -89,7 +106,6 @@ export component ThemeOption inherits Clickable {
                         background: root.preview.panel-bg;
 
                         HorizontalLayout {
-                            spacing: 0;
                             VerticalLayout {
                                 padding-top: Theme.spacing-sm;
                                 padding-left: Theme.spacing-xs;
@@ -97,10 +113,29 @@ export component ThemeOption inherits Clickable {
                                 padding-bottom: Theme.spacing-sm;
                                 spacing: Theme.spacing-xs;
 
-                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.text-tertiary; }
-                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.border; }
-                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.border; }
-                                Rectangle { height: 4px; border-radius: Theme.radius-s; background: root.preview.border; }
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.text-tertiary;
+                                }
+
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.border;
+                                }
+
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.border;
+                                }
+
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.border;
+                                }
                             }
                         }
                     }
@@ -133,8 +168,21 @@ export component ThemeOption inherits Clickable {
                                     spacing: Theme.spacing-xs;
                                     horizontal-stretch: 1;
 
-                                    Rectangle { height: 4px; horizontal-stretch: 1; max-width: 108px; border-radius: Theme.radius-s; background: root.preview.text-secondary; }
-                                    Rectangle { height: 4px; horizontal-stretch: 1; max-width: 52px; border-radius: Theme.radius-s; background: root.preview.text-tertiary; }
+                                    Rectangle {
+                                        height: 4px;
+                                        horizontal-stretch: 1;
+                                        max-width: 108px;
+                                        border-radius: Theme.radius-s;
+                                        background: root.preview.text-secondary;
+                                    }
+
+                                    Rectangle {
+                                        height: 4px;
+                                        horizontal-stretch: 1;
+                                        max-width: 52px;
+                                        border-radius: Theme.radius-s;
+                                        background: root.preview.text-tertiary;
+                                    }
                                 }
                             }
 
@@ -143,23 +191,49 @@ export component ThemeOption inherits Clickable {
                                 spacing: Theme.spacing-xs;
                                 cross-axis-alignment: center;
 
-                                Rectangle { height: 8px; width: 32px; border-radius: Theme.radius-s; background: root.preview.accent; }
-                                Rectangle { height: 8px; width: 32px; border-radius: Theme.radius-s; background: transparent; border-width: 1px; border-color: root.preview.border; }
-                                Rectangle { horizontal-stretch: 1; }
+                                Rectangle {
+                                    height: 8px;
+                                    width: 32px;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.accent;
+                                }
+
+                                Rectangle {
+                                    height: 8px;
+                                    width: 32px;
+                                    border-radius: Theme.radius-s;
+                                    border-width: 1px;
+                                    border-color: root.preview.border;
+                                }
+
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                }
                             }
 
                             VerticalLayout {
                                 vertical-stretch: 1;
-                                spacing: 0;
 
-                                Rectangle { height: 12px; border-radius: Theme.radius-s; background: root.preview.row-alt-bg; }
-                                Rectangle { height: 12px; border-radius: Theme.radius-s; background: transparent; }
-                                Rectangle { height: 12px; border-radius: Theme.radius-s; background: root.preview.row-alt-bg; }
+                                Rectangle {
+                                    height: 12px;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.row-alt-bg;
+                                }
+
+                                Rectangle {
+                                    height: 12px;
+                                    border-radius: Theme.radius-s;
+                                }
+
+                                Rectangle {
+                                    height: 12px;
+                                    border-radius: Theme.radius-s;
+                                    background: root.preview.row-alt-bg;
+                                }
                             }
                         }
                     }
                 }
-
             }
         }
 

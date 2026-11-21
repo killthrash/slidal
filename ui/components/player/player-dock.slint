@@ -41,10 +41,7 @@ export component PlayerDock inherits Rectangle {
     drop-shadow-blur: Theme.elevation-lg-blur;
     drop-shadow-offset-y: Theme.elevation-lg-offset-y;
 
-    TouchArea {
-        width: 100%;
-        height: 100%;
-    }
+    TouchArea { }
 
     HorizontalLayout {
         padding-left: Theme.spacing-sm;
@@ -101,13 +98,10 @@ export component PlayerDock inherits Rectangle {
 
         VerticalLayout {
             horizontal-stretch: 1;
-            spacing: 0;
             alignment: center;
 
             info-row := Rectangle {
                 info-touch := TouchArea {
-                    width: 100%;
-                    height: 100%;
                     pointer-event(event) => {
                         if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right && Player.has-track) {
                             root.menu-x = Math.max(0px, Math.min(
@@ -136,7 +130,6 @@ export component PlayerDock inherits Rectangle {
 
                     VerticalLayout {
                         horizontal-stretch: 0;
-                        spacing: 0;
                         alignment: center;
 
                         Text {
@@ -150,7 +143,7 @@ export component PlayerDock inherits Rectangle {
                             accessible-role: none;
                         }
 
-                        if Player.quality-label != "" : Text {
+                        if Player.quality-label != "": Text {
                             text: Player.quality-label;
                             min-width: 96px;
                             font-family: Theme.font-mono;
@@ -162,7 +155,7 @@ export component PlayerDock inherits Rectangle {
                         }
                     }
 
-                    if Player.has-track : favorite-button := IconButton {
+                    if Player.has-track: favorite-button := IconButton {
                         compact: true;
                         icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
                         label: Player.is-favorite ? "Remove from favorites" : "Add to favorites";
@@ -205,7 +198,7 @@ export component PlayerDock inherits Rectangle {
                 open-card(kind, id) => { root.open-card(kind, id); }
             }
 
-            if !Player.is-video : lyrics-button := IconButton {
+            if !Player.is-video: lyrics-button := IconButton {
                 compact: true;
                 icon-commands: Icons.lyrics;
                 label: Lyrics.visible ? "Hide lyrics" : "Show lyrics";
@@ -244,7 +237,7 @@ export component PlayerDock inherits Rectangle {
                 }
             }
 
-            if root.show-volume-slider : volume-slider := PlayerSlider {
+            if root.show-volume-slider: volume-slider := PlayerSlider {
                 label: "Volume";
                 value: Player.volume / 100;
                 width: 80px;
@@ -257,7 +250,7 @@ export component PlayerDock inherits Rectangle {
                 }
             }
 
-            if root.show-volume-slider : Rectangle {
+            if root.show-volume-slider: Rectangle {
                 width: Theme.control-lg;
                 height: Theme.control-sm;
                 border-radius: Theme.radius-s;

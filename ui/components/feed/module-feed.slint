@@ -15,19 +15,17 @@ export component ModuleFeed inherits Rectangle {
 
     width: 100%;
     height: feed-layout.preferred-height;
-    background: transparent;
 
     feed-layout := VerticalLayout {
         width: 100%;
         spacing: Theme.spacing-xl;
         alignment: start;
 
-        for module[i] in root.modules : VerticalLayout {
+        for module[i] in root.modules: VerticalLayout {
             width: 100%;
-            spacing: 0;
             alignment: start;
 
-            if module.layout == ModuleLayout.list : ListModule {
+            if module.layout == ModuleLayout.list: ListModule {
                 title: module.title;
                 entries: module.rows;
                 current-track-id: root.current-track-id;
@@ -36,7 +34,7 @@ export component ModuleFeed inherits Rectangle {
                 open-album(id) => { root.open-album(id); }
             }
 
-            if module.layout != ModuleLayout.list : CardShelf {
+            if module.layout != ModuleLayout.list: CardShelf {
                 title: module.title;
                 items: module.cards;
                 activated(card-index) => { root.card-activated(i, card-index); }

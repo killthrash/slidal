@@ -7,7 +7,6 @@ import { SearchPopup } from "search-popup.slint";
 export component SearchHost inherits Rectangle {
     width: 100%;
     height: 100%;
-    background: transparent;
 
     callback search-requested(string);
     callback search-cleared();
@@ -101,35 +100,32 @@ export component SearchHost inherits Rectangle {
 
     function activate-search() {
         if keynav
-                && SearchView.query == ""
-                && SearchView.active-index >= 0
-                && SearchView.active-index < SearchView.recents.length {
+            && SearchView.query == ""
+            && SearchView.active-index >= 0
+            && SearchView.active-index < SearchView.recents.length {
             let chosen = SearchView.recents[SearchView.active-index];
             keynav = false;
             root.open-recent(chosen.query, chosen.id, chosen.kind);
             return;
         }
-
         if keynav
-                && SearchView.active-index >= 0
-                && SearchView.active-index < SearchView.history.length {
+            && SearchView.active-index >= 0
+            && SearchView.active-index < SearchView.history.length {
             let chosen = SearchView.history[SearchView.active-index].query;
             bar.text = chosen;
             root.queue-search(chosen);
             return;
         }
-
         let suggestion-index = SearchView.active-index - SearchView.history.length;
         if keynav
-                && SearchView.suggestions.length > 0
-                && suggestion-index >= 0
-                && suggestion-index < SearchView.suggestions.length {
+            && SearchView.suggestions.length > 0
+            && suggestion-index >= 0
+            && suggestion-index < SearchView.suggestions.length {
             let chosen = SearchView.suggestions[suggestion-index];
             bar.text = chosen;
             root.queue-search(chosen);
             return;
         }
-
         let hit-index = suggestion-index - SearchView.suggestions.length;
         if keynav && hit-index >= 0 && hit-index < SearchView.hits.length {
             let kind = SearchView.hits[hit-index].kind;
@@ -139,7 +135,6 @@ export component SearchHost inherits Rectangle {
             root.search-hit(kind, id);
             return;
         }
-
         if bar.text != "" {
             root.open-results();
         }
