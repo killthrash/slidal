@@ -4,7 +4,7 @@ import { MediaKind } from "../../enums/index.slint";
 import { Player } from "../../states/index.slint";
 import { SongInfo } from "../media/song-info.slint";
 import { PopupPanel } from "../primitives/popup-panel.slint";
-import { ScrollArea } from "../primitives/list-view.slint";
+import { ListView } from "../primitives/list-view.slint";
 import { ContextLink } from "context-link.slint";
 import { QueueRow } from "queue-row.slint";
 
@@ -15,7 +15,18 @@ export component QueuePanelView inherits PopupPanel {
     callback open-playlist(string);
     callback open-card(MediaKind, string);
 
+    clip: true;
+
     private property <bool> clear-armed: false;
+
+    private property <int> history-count: Player.history.length;
+    private property <int> now-start: root.history-count > 0 ? root.history-count + 1 : 0;
+    private property <int> upcoming-header: root.now-start + (Player.has-track ? 2 : 0);
+    private property <int> queue-count: Player.queue.length;
+    private property <bool> show-empty: root.queue-count == 0 && !Player.has-track;
+    private property <int> row-count: root.upcoming-header
+        + (root.queue-count > 0 ? root.queue-count + 1 : root.show-empty ? 1 : 0);
+    private property <length> row-gap: Theme.spacing-xs;
 
     init => {
         Player.queue-panel-opened();
@@ -31,8 +42,8 @@ export component QueuePanelView inherits PopupPanel {
         }
     }
 
-    public function scroll-to-now-playing() {
-        let offset: length = history-block.preferred-height + Theme.spacing-xs;
+    function scroll-to-now-playing() {
+        let offset = Math.max(0px, root.now-start * (scroll.content-height / root.row-count) - Theme.spacing-sm);
         let max-scroll: length = Math.max(0px, scroll.content-height - scroll.visible-height);
         scroll.content-y = -Math.min(offset, max-scroll);
     }
@@ -57,175 +68,174 @@ export component QueuePanelView inherits PopupPanel {
         }
     }
 
-    scroll := ScrollArea {
+    scroll := ListView {
         width: 100%;
         height: 100%;
+        content-width: self.visible-width;
 
-        content := VerticalLayout {
-            alignment: start;
-            spacing: Theme.spacing-xs;
-            min-width: 0px;
-            min-height: self.preferred-height;
-            padding-top: Theme.spacing-sm;
-            padding-bottom: Theme.spacing-sm;
-            padding-left: Theme.spacing-sm;
+        for row in root.row-count: Rectangle {
+            private property <bool> history-header: root.history-count > 0 && row == 0;
+            private property <bool> now-header: Player.has-track && row == root.now-start;
+            private property <bool> queue-header: root.queue-count > 0 && row == root.upcoming-header;
+            private property <bool> history-track: row > 0 && row < root.now-start;
+            private property <bool> queue-track: root.queue-count > 0 && row > root.upcoming-header;
+            private property <int> source-index: history-track ? row - 1 : row - root.upcoming-header - 1;
 
-                history-block := VerticalLayout {
-                    alignment: start;
-                    spacing: Theme.spacing-xs;
+            height: (history-header || now-header || queue-header ? Theme.control-sm : Theme.control-xl)
+                + (row == 0 ? Theme.spacing-sm : 0px)
+                + (row == root.row-count - 1 ? Theme.spacing-sm : root.row-gap);
 
-                    if Player.history.length > 0 : HorizontalLayout {
-                        height: Theme.control-sm;
-                        padding-left: Theme.spacing-sm;
+            Rectangle {
+                x: Theme.spacing-sm;
+                y: row == 0 ? Theme.spacing-sm : 0px;
+                width: parent.width - 2 * Theme.spacing-sm;
+                height: history-header || now-header || queue-header ? Theme.control-sm : Theme.control-xl;
 
-                        Text {
-                            text: "Recently played";
-                            font-size: Theme.body-size;
-                            font-weight: Theme.font-weight-semibold;
-                            color: Theme.text-primary;
-                            vertical-alignment: center;
-                        }
-                    }
+                if history-header: HorizontalLayout {
+                    height: Theme.control-sm;
+                    padding-left: Theme.spacing-sm;
 
-                    for h[j] in Player.history : QueueRow {
-                        song: h;
-                        row-index: j;
-                        is-history: true;
-                        dim: true;
-                        activated => { Player.play-history(j); root.activated(); }
-                        open-artist(artist) => { root.open-artist(artist); root.activated(); }
-                        open-album(id) => { root.open-album(id); root.activated(); }
+                    Text {
+                        text: "Recently played";
+                        font-size: Theme.body-size;
+                        font-weight: Theme.font-weight-semibold;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
                     }
                 }
 
-                if Player.has-track : VerticalLayout {
+                if now-header: HorizontalLayout {
+                    height: Theme.control-sm;
+                    padding-left: Theme.spacing-sm;
                     spacing: Theme.spacing-xs;
 
-                    HorizontalLayout {
-                        height: Theme.control-sm;
-                        padding-left: Theme.spacing-sm;
-                        spacing: Theme.spacing-xs;
+                    Text {
+                        text: "Currently playing";
+                        font-size: Theme.body-size;
+                        font-weight: Theme.font-weight-semibold;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
 
-                        Text {
-                            text: "Currently playing";
-                            font-size: Theme.body-size;
-                            font-weight: Theme.font-weight-semibold;
-                            color: Theme.text-primary;
-                            vertical-alignment: center;
-                        }
+                    if Player.queue-context.title != "": Text {
+                        text: "from";
+                        font-size: Theme.small-size;
+                        color: Theme.text-tertiary;
+                        vertical-alignment: center;
+                    }
 
-                        if Player.queue-context.title != "" : Text {
-                            text: "from";
-                            font-size: Theme.small-size;
-                            color: Theme.text-tertiary;
-                            vertical-alignment: center;
-                        }
-
-                        if Player.queue-context.title != "" : ContextLink {
-                            open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
-                        }
-
-                        Rectangle { horizontal-stretch: 1; min-width: 0; }
+                    if Player.queue-context.title != "": ContextLink {
+                        open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
                     }
 
                     Rectangle {
-                        height: Theme.control-xl;
-                        border-radius: Theme.radius-s;
-                        background: Theme.selected-bg-dim;
-
-                        HorizontalLayout {
-                            padding-left: Theme.spacing-xs;
-                            padding-right: Theme.spacing-xs;
-                            spacing: Theme.spacing-xs;
-                            cross-axis-alignment: center;
-
-                            SongInfo {
-                                cover-size: Theme.cover-md;
-                                cover: Player.cover;
-                                bordered: false;
-                                title-color: Theme.accent;
-                                subtitle-color: Theme.text-tertiary;
-                                track: Player.current-track;
-
-                                open-artist(artist) => { root.open-artist(artist); }
-                            }
-                        }
-
-                        accessible-role: button;
-                        accessible-label: "Now playing: " + Player.title-line;
+                        horizontal-stretch: 1;
+                        min-width: 0;
                     }
                 }
 
-                if Player.queue.length > 0 : VerticalLayout {
-                    alignment: start;
-                    spacing: Theme.spacing-xs;
+                if Player.has-track && row == root.now-start + 1: Rectangle {
+                    height: Theme.control-xl;
+                    border-radius: Theme.radius-s;
+                    background: Theme.selected-bg-dim;
 
                     HorizontalLayout {
-                        height: Theme.control-sm;
-                        padding-left: Theme.spacing-sm;
+                        padding-left: Theme.spacing-xs;
                         padding-right: Theme.spacing-xs;
                         spacing: Theme.spacing-xs;
+                        cross-axis-alignment: center;
 
-                        Text {
-                            text: "Up next";
-                            font-size: Theme.body-size;
-                            font-weight: Theme.font-weight-semibold;
-                            color: Theme.text-primary;
-                            vertical-alignment: center;
-                        }
+                        SongInfo {
+                            cover-size: Theme.cover-md;
+                            cover: Player.cover;
+                            bordered: false;
+                            title-color: Theme.accent;
+                            subtitle-color: Theme.text-tertiary;
+                            track: Player.current-track;
 
-                        if Player.queue-context.title != "" : Text {
-                            text: "from";
-                            font-size: Theme.small-size;
-                            color: Theme.text-tertiary;
-                            vertical-alignment: center;
-                        }
-
-                        if Player.queue-context.title != "" : ContextLink {
-                            horizontal-stretch: 1;
-                            open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
-                        }
-
-                        clear-touch := TouchArea {
-                            width: 40px;
-                            height: Theme.control-sm;
-                            mouse-cursor: pointer;
-                            accessible-role: button;
-                            accessible-label: root.clear-armed ? "Confirm clearing the queue" : "Clear queue";
-                            accessible-action-default => { root.clear-queue(); }
-                            clicked => { root.clear-queue(); }
-
-                            Text {
-                                width: 100%;
-                                height: 100%;
-                                text: root.clear-armed ? "Sure?" : "Clear";
-                                font-size: Theme.small-size;
-                                color: root.clear-armed
-                                    ? Theme.danger-bright
-                                    : (clear-touch.has-hover ? Theme.text-primary : Theme.text-secondary);
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                            }
+                            open-artist(artist) => { root.open-artist(artist); }
                         }
                     }
 
-                    for t[i] in Player.queue : QueueRow {
-                        song: t;
-                        row-index: i;
-                        activated => { Player.queue-jump(i); root.activated(); }
-                        open-artist(artist) => { root.open-artist(artist); root.activated(); }
-                        open-album(id) => { root.open-album(id); root.activated(); }
+                    accessible-role: button;
+                    accessible-label: "Now playing: " + Player.title-line;
+                }
+
+                if queue-header: HorizontalLayout {
+                    height: Theme.control-sm;
+                    padding-left: Theme.spacing-sm;
+                    padding-right: Theme.spacing-xs;
+                    spacing: Theme.spacing-xs;
+
+                    Text {
+                        text: "Up next";
+                        font-size: Theme.body-size;
+                        font-weight: Theme.font-weight-semibold;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+
+                    if Player.queue-context.title != "": Text {
+                        text: "from";
+                        font-size: Theme.small-size;
+                        color: Theme.text-tertiary;
+                        vertical-alignment: center;
+                    }
+
+                    if Player.queue-context.title != "": ContextLink {
+                        horizontal-stretch: 1;
+                        open-card(kind, id) => { root.open-card(kind, id); root.activated(); }
+                    }
+
+                    clear-touch := TouchArea {
+                        width: 40px;
+                        height: Theme.control-sm;
+                        mouse-cursor: pointer;
+                        accessible-role: button;
+                        accessible-label: root.clear-armed ? "Confirm clearing the queue" : "Clear queue";
+                        accessible-action-default => { root.clear-queue(); }
+                        clicked => { root.clear-queue(); }
+
+                        Text {
+                            width: 100%;
+                            height: 100%;
+                            text: root.clear-armed ? "Sure?" : "Clear";
+                            font-size: Theme.small-size;
+                            color: root.clear-armed
+                                ? Theme.danger-bright
+                                : (clear-touch.has-hover ? Theme.text-primary : Theme.text-secondary);
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
                     }
                 }
 
-                if Player.queue.length == 0 && !Player.has-track : Text {
-                    height: 48px;
+                if root.show-empty && row == root.row-count - 1: Text {
+                    height: Theme.control-xl;
                     text: "Queue is empty";
                     font-size: Theme.body-size;
                     color: Theme.text-tertiary;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                 }
+
+                if history-track || queue-track: QueueRow {
+                    song: history-track ? Player.history[source-index] : Player.queue[source-index];
+                    row-index: source-index;
+                    is-history: history-track;
+                    dim: history-track;
+                    activated => {
+                        if history-track {
+                            Player.play-history(source-index);
+                        } else {
+                            Player.queue-jump(source-index);
+                        }
+                        root.activated();
+                    }
+                    open-artist(artist) => { root.open-artist(artist); root.activated(); }
+                    open-album(id) => { root.open-album(id); root.activated(); }
+                }
             }
         }
+    }
 }
