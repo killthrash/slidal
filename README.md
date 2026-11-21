@@ -30,11 +30,11 @@ Slidal has nearly full feature parity with the official TIDAL desktop client. St
 
 ## Performance
 
-| App | Idle memory (Private bytes) |  Startup Time | Avg. CPU% (visible) | Avg. CPU% (minimized) | Avg. GPU (fullscreen video) |
-| --- | --- | --- | --- | --- | --- |
-| Slidal (CPU renderer) | **32.21-33.88 MiB** | **~1.02-1.36s** | 0%-0.5% | **0%** | N/A |
-| Slidal (GPU renderer) | 246.16-249.79 MiB (+650%) | **~1.02-1.36s** | **0%-0.2%** | **0%** | 3.6%-3.8% |
-| TIDAL | 613.94-619.11 MiB (+1,766%) | ~3.92s-4.21s | 1.8% | 0.1% | **0.9%-1%** |
+| App                   | Idle memory (Private bytes) | Startup Time    | Avg. CPU% (visible) | Avg. CPU% (minimized) | Avg. GPU (fullscreen video) |
+| --------------------- | --------------------------- | --------------- | ------------------- | --------------------- | --------------------------- |
+| Slidal (CPU renderer) | **32.21-33.88 MiB**         | **~1.02-1.36s** | 0%-0.5%             | **0%**                | N/A                         |
+| Slidal (GPU renderer) | 246.16-249.79 MiB (+650%)   | **~1.02-1.36s** | **0%-0.2%**         | **0%**                | 3.6%-3.8%                   |
+| TIDAL                 | 613.94-619.11 MiB (+1,766%) | ~3.92s-4.21s    | 1.8%                | 0.1%                  | **0.9%-1%**                 |
 
 > Memory percentages are relative to Slidal with the CPU renderer. Playback started in about the same time in both apps during testing.
 
@@ -49,7 +49,7 @@ Slidal has nearly full feature parity with the official TIDAL desktop client. St
 - Startup was timed from executable launch until the music page fully loaded.
 - Idle memory is the lowest and highest private-bytes reading during the 15 seconds after the music page loaded.
 - CPU usage was averaged during playback of the same four-minute, 24-bit, 96kHz track. For the visible-window test the mouse cursor was outside of the window.
-- GPU usage was averaged during playback of the same three-minute 1080p 30 FPS clip in fullscreen (maximized window for Slidal).  
+- GPU usage was averaged during playback of the same three-minute 1080p 30 FPS clip in fullscreen (maximized window for Slidal).
 
 ## Platform support
 
@@ -71,8 +71,6 @@ From the repository root, run:
 ```bat
 scripts\build.bat
 ```
-
-The Windows workflow builds pull requests to `main`, updates the `development` prerelease after successful pushes to `main`, and publishes a stable release for each pushed version tag such as `v1.0.0`. The rolling release requires a mutable `development` tag and release assets.
 
 ## Keyboard Shortcuts
 
