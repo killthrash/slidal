@@ -4,9 +4,12 @@ build-Release/
 .vs/
 .zcode/
 .clangd/
-scripts/*
-!scripts/build.bat
-!scripts/package-windows.ps1
+platform/windows/*
+!platform/windows/build.bat
+!platform/windows/package-windows.ps1
+!platform/windows/windows-installer.iss
+!platform/windows/test-windows-package.ps1
+!platform/windows/publish-windows.sh
 tmp/
 tests/
 compile_commands.json

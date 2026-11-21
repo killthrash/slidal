@@ -16,7 +16,7 @@ if not defined VS_PATH (
 call "%VS_PATH%\Common7\Tools\VsDevCmd.bat" -arch=x64
 if errorlevel 1 exit /b %errorlevel%
 
-cd /d "%~dp0\.."
+cd /d "%~dp0\..\.."
 
 if not defined BUILD_TYPE set "BUILD_TYPE=Release"
 if not defined BUILD_DIR (

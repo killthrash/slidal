@@ -1,11 +1,19 @@
 param(
     [Parameter(Mandatory)][string]$BuildDirectory,
-    [Parameter(Mandatory)][string]$Archive
+    [Parameter(Mandatory)][string]$Archive,
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+\.[0-9]+)?$')][string]$InstallerVersion,
+    [string]$InstallerCompiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+    [switch]$SmokeTest
 )
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $build = (Resolve-Path -LiteralPath $BuildDirectory).Path
+$archivePath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Archive)
+$output = Split-Path -Parent $archivePath
+if ($SmokeTest -and !$InstallerVersion) {
+    throw 'InstallerVersion is required for the package smoke test.'
+}
 $staging = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString()))
 
 try {
@@ -52,7 +60,17 @@ try {
         }
     }
 
-    Compress-Archive -Path "$($staging.FullName)/*" -DestinationPath $Archive -Force
+    [IO.Directory]::CreateDirectory($output) | Out-Null
+    Compress-Archive -Path "$($staging.FullName)/*" -DestinationPath $archivePath -Force
+    if ($InstallerVersion) {
+        $setupName = "$([IO.Path]::GetFileNameWithoutExtension($archivePath))-setup"
+        $nativeVersion = ($InstallerVersion -split '-', 2)[0]
+        & $InstallerCompiler "/DAppVersion=$InstallerVersion" "/DNativeVersion=$nativeVersion" "/DStageDirectory=$($staging.FullName)" "/O$output" "/F$setupName" "$PSScriptRoot\windows-installer.iss"
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE." }
+        if ($SmokeTest) {
+            & "$PSScriptRoot\test-windows-package.ps1" -Archive $archivePath -Installer (Join-Path $output "$setupName.exe")
+        }
+    }
 } finally {
     Remove-Item -LiteralPath $staging.FullName -Recurse -Force
 }

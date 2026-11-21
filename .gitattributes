@@ -1,2 +1,2 @@
 * text=auto eol=lf
-/scripts/build.bat text eol=crlf
+/platform/windows/build.bat text eol=crlf
