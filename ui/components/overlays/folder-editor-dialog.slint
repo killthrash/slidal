@@ -1,5 +1,5 @@
 import { Theme } from "../../theme.slint";
-import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { DialogBody } from "./dialog-body.slint";
 import { DialogFooter } from "./dialog-footer.slint";
 import { ActionButton } from "../primitives/action-button.slint";
@@ -8,14 +8,13 @@ import { FolderEditor } from "../../states/index.slint";
 
 export component FolderEditorDialog inherits DialogShell {
     open: FolderEditor.visible;
+    focus-target => { name-field.focus-input(); }
     busy: FolderEditor.busy;
     panel-label: FolderEditor.is-rename ? "Rename folder" : "New folder";
     panel-closable: false;
     dismissed => { FolderEditor.visible = false; }
 
     VerticalLayout {
-        DialogInitialFocus { focus-target => { name-field.focus-input(); } }
-
         DialogBody {
             VerticalLayout {
                 padding-left: Theme.spacing-lg;

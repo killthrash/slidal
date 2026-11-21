@@ -1,7 +1,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "../../theme.slint";
 import { Format } from "../../format.slint";
-import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { PlaylistRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { PlaylistPicker } from "../../states/index.slint";
@@ -11,6 +11,7 @@ import { MediaInfo } from "../media/media-info.slint";
 
 export component PlaylistPickerDialog inherits DialogShell {
     open: PlaylistPicker.visible;
+    focus-target => { search.focus(); }
     panel-height: 480px;
     panel-label: "Add to playlist";
     panel-subtitle: PlaylistPicker.track-title;
@@ -22,8 +23,6 @@ export component PlaylistPickerDialog inherits DialogShell {
     }
 
     VerticalLayout {
-        DialogInitialFocus { focus-target => { search.focus(); } }
-
         padding-left: Theme.spacing-lg;
         padding-right: Theme.spacing-lg;
         padding-bottom: Theme.spacing-lg;

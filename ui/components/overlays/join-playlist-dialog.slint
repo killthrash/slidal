@@ -1,5 +1,5 @@
 import { Theme } from "../../theme.slint";
-import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { DialogBody } from "./dialog-body.slint";
 import { DialogFooter } from "./dialog-footer.slint";
 import { JoinPlaylistDialog } from "../../states/index.slint";
@@ -8,6 +8,7 @@ import { InputField } from "../primitives/input-field.slint";
 
 export component JoinPlaylistDialogView inherits DialogShell {
     open: JoinPlaylistDialog.visible;
+    focus-target => { code-field.focus-input(); }
     busy: JoinPlaylistDialog.busy;
     panel-label: "Join a playlist";
     panel-subtitle: "Paste the invite link you received.";
@@ -15,8 +16,6 @@ export component JoinPlaylistDialogView inherits DialogShell {
     dismissed => { JoinPlaylistDialog.visible = false; }
 
     VerticalLayout {
-        DialogInitialFocus { focus-target => { code-field.focus-input(); } }
-
         DialogBody {
             VerticalLayout {
                 padding-left: Theme.spacing-lg;

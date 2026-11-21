@@ -1,5 +1,5 @@
 import { Theme } from "../../theme.slint";
-import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { DialogBody } from "./dialog-body.slint";
 import { DialogFooter } from "./dialog-footer.slint";
 import { ActionButton } from "../primitives/action-button.slint";
@@ -11,6 +11,7 @@ import { PlaylistEditor } from "../../states/index.slint";
 
 export component PlaylistEditorDialog inherits DialogShell {
     open: PlaylistEditor.visible;
+    focus-target => { name-field.focus-input(); }
     busy: PlaylistEditor.busy;
     panel-width: Theme.dialog-wide-width;
     panel-label: PlaylistEditor.is-edit ? "Edit playlist" : "New playlist";
@@ -18,8 +19,6 @@ export component PlaylistEditorDialog inherits DialogShell {
     dismissed => { PlaylistEditor.visible = false; }
 
     VerticalLayout {
-        DialogInitialFocus { focus-target => { name-field.focus-input(); } }
-
         DialogBody {
             HorizontalLayout {
                 padding-left: Theme.spacing-lg;

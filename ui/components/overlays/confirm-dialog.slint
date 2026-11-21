@@ -1,12 +1,13 @@
 import { Theme } from "../../theme.slint";
 import { ActionButton } from "../primitives/action-button.slint";
-import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { DialogBody } from "./dialog-body.slint";
 import { DialogFooter } from "./dialog-footer.slint";
 import { ConfirmDialog } from "../../states/index.slint";
 
 export component ConfirmDialogView inherits DialogShell {
     open: ConfirmDialog.visible;
+    focus-target => { cancel.focus(); }
     return-dismisses: true;
     panel-closable: false;
     panel-label: ConfirmDialog.title;
@@ -16,8 +17,6 @@ export component ConfirmDialogView inherits DialogShell {
     }
 
     VerticalLayout {
-        DialogInitialFocus { focus-target => { cancel.focus(); } }
-
         DialogBody {
             VerticalLayout {
                 padding-left: Theme.spacing-lg;

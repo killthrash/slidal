@@ -2,7 +2,7 @@ import { ListView } from "std-widgets.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Format } from "../../format.slint";
-import { DialogInitialFocus, DialogShell } from "./dialog-shell.slint";
+import { DialogShell } from "./dialog-shell.slint";
 import { FolderRef } from "../../models/index.slint";
 import { MediaKind } from "../../enums/index.slint";
 import { FolderPicker, Library } from "../../states/index.slint";
@@ -13,6 +13,7 @@ import { MenuItem } from "../primitives/menu-item.slint";
 
 export component FolderPickerDialog inherits DialogShell {
     open: FolderPicker.visible;
+    focus-target => { search.focus(); }
     panel-height: 480px;
     panel-label: "Move to folder";
     panel-subtitle: FolderPicker.playlist-title;
@@ -27,8 +28,6 @@ export component FolderPickerDialog inherits DialogShell {
     }
 
     VerticalLayout {
-        DialogInitialFocus { focus-target => { search.focus(); } }
-
         padding-left: Theme.spacing-lg;
         padding-right: Theme.spacing-lg;
         padding-bottom: Theme.spacing-lg;
