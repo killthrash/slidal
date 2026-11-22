@@ -23,6 +23,8 @@ jobs:
       CARGO_HOME: 'C:\cargo'
       LLVM_HOME: 'C:\llvm-ci'
       LLVM_VERSION: '22.1.8'
+      SCCACHE_DIR: 'C:\sccache'
+      SCCACHE_CACHE_SIZE: '2G'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +39,13 @@ jobs:
           $rust = rustc --version
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "version=$env:ImageVersion-$($rust -replace ' ', '-')" >> $env:GITHUB_OUTPUT
+      - name: Restore compiler cache
+        id: sccache-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: windows-x64-sccache-v1-${{ steps.toolchain.outputs.version }}
+          restore-keys: windows-x64-sccache-v1-
       - name: Restore LLVM
         id: llvm-cache
         uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
@@ -86,11 +95,33 @@ jobs:
           }
           $llvmBin >> $env:GITHUB_PATH
           "LIBCLANG_PATH=$llvmBin" >> $env:GITHUB_ENV
+      - name: Install pinned sccache
+        shell: pwsh
+        run: |
+          $tarball = Join-Path $env:RUNNER_TEMP sccache.tar.gz
+          Invoke-WebRequest 'https://github.com/mozilla/sccache/releases/download/v0.19.0/sccache-v0.19.0-x86_64-pc-windows-msvc.tar.gz' -OutFile $tarball
+          if ((Get-FileHash -LiteralPath $tarball -Algorithm SHA256).Hash -ne '130e4f8eb672e76590e9993c2ab890c4763b88238577bb11d8062158c7698353') {
+            throw 'sccache checksum mismatch.'
+          }
+          tar -xzf $tarball -C $env:RUNNER_TEMP
+          Join-Path $env:RUNNER_TEMP 'sccache-v0.19.0-x86_64-pc-windows-msvc' >> $env:GITHUB_PATH
+          sccache --version
       - name: Build x64 Release
         shell: cmd
         env:
           BUILD_TYPE: Release
-        run: platform\windows\build.bat --parallel 2
+          BUILD_CMAKE_ARGS: -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+        run: platform\windows\build.bat --parallel 4
+      - name: Compiler cache stats
+        if: always()
+        shell: cmd
+        run: sccache --show-stats
+      - name: Save compiler cache
+        if: steps.sccache-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: ${{ steps.sccache-cache.outputs.cache-primary-key }}
       - name: Save LLVM
         if: steps.llvm-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
