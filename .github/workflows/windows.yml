@@ -104,18 +104,30 @@ jobs:
             throw 'sccache checksum mismatch.'
           }
           tar -xzf $tarball -C $env:RUNNER_TEMP
-          Join-Path $env:RUNNER_TEMP 'sccache-v0.19.0-x86_64-pc-windows-msvc' >> $env:GITHUB_PATH
-          & (Join-Path $env:RUNNER_TEMP 'sccache-v0.19.0-x86_64-pc-windows-msvc\sccache.exe') --version
+          $sccache = Join-Path $env:RUNNER_TEMP 'sccache-v0.19.0-x86_64-pc-windows-msvc\sccache.exe'
+          "SCCACHE_EXE=$sccache" >> $env:GITHUB_ENV
+          & $sccache --version
       - name: Build x64 Release
-        shell: cmd
+        shell: pwsh
         env:
           BUILD_TYPE: Release
-          BUILD_CMAKE_ARGS: -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
-        run: platform\windows\build.bat --parallel 4
+          BUILD_VERIFY_SCCACHE: '1'
+        run: |
+          $sccache = $env:SCCACHE_EXE.Replace('\', '/')
+          $env:BUILD_CMAKE_ARGS = "-DCMAKE_C_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_CXX_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_POLICY_DEFAULT_CMP0141=NEW"
+          & platform\windows\build.bat --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compiler cache stats
         if: always()
-        shell: cmd
-        run: sccache --show-stats
+        shell: pwsh
+        run: |
+          $stats = & $env:SCCACHE_EXE --show-stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $stats
+          $requests = $stats | Select-String '^Compile requests\s+(\d+)$'
+          if (!$requests -or [int]$requests.Matches[0].Groups[1].Value -eq 0) {
+            throw 'sccache received no compile requests.'
+          }
       - name: Save compiler cache
         if: steps.sccache-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0

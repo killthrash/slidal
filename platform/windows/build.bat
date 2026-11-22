@@ -32,5 +32,13 @@ if not exist "%BUILD_DIR%\build.ninja" (
 )
 if %errorlevel% neq 0 exit /b %errorlevel%
 
+if defined BUILD_VERIFY_SCCACHE (
+    ninja -C "%BUILD_DIR%" -t commands | findstr /i /c:"sccache.exe" >nul
+    if errorlevel 1 (
+        echo Generated Ninja compile commands do not invoke sccache.
+        exit /b 1
+    )
+)
+
 cmake --build "%BUILD_DIR%" %*
 if %errorlevel% neq 0 exit /b %errorlevel%
