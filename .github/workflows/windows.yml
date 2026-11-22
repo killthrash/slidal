@@ -25,6 +25,7 @@ jobs:
       LLVM_VERSION: '22.1.8'
       SCCACHE_DIR: 'C:\sccache'
       SCCACHE_CACHE_SIZE: '2G'
+      SCCACHE_IDLE_TIMEOUT: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
