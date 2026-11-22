@@ -105,7 +105,7 @@ jobs:
           }
           tar -xzf $tarball -C $env:RUNNER_TEMP
           Join-Path $env:RUNNER_TEMP 'sccache-v0.19.0-x86_64-pc-windows-msvc' >> $env:GITHUB_PATH
-          sccache --version
+          & (Join-Path $env:RUNNER_TEMP 'sccache-v0.19.0-x86_64-pc-windows-msvc\sccache.exe') --version
       - name: Build x64 Release
         shell: cmd
         env:
