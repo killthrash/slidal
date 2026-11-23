@@ -8,4 +8,4 @@ The Windows workflow in `.github/workflows/windows.yml` runs the build, packagin
 
 ## Linux
 
-The Linux workflow only attaches packages if you run it on a tag with `upload_to_release` enabled and the GitHub Release already exists. [Linux packages workflow](../.github/workflows/linux.yml)
+The Linux workflow builds DEB, AppImage, and Flatpak packages on pull requests targeting `main`, pushes to `main`, and version tag pushes.

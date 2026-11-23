@@ -1,6 +1,11 @@
 name: Linux packages
 
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       upload_to_release:
@@ -11,8 +16,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: linux-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   native:
+    if: github.event.deleted != true
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -57,6 +67,7 @@ jobs:
           compression-level: 0
 
   flatpak:
+    if: github.event.deleted != true
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -84,7 +95,7 @@ jobs:
           compression-level: 0
 
   upload:
-    if: inputs.upload_to_release && github.ref_type == 'tag'
+    if: github.event_name == 'workflow_dispatch' && inputs.upload_to_release && github.ref_type == 'tag'
     needs: [native, flatpak]
     runs-on: ubuntu-24.04
     permissions:
