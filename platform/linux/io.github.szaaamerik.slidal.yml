@@ -1,10 +1,10 @@
 id: io.github.szaaamerik.slidal
 runtime: org.gnome.Platform
-runtime-version: '50'
+runtime-version: '51'
 sdk: org.gnome.Sdk
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
-  - org.freedesktop.Sdk.Extension.llvm21
+  - org.freedesktop.Sdk.Extension.llvm22
 command: slidal
 finish-args:
   - --share=network
@@ -19,10 +19,10 @@ modules:
   - name: slidal
     buildsystem: simple
     build-options:
-      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm21/bin
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin
       env:
         CARGO_HOME: /run/build/slidal/.cargo
-        LIBCLANG_PATH: /usr/lib/sdk/llvm21/lib
+        LIBCLANG_PATH: /usr/lib/sdk/llvm22/lib
       # CMake FetchContent and Cargo fetch dependencies during the build.
       build-args:
         - --share=network
