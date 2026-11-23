@@ -3,6 +3,12 @@
 #include <cstddef>
 #include <cstdint>
 
+#ifdef _MSC_VER
+#define SLIDAL_NOINLINE __declspec(noinline)
+#else
+#define SLIDAL_NOINLINE __attribute__((noinline))
+#endif
+
 namespace slidal::video
 {
 

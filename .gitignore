@@ -10,6 +10,8 @@ platform/windows/*
 !platform/windows/windows-installer.iss
 !platform/windows/test-windows-package.ps1
 !platform/windows/publish-windows.sh
+!platform/windows/slidal.ico
+!platform/windows/slidal.rc
 tmp/
 tests/
 compile_commands.json

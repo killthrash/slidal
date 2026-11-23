@@ -4,9 +4,8 @@ Platform-specific build and release scripts live here. Shared app code is in `sr
 
 ## Windows
 
-- `windows/build.bat` configures and builds the app.
-- `windows/package-windows.ps1` creates the portable ZIP and installer.
-- `windows/publish-windows.sh` publishes a GitHub release.
-- `windows/windows-installer.iss` defines the installer.
+The Windows workflow in `.github/workflows/windows.yml` runs the build, packaging, and release steps.
 
-The Windows workflow in `.github/workflows/windows.yml` runs the build, packaging, and release steps. Linux tooling can go in a `linux/` directory when Linux support is added.
+## Linux
+
+The Linux workflow only attaches packages if you run it on a tag with `upload_to_release` enabled and the GitHub Release already exists. [Linux packages workflow](../.github/workflows/linux.yml)

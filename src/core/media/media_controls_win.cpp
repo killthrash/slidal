@@ -73,7 +73,7 @@ class MediaControlsWin : public MediaControls
                 if (sink_.seek_ms)
                     sink_.seek_ms(std::chrono::duration_cast<std::chrono::milliseconds>(
                                       args.RequestedPlaybackPosition())
-                                      .count());
+                                      .count(), 0);
             });
 
         thumbnail_worker_ = std::jthread([this](std::stop_token stop) { thumbnail_loop(stop); });

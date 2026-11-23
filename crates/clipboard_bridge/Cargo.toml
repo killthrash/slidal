@@ -1,0 +1,11 @@
+[package]
+name = "slidal_clipboard_bridge"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+arboard = { version = "=3.7.0", default-features = false, features = ["wayland-data-control"] }

@@ -44,11 +44,18 @@ try {
         }
     }
 
-    Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $staging.FullName
+    $sourceLicenses = Join-Path $root 'LICENSES'
+    Copy-Item -LiteralPath "$sourceLicenses/GPL-3.0-or-later.txt" -Destination (Join-Path $staging.FullName 'LICENSE')
     $licenses = New-Item -ItemType Directory -Path (Join-Path $staging.FullName 'licenses')
-    Copy-Item -Path "$root/resources/fonts/OFL-*.txt" -Destination $licenses.FullName
-    Copy-Item -LiteralPath "$root/resources/licenses/FontAwesome.txt" -Destination $licenses.FullName
-    Copy-Item -LiteralPath "$root/third_party/faad/COPYING" -Destination "$licenses/FAAD.txt"
+    Copy-Item -LiteralPath "$sourceLicenses/OFL-1.1.txt" -Destination "$licenses/OFL-JetbrainsMono.txt"
+    Copy-Item -LiteralPath "$sourceLicenses/OFL-1.1-RFN.txt" -Destination "$licenses/OFL-Quicksand.txt"
+    @(
+        'Font Awesome Free v7.3.1 icon path data, copyright 2026 Fonticons, Inc.'
+        'https://fontawesome.com/license/free'
+        ''
+        (Get-Content -LiteralPath "$sourceLicenses/CC-BY-4.0.txt" -Raw -Encoding utf8)
+    ) | Set-Content -LiteralPath "$licenses/FontAwesome.txt" -Encoding utf8
+    Copy-Item -LiteralPath "$sourceLicenses/LGPL-2.1-or-later.txt" -Destination "$licenses/FAAD.txt"
     Copy-Item -LiteralPath "$build/_deps/bento4-src/Documents/LICENSE.txt" -Destination "$licenses/Bento4.txt"
     Copy-Item -LiteralPath "$build/_deps/slint-src/LICENSES" -Destination "$licenses/Slint" -Recurse
     foreach ($dependency in Get-ChildItem -Path "$build/_deps/*-src" -Directory) {

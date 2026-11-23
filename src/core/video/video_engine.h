@@ -39,10 +39,10 @@ class VideoEngine
         std::uint32_t height{0};
         std::uint32_t source_width{0};
         std::uint32_t source_height{0};
-        // Points into data; data keeps the buffer alive as long as the Frame does.
+        // Points to the first row. The owner keeps the pixels valid until the Frame is released.
         const unsigned char *rgba{nullptr};
-        std::size_t rgba_size{0};
-        std::shared_ptr<const std::vector<unsigned char>> data;
+        std::ptrdiff_t stride{0};
+        std::shared_ptr<const void> owner;
     };
 
     enum class State { stopped,
@@ -68,9 +68,8 @@ class VideoEngine
     [[nodiscard]] bool failed() const;
     [[nodiscard]] std::string error() const;
     // Adopts the display size for the internal render thread and returns the newest
-    // frame since the previous call, if one is ready. The engine pulls, transfers and
-    // readbacks frames on its own thread, so this never blocks on the GPU and stays
-    // cheap enough for an event-loop timer even while the loop is contended.
+    // frame since the previous call, if one is ready. The returned frame can retain
+    // engine-owned pixels until the caller has copied them.
     [[nodiscard]] std::optional<Frame> render_frame(std::uint32_t display_width = 0,
                                                     std::uint32_t display_height = 0);
     void set_on_ended(std::function<void()> on_ended);

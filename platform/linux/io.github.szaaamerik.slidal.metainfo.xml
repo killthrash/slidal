@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.szaaamerik.slidal</id>
+  <name>Slidal</name>
+  <summary>Native desktop client for TIDAL</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <developer id="io.github.szaaamerik">
+    <name>Slidal maintainers</name>
+  </developer>
+  <description>
+    <p>Browse your TIDAL library, manage playlists, and stream music and videos on your desktop.</p>
+  </description>
+  <launchable type="desktop-id">io.github.szaaamerik.slidal.desktop</launchable>
+  <url type="homepage">https://github.com/szaaamerik/slidal</url>
+  <url type="bugtracker">https://github.com/szaaamerik/slidal/issues</url>
+</component>

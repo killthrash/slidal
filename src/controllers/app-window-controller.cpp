@@ -275,6 +275,15 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
 {
     apply_window_chrome();
     restore_window_geometry();
+    window_->on_minimize_requested([this] {
+        auto &window = window_->window();
+#ifdef __linux__
+        // Wayland does not report dock restores, so clear Slint's cached minimize state.
+        if (window.wayland_surface())
+            window.set_minimized(false);
+#endif
+        window.set_minimized(true);
+    });
     window_->window().on_close_requested(
         [this] {
             save_window_geometry();
@@ -298,7 +307,13 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     window_->on_open_profile([this]() { open_profile(); });
     window_->on_logout([this]() { sign_out(); });
     window_->global<LinkClipboard>().on_write([this](const slint::SharedString &url) {
+#if WIN32
         return copy_text_to_clipboard(window_->window().win32_hwnd(), url);
+#elif defined(__linux__)
+        return copy_text_to_clipboard(nullptr, url);
+#else
+        return false;
+#endif
     });
     window_->on_activate_section([this](SidebarSection section) {
         switch (section) {

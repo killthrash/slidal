@@ -230,6 +230,7 @@ export component AppWindow inherits Window {
     callback reload-playlist();
     callback open-bio-link(string);
     callback sidebar-toggle-requested();
+    callback minimize-requested();
 
     private property <length> dock-margin: Theme.spacing-lg;
     private property <bool> video-mode: Navigation.page == NavPage.video;
@@ -320,7 +321,7 @@ export component AppWindow inherits Window {
 
                     back => { Navigation.back(); }
                     forward => { Navigation.forward(); }
-                    minimize => { root.minimized = true; }
+                    minimize => { root.minimize-requested(); }
                     maximize-toggled => { root.maximized = !root.maximized; }
                     close => { root.close(); }
                     open-login => { search-host.dismiss(); root.open-login(); }

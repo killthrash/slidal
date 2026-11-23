@@ -1,0 +1,48 @@
+id: io.github.szaaamerik.slidal
+runtime: org.gnome.Platform
+runtime-version: '50'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.llvm21
+command: slidal
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --talk-name=org.freedesktop.secrets
+  - --system-talk-name=org.freedesktop.login1
+modules:
+  - name: slidal
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm21/bin
+      env:
+        CARGO_HOME: /run/build/slidal/.cargo
+        LIBCLANG_PATH: /usr/lib/sdk/llvm21/lib
+      # CMake FetchContent and Cargo fetch dependencies during the build.
+      build-args:
+        - --share=network
+    build-commands:
+      - cmake -S . -B _build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app
+      - cmake --build _build --parallel "$FLATPAK_BUILDER_N_JOBS"
+      - cmake --install _build --component SlidalRuntime
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - .github
+          - .agents
+          - .aws
+          - .codex
+          - .cache
+          - build
+          - build-Release
+          - crates/clipboard_bridge/target
+          - dist
+          - tmp
+          - .flatpak-builder

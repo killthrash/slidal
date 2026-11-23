@@ -149,6 +149,7 @@ PlaylistController::PlaylistController(tidal::TidalClient &client,
 void PlaylistController::clear()
 {
     ++picker_generation_;
+    auto &editor = window_->global<PlaylistEditor>();
     picker_model_.reset();
     picker_radio_refs_.reset();
     cancel_confirm();
@@ -214,13 +215,11 @@ void PlaylistController::confirm_folder_editor()
         create_folder(std::string{editor.get_name()});
 }
 
-void PlaylistController::choose_cover()
+namespace
 {
-    auto &editor = window_->global<PlaylistEditor>();
-    if (editor.get_busy())
-        return;
 
-    const FilePickResult picked = pick_image_file(window_->window().win32_hwnd());
+void apply_cover_pick(const PlaylistEditor &editor, const FilePickResult &picked)
+{
     if (picked.status == file_pick_status::cancelled)
         return;
     if (picked.status == file_pick_status::failed) {
@@ -249,6 +248,21 @@ void PlaylistController::choose_cover()
     editor.set_cover(preview);
     editor.set_cover_path(slint::SharedString{picked.path});
     editor.set_error(slint::SharedString{});
+}
+
+} // namespace
+
+void PlaylistController::choose_cover()
+{
+    auto &editor = window_->global<PlaylistEditor>();
+    if (editor.get_busy() || !editor.get_visible())
+        return;
+
+#ifdef _WIN32
+    apply_cover_pick(editor, pick_image_file(window_->window().win32_hwnd()));
+#elif defined(__linux__)
+    apply_cover_pick(editor, pick_image_file(nullptr));
+#endif
 }
 
 void PlaylistController::seed_edit_cover()

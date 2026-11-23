@@ -8,6 +8,7 @@ export component SettingsToggle inherits Rectangle {
     in property <string> icon;
     in property <int> icon-viewbox: 16;
     in property <bool> checked: false;
+    in property <bool> is-disabled: false;
 
     callback toggled(bool);
 
@@ -58,6 +59,7 @@ export component SettingsToggle inherits Rectangle {
 
         Checkbox {
             checked: root.checked;
+            is-disabled: root.is-disabled;
             label: root.title;
             toggled(enabled) => { root.toggled(enabled); }
         }

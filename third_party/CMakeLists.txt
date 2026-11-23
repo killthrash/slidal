@@ -1,5 +1,14 @@
 include(FetchContent)
 
+if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(SLIDAL_GLIB REQUIRED IMPORTED_TARGET glib-2.0)
+    pkg_check_modules(SLIDAL_GIO REQUIRED IMPORTED_TARGET gio-2.0)
+    pkg_check_modules(SLIDAL_WEBVIEW REQUIRED IMPORTED_TARGET webkitgtk-6.0)
+    pkg_check_modules(SLIDAL_PULSE QUIET IMPORTED_TARGET libpulse)
+    pkg_check_modules(SLIDAL_GSTREAMER QUIET IMPORTED_TARGET gstreamer-1.0 gstreamer-app-1.0 gstreamer-video-1.0)
+endif()
+
 set(SLINT_FEATURE_RENDERER_SKIA ON)
 set(SLINT_FEATURE_RENDERER_FEMTOVG OFF)
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
@@ -16,15 +25,14 @@ endif()
 FetchContent_Declare(
   Slint
   GIT_REPOSITORY https://github.com/slint-ui/slint.git
-  GIT_TAG v1.19.0
+  GIT_TAG e436f546f71481d786cbc2a74316b1be1ef678c1 # v1.19.0
   SOURCE_SUBDIR api/cpp
-  GIT_SHALLOW    TRUE
 )
 set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(Slint)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-if (TARGET slint_cpp)
+if (WIN32 AND TARGET slint_cpp)
     corrosion_add_target_rustflags(slint_cpp "-Ctarget-feature=+crt-static")
 endif()
 
@@ -49,8 +57,7 @@ set(NUGET NUGET-NOTFOUND CACHE FILEPATH "" FORCE)
 FetchContent_Declare(
     saucer
     GIT_REPOSITORY https://github.com/saucer/saucer.git
-    GIT_TAG        v8.0.5
-    GIT_SHALLOW    TRUE
+    GIT_TAG        68345fa45a7465fe5a62b699b51847b916c8c16a # v8.0.5
 )
 
 FetchContent_MakeAvailable(saucer)
@@ -61,22 +68,25 @@ set(CPR_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
 set(CURL_ZLIB ON CACHE STRING "" FORCE)
 set(CURL_ENABLE_EXPORT_TARGET OFF CACHE BOOL "" FORCE)
 
-set(ZLIB_COMPAT ON CACHE INTERNAL "" FORCE)
-FetchContent_Declare(
-    zlib
-    URL https://github.com/zlib-ng/zlib-ng/archive/2.3.3.tar.gz
-    URL_HASH SHA256=f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
-)
-FetchContent_MakeAvailable(zlib)
-set(ZLIB_INCLUDE_DIR "${zlib_BINARY_DIR}" CACHE PATH "" FORCE)
-set(ZLIB_LIBRARY zlib-ng CACHE FILEPATH "" FORCE)
-add_library(ZLIB::ZLIB ALIAS zlib-ng)
+if (UNIX)
+    find_package(ZLIB REQUIRED)
+else()
+    set(ZLIB_COMPAT ON CACHE INTERNAL "" FORCE)
+    FetchContent_Declare(
+        zlib
+        URL https://github.com/zlib-ng/zlib-ng/archive/2.3.3.tar.gz
+        URL_HASH SHA256=f9c65aa9c852eb8255b636fd9f07ce1c406f061ec19a2e7d508b318ca0c907d1
+    )
+    FetchContent_MakeAvailable(zlib)
+    set(ZLIB_INCLUDE_DIR "${zlib_BINARY_DIR}" CACHE PATH "" FORCE)
+    set(ZLIB_LIBRARY zlib-ng CACHE FILEPATH "" FORCE)
+    add_library(ZLIB::ZLIB ALIAS zlib-ng)
+endif()
 
 FetchContent_Declare(
     cpr
     GIT_REPOSITORY https://github.com/libcpr/cpr.git
-    GIT_TAG        1.15.1
-    GIT_SHALLOW    TRUE
+    GIT_TAG        3139b2682f0b1d6af8c7ae48cf400f9d9988deec # 1.15.1
     GIT_SUBMODULES ""
 )
 
@@ -87,8 +97,7 @@ target_compile_definitions(cpr PUBLIC CURL_STATICLIB)
 FetchContent_Declare(
     ada
     GIT_REPOSITORY https://github.com/ada-url/ada.git
-    GIT_TAG v4.0.0
-    GIT_SHALLOW    TRUE
+    GIT_TAG b12a893a45809da8103bb4f1e2f6f5ee13f9100b # v4.0.0
 )
 
 FetchContent_MakeAvailable(ada)
@@ -98,8 +107,7 @@ set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
     keychain
     GIT_REPOSITORY https://github.com/hrantzsch/keychain.git
-    GIT_TAG        v1.3.1
-    GIT_SHALLOW    TRUE
+    GIT_TAG        8846e78a1ea72a06a5da17b7f3493dd1c76c0a88 # v1.3.1
 )
 
 FetchContent_MakeAvailable(keychain)
@@ -107,8 +115,7 @@ FetchContent_MakeAvailable(keychain)
 FetchContent_Declare(
     simdjson
     GIT_REPOSITORY https://github.com/simdjson/simdjson.git
-    GIT_TAG        v5.1.1
-    GIT_SHALLOW    TRUE
+    GIT_TAG        40a686ab89dc5ee58ec10d0514dd5c99abbc472b # v5.1.1
 )
 
 set(SIMDJSON_DEVELOPER_MODE OFF CACHE INTERNAL "" FORCE)
@@ -129,8 +136,7 @@ FetchContent_MakeAvailable(mbedtls)
 FetchContent_Declare(
     pugixml
     GIT_REPOSITORY https://github.com/zeux/pugixml.git
-    GIT_TAG        v1.16
-    GIT_SHALLOW    TRUE
+    GIT_TAG        c8033ce9d039e7f9d134877c363397b3cfe20816 # v1.16
 )
 
 FetchContent_MakeAvailable(pugixml)
@@ -162,7 +168,6 @@ set(BUILD_APPS OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(
     Bento4
     GIT_REPOSITORY https://github.com/axiomatic-systems/Bento4.git
-    GIT_TAG        v1.6.0-641
-    GIT_SHALLOW    TRUE
+    GIT_TAG        dc264854d1f76c370b65b18d9f303a95f7f21ab1 # v1.6.0-641
 )
 FetchContent_MakeAvailable(Bento4)

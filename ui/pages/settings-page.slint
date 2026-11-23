@@ -55,10 +55,13 @@ export component SettingsPage inherits PageSurface {
 
             SettingsToggle {
                 title: "Open at login";
-                description: "Start slidal automatically when you sign in";
+                description: SettingsView.launch-at-login-pending ? "Waiting for the desktop..."
+                    : SettingsView.launch-at-login-failed ? "Could not change the login setting"
+                    : "Start slidal automatically when you sign in";
                 icon: Icons.power;
                 icon-viewbox: 640;
                 checked: SettingsView.launch-at-login;
+                is-disabled: SettingsView.launch-at-login-pending;
                 toggled(enabled) => { SettingsView.launch-at-login-changed(enabled); }
             }
 

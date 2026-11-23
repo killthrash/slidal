@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <limits>
 #include <numeric>
@@ -374,6 +375,8 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             else
                 engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
             window_->global<Player>().set_is_muted(muted_);
+            if (media_controls_)
+                media_controls_->set_volume(muted_ ? 0.0 : volume_ / 100.0);
         });
     player.on_seek(
         [this](float position) {
@@ -387,6 +390,8 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             window_->global<Player>().set_progress(clamped);
             tick();
             push_media_position();
+            if (media_controls_)
+                media_controls_->notify_seek(target_ms);
         });
     player.on_volume_changed(
         [this](int volume) {
@@ -395,6 +400,8 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                 video_engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume));
             else
                 engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume));
+            if (media_controls_)
+                media_controls_->set_volume(muted_ ? 0.0 : volume_ / 100.0);
             settings_timer_.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(400),
                                   [this] { settings_.set_volume(volume_); });
         });
@@ -784,6 +791,8 @@ void PlayerController::go_back()
 
     if (engine_.position_ms() > k_restart_threshold_ms) {
         engine_.seek_ms(0);
+        if (media_controls_)
+            media_controls_->notify_seek(0);
         return;
     }
 
@@ -1141,6 +1150,7 @@ void PlayerController::handle_playback_failure(std::string reason, bool skip)
 
 void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 {
+    media_stopped_ = false;
     if (track_sink_)
         track_sink_(track.id);
 
@@ -1176,6 +1186,12 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 
 void PlayerController::toggle_playback()
 {
+    if (media_stopped_) {
+        media_stopped_ = false;
+        if (has_current())
+            start_track(current_track());
+        return;
+    }
     if (video_active_) {
         if (video_engine_.state() == video::VideoEngine::State::playing)
             video_engine_.pause();
@@ -1193,13 +1209,19 @@ void PlayerController::ensure_media_controls()
 {
     if (media_controls_)
         return;
+#ifdef _WIN32
     if (!window_->window().win32_hwnd())
         return;
+#endif
 
     media::MediaControlsSink sink;
     sink.play = [this] {
         dispatch_to_ui(
             [this] {
+                if (media_stopped_) {
+                    toggle_playback();
+                    return;
+                }
                 if (video_active_) {
                     if (video_engine_.state() != video::VideoEngine::State::playing)
                         video_engine_.play();
@@ -1224,19 +1246,54 @@ void PlayerController::ensure_media_controls()
     sink.toggle = [this] { dispatch_to_ui([this] { toggle_playback(); }); };
     sink.next = [this] { dispatch_to_ui([this] { if (!video_active_) skip_forward(); }); };
     sink.previous = [this] { dispatch_to_ui([this] { if (!video_active_) go_back(); }); };
-    sink.seek_ms = [this](std::int64_t position) {
+    sink.seek_ms = [this](std::int64_t position, std::uint64_t track_token) {
         dispatch_to_ui(
-            [this, position] {
+            [this, position, track_token] {
+                if (position < 0 || (track_token && track_token != generation_))
+                    return;
                 if (video_active_)
                     video_engine_.seek_ms(static_cast<std::uint64_t>(position));
                 else
                     engine_.seek_ms(static_cast<std::uint64_t>(position));
                 tick();
                 push_media_position();
+                if (media_controls_)
+                    media_controls_->notify_seek(static_cast<std::uint64_t>(position));
             });
     };
 
+#ifdef _WIN32
     media_controls_ = media::MediaControls::create(window_->window().win32_hwnd(), sink);
+#elif defined(__linux__)
+    sink.stop = [this] {
+        dispatch_to_ui([this] {
+            if (!has_current() || media_stopped_)
+                return;
+            ++generation_;
+            invalidate_prefetch();
+            media_stopped_ = true;
+            if (video_active_)
+                end_video({});
+            engine_.stop();
+            media_status_ = media::PlaybackStatus::stopped;
+            media_controls_->set_status(*media_status_);
+            media_controls_->set_position(0, 0);
+        });
+    };
+    sink.volume = [this](double level) {
+        dispatch_to_ui([this, level] {
+            auto &player = window_->global<Player>();
+            muted_ = false;
+            player.set_is_muted(false);
+            const int volume = static_cast<int>(std::lround(level * 100.0));
+            player.set_volume(volume);
+            player.invoke_volume_changed(volume);
+        });
+    };
+    media_controls_ = media::MediaControls::create(nullptr, sink);
+    if (media_controls_)
+        media_controls_->set_volume(muted_ ? 0.0 : volume_ / 100.0);
+#endif
 }
 
 void PlayerController::update_media_metadata(const Track &track)
@@ -1246,6 +1303,8 @@ void PlayerController::update_media_metadata(const Track &track)
     media_metadata_.artist = artist_line(track);
     media_metadata_.album = std::string{track.album};
     media_metadata_.duration_ms = static_cast<std::uint64_t>(track.duration) * 1000;
+    media_metadata_.track_token = track.id ? generation_ : 0;
+    media_metadata_.art_url = std::string{track.cover_url};
     media_metadata_.thumbnail.clear();
     if (media_controls_)
         media_controls_->set_metadata(media_metadata_);
@@ -1263,8 +1322,12 @@ void PlayerController::push_media_metadata(std::vector<std::byte> thumbnail)
 
 void PlayerController::push_media_position()
 {
-    if (!media_controls_)
+    if (!media_controls_ || media_stopped_)
         return;
+#ifdef __linux__
+    if (generation_ != playing_generation_)
+        return;
+#endif
     const std::uint64_t duration =
         video_active_ ? video_engine_.duration_ms() : engine_.duration_ms();
     const std::uint64_t position =
@@ -1274,7 +1337,7 @@ void PlayerController::push_media_position()
 
 void PlayerController::update_media_status()
 {
-    if (!media_controls_)
+    if (!media_controls_ || media_stopped_)
         return;
     const media::PlaybackStatus status =
         video_active_ ? (video_engine_.state() == video::VideoEngine::State::playing
@@ -1299,6 +1362,8 @@ void PlayerController::on_finished()
     if (repeat_mode_ == RepeatMode::One) {
         engine_.seek_ms(0);
         engine_.play();
+        if (media_controls_)
+            media_controls_->notify_seek(0);
         return;
     }
     if (queue_.empty() && repeat_mode_ == RepeatMode::All && !context_full_.empty())
@@ -1351,6 +1416,16 @@ std::optional<std::size_t> PlayerController::next_index() const
 void PlayerController::tick()
 {
     auto &player = window_->global<Player>();
+#ifdef __linux__
+    if (media_controls_) {
+        const bool can_advance = !queue_.empty() || (repeat_mode_ == RepeatMode::All && !context_full_.empty());
+        const bool can_go_back = !history_.empty() || !preceding_.empty() ||
+                                 engine_.position_ms() > k_restart_threshold_ms;
+        media_controls_->set_navigation(!video_active_ && can_advance,
+                                        !video_active_ && has_current() && can_go_back);
+        push_media_position();
+    }
+#endif
     if (video_active_) {
         if (video_engine_.failed()) {
             video_frame_timer_.stop();
@@ -1486,6 +1561,7 @@ void PlayerController::play_video_solo(std::string video_id)
 
 void PlayerController::play_video(std::string video_id)
 {
+    media_stopped_ = false;
     const std::uint64_t generation = ++generation_;
     playing_generation_ = generation_;
     invalidate_prefetch();
@@ -1725,13 +1801,23 @@ void PlayerController::apply_video_frame()
     }
 
     auto frame = video_engine_.render_frame(display_width, display_height);
-    if (!frame || frame->rgba_size == 0)
+    if (!frame || !frame->rgba || frame->width == 0 || frame->height == 0)
         return;
 
     auto &player = window_->global<Player>();
-    slint::SharedPixelBuffer<slint::Rgba8Pixel> buffer(
-        frame->width, frame->height,
-        reinterpret_cast<const slint::Rgba8Pixel *>(frame->rgba));
+    const auto row_bytes = static_cast<std::size_t>(frame->width) * sizeof(slint::Rgba8Pixel);
+    slint::SharedPixelBuffer<slint::Rgba8Pixel> buffer;
+    if (frame->stride == static_cast<std::ptrdiff_t>(row_bytes)) {
+        buffer = {frame->width, frame->height,
+                  reinterpret_cast<const slint::Rgba8Pixel *>(frame->rgba)};
+    } else {
+        buffer = {frame->width, frame->height};
+        auto *destination = buffer.begin();
+        for (std::uint32_t row = 0; row < frame->height; ++row) {
+            std::memcpy(destination + static_cast<std::size_t>(row) * frame->width,
+                        frame->rgba + static_cast<std::ptrdiff_t>(row) * frame->stride, row_bytes);
+        }
+    }
     player.set_video_frame(slint::Image(std::move(buffer)));
     if (player.get_quality_label().empty())
         player.set_quality_label(
@@ -1781,6 +1867,8 @@ void PlayerController::finish_video()
     if (repeat_mode_ == RepeatMode::One) {
         video_engine_.seek_ms(0);
         video_engine_.play();
+        if (media_controls_)
+            media_controls_->notify_seek(0);
         return;
     }
     end_video({});
@@ -1793,6 +1881,7 @@ void PlayerController::finish_video()
 
 void PlayerController::sign_out_reset()
 {
+    media_stopped_ = false;
     ++generation_;
     engine_.stop();
     end_video({});

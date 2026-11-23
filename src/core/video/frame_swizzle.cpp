@@ -60,7 +60,7 @@ void swizzle_rows_scalar(const unsigned char *src, std::size_t src_pitch, unsign
     }
 }
 
-__declspec(noinline) void swizzle_rows_ssse3(const unsigned char *src, std::size_t src_pitch,
+SLIDAL_NOINLINE void swizzle_rows_ssse3(const unsigned char *src, std::size_t src_pitch,
                                              unsigned char *dst, std::uint32_t width,
                                              std::uint32_t height)
 {
@@ -84,7 +84,7 @@ __declspec(noinline) void swizzle_rows_ssse3(const unsigned char *src, std::size
 #endif
 }
 
-__declspec(noinline) void swizzle_rows_avx2(const unsigned char *src, std::size_t src_pitch,
+SLIDAL_NOINLINE void swizzle_rows_avx2(const unsigned char *src, std::size_t src_pitch,
                                             unsigned char *dst, std::uint32_t width,
                                             std::uint32_t height)
 {

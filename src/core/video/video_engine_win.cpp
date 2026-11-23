@@ -495,9 +495,9 @@ std::optional<VideoEngine::Frame> VideoEngine::render_frame(std::uint32_t displa
     frame.height = impl_->pub_height;
     frame.source_width = impl_->pub_source_width;
     frame.source_height = impl_->pub_source_height;
-    frame.data = impl_->published;
-    frame.rgba = frame.data->data();
-    frame.rgba_size = frame.data->size();
+    frame.rgba = impl_->published->data();
+    frame.stride = static_cast<std::ptrdiff_t>(frame.width) * 4;
+    frame.owner = impl_->published;
     return frame;
 }
 

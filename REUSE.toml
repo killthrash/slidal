@@ -1,0 +1,73 @@
+version = 1
+
+[[annotations]]
+path = [
+    ".clang-format", ".clang-tidy", ".gitattributes", ".gitignore",
+    ".github/**", "CMakeLists.txt", "README.md", "SECURITY.md",
+    "slint-project.json", "crates/**", "platform/**", "src/**", "ui/**",
+    "resources/slidal.*", "third_party/CMakeLists.txt", "third_party/faad/UPSTREAM",
+]
+SPDX-FileCopyrightText = "2026 Slidal contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+[[annotations]]
+path = "platform/linux/io.github.szaaamerik.slidal.metainfo.xml"
+SPDX-FileCopyrightText = "2026 Slidal contributors"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+SPDX-FileCopyrightText = ["Contributor Covenant contributors", "2026 Slidal contributors"]
+SPDX-License-Identifier = "CC-BY-4.0"
+
+[[annotations]]
+path = ["resources/fonts/Quicksand-*.ttf", "resources/fonts/README.txt"]
+SPDX-FileCopyrightText = "2011 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily), with Reserved Font Name Quicksand"
+SPDX-License-Identifier = "OFL-1.1-RFN"
+
+[[annotations]]
+path = ["resources/fonts/JetBrainsMono-*.ttf", "resources/fonts/AUTHORS.txt"]
+SPDX-FileCopyrightText = "2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = "third_party/date.h"
+SPDX-FileCopyrightText = [
+    "2015-2017 Howard Hinnant",
+    "2016 Adrian Colomitchi",
+    "2017 Florian Dang",
+    "2017 Paul Thompson",
+    "2018-2019 Tomasz Kamiński",
+    "2019 Jiangang Zhuang",
+]
+SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = "third_party/miniaudio.h"
+SPDX-FileCopyrightText = "2026 David Reid"
+SPDX-License-Identifier = "Unlicense OR MIT-0"
+
+[[annotations]]
+path = "third_party/dr_flac.h"
+SPDX-FileCopyrightText = "2023 David Reid"
+SPDX-License-Identifier = "Unlicense OR MIT-0"
+
+[[annotations]]
+path = ["third_party/faad/common/**", "third_party/faad/include/**", "third_party/faad/libfaad/**"]
+SPDX-FileCopyrightText = "2026 Nils Schimmelmann"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+[[annotations]]
+path = ["third_party/faad/common/fft.c", "third_party/faad/common/fft.h"]
+SPDX-FileCopyrightText = "2002 Krzysztof Nikiel"
+SPDX-License-Identifier = "LGPL-2.1-or-later"
+
+[[annotations]]
+path = [
+    "third_party/faad/common/sbr_tables.*",
+    "third_party/faad/common/sfb_tables.*",
+    "third_party/faad/libfaad/sbr_dec_tables.c",
+]
+# The upstream headers identify the tables as non-copyrightable facts.
+SPDX-FileCopyrightText = "NONE"
+SPDX-License-Identifier = "LGPL-2.1-or-later"

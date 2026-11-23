@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+appdir=${APPDIR:-$(dirname -- "$0")}
+exec "$appdir/usr/bin/slidal" "$@"

@@ -5,6 +5,9 @@
 
 #include <algorithm>
 #include <format>
+#ifdef __linux__
+#include <thread>
+#endif
 #include <utility>
 
 namespace slidal
@@ -192,8 +195,28 @@ void SettingsController::set_hardware_acceleration(bool enabled)
 
 void SettingsController::set_launch_at_login(bool enabled)
 {
+#ifdef __linux__
+    auto &view = window_->global<SettingsView>();
+    if (view.get_launch_at_login_pending())
+        return;
+    view.set_launch_at_login_pending(true);
+    auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
+    std::thread([weak, enabled] {
+        autostart::set_enabled(enabled);
+        const bool registered = autostart::enabled();
+        slint::invoke_from_event_loop([weak, registered, enabled] {
+            if (auto window = weak.lock()) {
+                auto &settings_view = (*window)->global<SettingsView>();
+                settings_view.set_launch_at_login(registered);
+                settings_view.set_launch_at_login_failed(registered != enabled);
+                settings_view.set_launch_at_login_pending(false);
+            }
+        });
+    }).detach();
+#else
     autostart::set_enabled(enabled);
     publish();
+#endif
 }
 
 void SettingsController::set_normalization_mode(NormalizationMode mode)

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Slidal
+Comment=Native desktop client for TIDAL
+Exec=slidal
+Icon=io.github.szaaamerik.slidal
+Categories=AudioVideo;Audio;Player;
+Terminal=false

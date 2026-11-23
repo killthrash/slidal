@@ -155,6 +155,7 @@ class PlayerController
     std::unique_ptr<audio::DefaultDeviceMonitor> default_device_monitor_;
     media::MediaMetadata media_metadata_;
     std::optional<media::PlaybackStatus> media_status_;
+    bool media_stopped_{false};
     int consecutive_failures_{0};
     std::optional<std::size_t> prefetched_index_;
     bool prefetch_in_flight_{false};

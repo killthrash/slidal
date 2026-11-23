@@ -31,6 +31,8 @@ CoverCacheSummary clear_cover_cache()
 {
     const std::filesystem::path dir = covers_dir();
     CoverCacheSummary summary;
+    if (dir.empty())
+        return summary;
 
     std::error_code error;
     std::filesystem::directory_iterator iterator{dir, error};
@@ -116,6 +118,9 @@ std::string download(cpr::Session &session, std::string_view url, const std::fil
 ImageStore::ImageStore(Dispatcher dispatch, unsigned workers)
     : cache_dir_(covers_dir()), dispatch_(std::move(dispatch))
 {
+    if (cache_dir_.empty())
+        return;
+
     std::error_code error;
     std::filesystem::create_directories(cache_dir_, error);
     sweep_partial_files(cache_dir_);
@@ -139,7 +144,7 @@ ImageStore::~ImageStore()
 
 void ImageStore::request(std::string url, std::function<void(std::string)> on_ready)
 {
-    if (url.empty()) {
+    if (url.empty() || cache_dir_.empty()) {
         dispatch_([handler = std::move(on_ready)] { handler({}); });
         return;
     }

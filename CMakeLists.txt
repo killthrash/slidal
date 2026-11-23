@@ -52,7 +52,6 @@ add_executable(slidal WIN32
     src/core/audio/aac_decoder.cpp
     src/core/audio/fmp4_demux.cpp
     src/core/audio/fmp4_decoder.cpp
-    src/core/video/frame_swizzle.cpp
     src/core/settings/settings_store.cpp
     src/core/recents_store.cpp)
 
@@ -76,8 +75,10 @@ target_precompile_headers(slidal PRIVATE
     <cpr/cpr.h>
     <simdjson.h>)
 
-target_compile_definitions(slidal PRIVATE NOMINMAX)
-target_compile_options(slidal PRIVATE /utf-8 /permissive- /MP)
+if (MSVC)
+    target_compile_definitions(slidal PRIVATE NOMINMAX)
+    target_compile_options(slidal PRIVATE /utf-8 /permissive- /MP)
+endif()
 target_include_directories(slidal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party ${CMAKE_CURRENT_SOURCE_DIR}/resources)
 
 target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer ap4 cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml faad)
@@ -85,6 +86,24 @@ target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer ap4 cpr::cpr ad
 # On Windows, copy the Slint DLL next to the application binary so that it's found.
 if (WIN32)
     add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:slint_cpp-shared>" "$<TARGET_FILE_DIR:slidal>")
-    target_sources(slidal PRIVATE resources/slidal.rc src/core/autostart_win.cpp src/core/clipboard_win.cpp src/core/app_paths_win.cpp src/core/text_collation_win.cpp src/core/file_picker_win.cpp src/core/webview_runtime_win.cpp src/core/media/media_controls_win.cpp src/core/power/power_monitor_win.cpp src/core/audio/default_device_monitor_win.cpp src/core/video/video_engine_win.cpp src/core/single_instance_win.cpp)
+    target_include_directories(slidal PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows")
+    target_sources(slidal PRIVATE platform/windows/slidal.rc src/core/autostart_win.cpp src/core/clipboard_win.cpp src/core/app_paths_win.cpp src/core/text_collation_win.cpp src/core/file_picker_win.cpp src/core/webview_runtime_win.cpp src/core/media/media_controls_win.cpp src/core/power/power_monitor_win.cpp src/core/audio/default_device_monitor_win.cpp src/core/video/video_engine_win.cpp src/core/video/frame_swizzle.cpp src/core/single_instance_win.cpp)
     target_link_libraries(slidal PRIVATE comctl32 dwmapi shell32 advapi32 windowsapp powrprof gdi32 user32 ole32 mfplat mfuuid d3d11 dxgi)
+elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    corrosion_import_crate(MANIFEST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/crates/clipboard_bridge/Cargo.toml" LOCKED)
+    target_sources(slidal PRIVATE src/core/autostart_linux.cpp src/core/clipboard_linux.cpp src/core/app_paths_linux.cpp src/core/text_collation_linux.cpp src/core/webview_runtime_linux.cpp src/core/single_instance_linux.cpp
+        src/core/power/power_monitor_linux.cpp src/core/audio/default_device_monitor_linux.cpp
+        src/core/video/video_engine_linux.cpp src/core/file_picker_linux.cpp src/core/portal_request.cpp
+        src/core/media/media_controls_linux.cpp)
+    target_link_libraries(slidal PRIVATE slidal_clipboard_bridge PkgConfig::SLIDAL_GLIB PkgConfig::SLIDAL_GIO PkgConfig::SLIDAL_WEBVIEW)
+    if (SLIDAL_PULSE_FOUND)
+        target_compile_definitions(slidal PRIVATE SLIDAL_HAVE_PULSE)
+        target_link_libraries(slidal PRIVATE PkgConfig::SLIDAL_PULSE)
+    endif()
+    if (SLIDAL_GSTREAMER_FOUND)
+        target_compile_definitions(slidal PRIVATE SLIDAL_HAVE_GSTREAMER)
+        target_link_libraries(slidal PRIVATE PkgConfig::SLIDAL_GSTREAMER)
+    endif()
+
+    include(platform/linux/install.cmake)
 endif()

@@ -8,7 +8,8 @@
     <p>Built from the ground up for speed. Slidal brings native performance to TIDAL, with quick library browsing and responsive playback controls.</p>
   </div>
   <p>
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/szaaamerik/slidal" alt="License: GPL-3.0"></a>
+    <a href="LICENSES/GPL-3.0-or-later.txt"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+    <a href="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml"><img src="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml/badge.svg?branch=main" alt="REUSE compliance"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/downloads/szaaamerik/slidal/total" alt="Downloads across all releases"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/v/release/szaaamerik/slidal?display_name=tag&include_prereleases&sort=semver&label=release" alt="Latest release"></a>
   </p>
@@ -27,6 +28,14 @@ The [development prerelease](https://github.com/szaaamerik/slidal/releases/tag/d
 On Windows, if Slidal says WebView2 is missing, install the [Microsoft Edge WebView2 Runtime](https://go.microsoft.com/fwlink/?LinkId=2124703) and reopen the app.
 
 Windows N editions require the [Media Feature Pack](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-for-windows-n).
+
+### Linux specifics
+
+The AppImage needs WebKitGTK 6.0 and GStreamer from your distro. If those are missing, try the Flatpak.
+
+If you move or rename the AppImage, turn **Open at login** back on from the new location.
+
+If **Open at login** is unavailable in the Flatpak, check whether your desktop provides the Background portal. If you change the setting outside Slidal, its toggle can show the old value until you use it again.
 
 ## Features
 
@@ -87,7 +96,9 @@ Slidal has no built-in Discord status, and we plan to keep it that way. [Music P
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). GPL is required by the Slint toolkit this project builds against.
+Slidal is licensed under [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt). GPL is required by the Slint toolkit this project builds against.
+
+File and snippet licensing is documented in [REUSE.toml](REUSE.toml) and in source headers, with license texts in [LICENSES/](LICENSES/)
 
 ## AI-assisted development
 
@@ -107,7 +118,7 @@ Most of the code was written with AI. I used AI to draft implementations and the
 - [pugixml](https://pugixml.org) - XML parsing (MIT)
 - [saucer](https://github.com/saucer/saucer) - embedded webview used for login (MIT)
 - [keychain](https://github.com/hrantzsch/keychain) - OS keychain access (MIT)
-- [Quicksand](https://fonts.google.com/specimen/Quicksand) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) fonts (SIL Open Font License, texts in `resources/fonts/`)
-- [Font Awesome](https://fontawesome.com) - icon path data (CC BY 4.0)
+- [Quicksand](https://fonts.google.com/specimen/Quicksand) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) fonts ([OFL 1.1 with Reserved Font Name](LICENSES/OFL-1.1-RFN.txt) and [OFL 1.1](LICENSES/OFL-1.1.txt), respectively)
+- [Font Awesome Free v7.3.1](https://fontawesome.com) - icon path data, copyright 2026 Fonticons, Inc. ([CC BY 4.0](LICENSES/CC-BY-4.0.txt))
 - [Tabler Icons](https://tabler.io) - HD and SD badge icon path data (MIT)
 - [Dolby](https://www.dolby.com) - Dolby and Dolby Atmos are trademarks of Dolby Laboratories; the Dolby double-D mark path data in `ui/icons.slint` is used to indicate Dolby Atmos content per TIDAL metadata.

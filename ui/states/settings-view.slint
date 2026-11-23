@@ -14,5 +14,7 @@ export global SettingsView {
     in-out property <bool> hardware-acceleration: true;
     callback hardware-acceleration-changed(bool);
     in-out property <bool> launch-at-login: false;
+    in property <bool> launch-at-login-pending: false;
+    in property <bool> launch-at-login-failed: false;
     callback launch-at-login-changed(bool);
 }
