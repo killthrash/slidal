@@ -21,6 +21,8 @@ modules:
     build-options:
       append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin
       env:
+        CARGO_BUILD_JOBS: '1'
+        CMAKE_BUILD_PARALLEL_LEVEL: '1'
         CARGO_HOME: /run/build/slidal/.cargo
         LIBCLANG_PATH: /usr/lib/sdk/llvm22/lib
       # CMake FetchContent and Cargo fetch dependencies during the build.
@@ -28,7 +30,7 @@ modules:
         - --share=network
     build-commands:
       - cmake -S . -B _build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app
-      - cmake --build _build --parallel "$FLATPAK_BUILDER_N_JOBS"
+      - cmake --build _build -j 1
       - cmake --install _build --component SlidalRuntime
     sources:
       - type: dir
