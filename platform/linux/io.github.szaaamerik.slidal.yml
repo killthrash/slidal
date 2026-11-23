@@ -29,8 +29,12 @@ modules:
       build-args:
         - --share=network
     build-commands:
-      - cmake -S . -B _build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/app
-      - cmake --build _build -j 1
+      # Reduce peak compiler memory and keep C++ objects small enough to link in CI.
+      - >-
+        cmake -S . -B _build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_INSTALL_PREFIX=/app "-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG -g0"
+        -DSLIDAL_UI_COMPILATION_UNITS=8
+      - cmake --build _build -j 1 --verbose
       - cmake --install _build --component SlidalRuntime
     sources:
       - type: dir
