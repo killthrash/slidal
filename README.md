@@ -33,8 +33,6 @@ Windows N editions require the [Media Feature Pack](https://support.microsoft.co
 
 The AppImage needs WebKitGTK 6.0 and GStreamer from your distro. If those are missing, try the Flatpak.
 
-If you move or rename the AppImage, turn **Open at login** back on from the new location.
-
 If **Open at login** is unavailable in the Flatpak, check whether your desktop provides the Background portal. If you change the setting outside Slidal, its toggle can show the old value until you use it again.
 
 ## Features
@@ -66,25 +64,11 @@ Slidal has nearly full feature parity with the official TIDAL desktop client. St
 
 ## Platform support
 
-- Windows is the only supported platform today.
-- Linux support is planned.
-- macOS support is to-be-determined.
+Windows and Linux are the only supported platforms today. There's no timeline for macOS support.
 
-## Building on Windows
+## Building
 
-Requirements:
-
-- CMake 3.25 or newer, Ninja, and Git.
-- Visual Studio or Build Tools with the Desktop development with C++ workload and a Windows SDK.
-- Rust and Cargo for x64 MSVC. The current Slint checkout requires Rust 1.95 or newer.
-- LLVM with `clang-cl` and Python 3 for building Skia from source.
-
-From an "x64 Native Tools Command Prompt for VS", run:
-
-```bash
-cmake -G Ninja -B build-release -DCMAKE_BUILD_TYPE=Release
-cmake --build build-release
-```
+See [Building Slidal from source](docs/building.md) for Windows and Linux setup.
 
 ## Keyboard Shortcuts
 

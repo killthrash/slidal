@@ -10,4 +10,8 @@ namespace slidal::autostart
 // On Linux this can wait for a portal response, so call it off the UI thread.
 void set_enabled(bool enable);
 
+#ifdef __linux__
+void repair_appimage_registration();
+#endif
+
 } // namespace slidal::autostart

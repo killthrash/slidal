@@ -1,5 +1,6 @@
 #include "controllers/app-window-controller.h"
 #include "app-window.h"
+#include "core/autostart.h"
 
 #include <string>
 #include <vector>
@@ -13,10 +14,18 @@ int run_app(std::vector<std::string> args)
     if (!settings.get().hardware_acceleration)
         slint::select_backend({.backend = "winit", .renderer = "skia-software"});
 
+#ifdef __linux__
+    slint::set_xdg_app_id("io.github.szaaamerik.slidal");
+#endif
+
     auto ui = AppWindow::create();
     slidal::AppWindowController logic(ui, std::move(args), std::move(settings));
-    if (logic.is_primary())
+    if (logic.is_primary()) {
+#ifdef __linux__
+        slidal::autostart::repair_appimage_registration();
+#endif
         ui->run();
+    }
     return 0;
 }
 

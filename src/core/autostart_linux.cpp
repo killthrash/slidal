@@ -55,6 +55,22 @@ std::string desktop_exec(std::string_view path)
     return command + '"';
 }
 
+bool valid_target(std::string_view target)
+{
+    return !target.empty() && target.find_first_of("=\r\n") == std::string_view::npos;
+}
+
+void write_registration(const std::filesystem::path &path, GKeyFile *entry,
+                        const std::string &target)
+{
+    g_key_file_set_string(entry, desktop_group, "Exec", desktop_exec(target).c_str());
+    g_key_file_set_string(entry, desktop_group, "TryExec", target.c_str());
+    gsize length = 0;
+    g_autofree gchar *contents = g_key_file_to_data(entry, &length, nullptr);
+    g_file_set_contents_full(path.c_str(), contents, length, G_FILE_SET_CONTENTS_CONSISTENT,
+                             0600, nullptr);
+}
+
 void set_portal_autostart(bool enable, const std::filesystem::path &path)
 {
     g_auto(GVariantBuilder) arguments = G_VARIANT_BUILDER_INIT(G_VARIANT_TYPE_TUPLE);
@@ -75,6 +91,33 @@ void set_portal_autostart(bool enable, const std::filesystem::path &path)
 }
 
 } // namespace
+
+void repair_appimage_registration()
+{
+    const auto *image = g_getenv("APPIMAGE");
+    if (!image || !g_path_is_absolute(image) || !valid_target(image) ||
+        access(image, X_OK) != 0 || flatpak())
+        return;
+
+    const auto path = registration();
+    g_autoptr(GKeyFile) entry = g_key_file_new();
+    if (path.empty() ||
+        !g_key_file_load_from_file(entry, path.c_str(), G_KEY_FILE_KEEP_COMMENTS, nullptr) ||
+        g_key_file_get_boolean(entry, desktop_group, "Hidden", nullptr))
+        return;
+
+    g_autofree gchar *previous = g_key_file_get_string(entry, desktop_group, "TryExec", nullptr);
+    g_autofree gchar *command = g_key_file_get_string(entry, desktop_group, "Exec", nullptr);
+    if (!previous || !g_path_is_absolute(previous) || !command ||
+        desktop_exec(previous) != command)
+        return;
+
+    std::error_code error;
+    const auto status = std::filesystem::status(previous, error);
+    if (status.type() == std::filesystem::file_type::not_found &&
+        error == std::errc::no_such_file_or_directory)
+        write_registration(path, entry, image);
+}
 
 bool enabled()
 {
@@ -113,19 +156,13 @@ void set_enabled(bool enable)
     }
 
     const auto target = executable();
-    if (target.empty() || target.find_first_of("=\r\n") != std::string::npos ||
-        access(target.c_str(), X_OK) != 0)
+    if (!valid_target(target) || access(target.c_str(), X_OK) != 0)
         return;
 
     g_autoptr(GKeyFile) entry = g_key_file_new();
     g_key_file_set_string(entry, desktop_group, "Type", "Application");
     g_key_file_set_string(entry, desktop_group, "Name", "Slidal");
-    g_key_file_set_string(entry, desktop_group, "Exec", desktop_exec(target).c_str());
-    g_key_file_set_string(entry, desktop_group, "TryExec", target.c_str());
-    gsize length = 0;
-    g_autofree gchar *contents = g_key_file_to_data(entry, &length, nullptr);
-    g_file_set_contents_full(path.c_str(), contents, length, G_FILE_SET_CONTENTS_CONSISTENT,
-                             0600, nullptr);
+    write_registration(path, entry, target);
 }
 
 } // namespace slidal::autostart
