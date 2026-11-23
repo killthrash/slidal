@@ -41,7 +41,7 @@ jobs:
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
-          cmake --build build --parallel 2
+          cmake --build build --parallel 1
       - name: Package DEB and AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
@@ -84,7 +84,7 @@ jobs:
           id=io.github.szaaamerik.slidal
           mkdir -p dist build
           flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse \
-            --default-branch=stable --repo=build/repo --jobs=2 build/flatpak "platform/linux/$id.yml"
+            --default-branch=stable --repo=build/repo --jobs=1 build/flatpak "platform/linux/$id.yml"
           flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
             build/repo dist/Slidal-x86_64.flatpak "$id" stable
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
