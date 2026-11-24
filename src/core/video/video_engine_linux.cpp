@@ -4,6 +4,10 @@
 #include <gst/app/gstappsink.h>
 #include <gst/video/video.h>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 #include <limits>
 #include <mutex>
 #include <thread>
@@ -198,7 +202,8 @@ void VideoEngine::unload()
         impl_->worker.join();
     }
     impl_->latest_sample.reset();
-    if (impl_->pipeline) {
+    const bool had_pipeline = impl_->pipeline != nullptr;
+    if (had_pipeline) {
         gst_element_set_state(impl_->pipeline, GST_STATE_NULL);
         gst_object_unref(std::exchange(impl_->pipeline, nullptr));
     }
@@ -209,6 +214,11 @@ void VideoEngine::unload()
     impl_->scaled_size = {};
     impl_->state = State::stopped;
     impl_->buffering = false;
+#ifdef __GLIBC__
+    // Decoder buffers can leave large free regions resident in glibc's thread arenas.
+    if (had_pipeline)
+        malloc_trim(0);
+#endif
 #endif
 }
 
