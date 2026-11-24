@@ -1835,6 +1835,7 @@ std::string PlayerController::video_quality_label(std::uint32_t height) const
 
 void PlayerController::end_video(const std::string &error_message)
 {
+    const bool was_active = video_active_;
     video_active_ = false;
     video_frame_timer_.stop();
     video_engine_.unload();
@@ -1848,6 +1849,10 @@ void PlayerController::end_video(const std::string &error_message)
     if (!error_message.empty()) {
         player.set_video_error(slint::SharedString{error_message});
         window_->global<Notifier>().invoke_show(slint::SharedString{error_message});
+    } else if (was_active) {
+        auto &navigation = window_->global<Navigation>();
+        if (navigation.get_page() == NavPage::Video && navigation.get_can_go_back())
+            navigation.invoke_back();
     }
 }
 
