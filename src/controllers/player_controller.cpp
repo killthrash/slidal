@@ -353,14 +353,8 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     player.on_play_context_shuffled(
         [this](std::shared_ptr<slint::Model<Song>> songs, int index, const PlayContext &context) { play_context(std::move(songs), index, true, context); });
     player.on_toggle_play([this] { toggle_playback(); });
-    player.on_next([this] {
-        if (!video_active_)
-            skip_forward();
-    });
-    player.on_previous([this] {
-        if (!video_active_)
-            go_back();
-    });
+    player.on_next([this] { skip_forward(); });
+    player.on_previous([this] { go_back(); });
     player.on_toggle_shuffle([this] { toggle_shuffle(); });
     player.on_cycle_repeat(
         [this] {
@@ -658,7 +652,7 @@ void PlayerController::play_history(int position)
 void PlayerController::start_track(const Track &track)
 {
     if (track.is_video) {
-        play_video(std::to_string(track.id));
+        play_video(std::to_string(track.id), track);
         sync_history_model();
         return;
     }
@@ -789,8 +783,12 @@ void PlayerController::go_back()
     if (!has_current())
         return;
 
-    if (engine_.position_ms() > k_restart_threshold_ms) {
-        engine_.seek_ms(0);
+    const auto position = video_active_ ? video_engine_.position_ms() : engine_.position_ms();
+    if (position > k_restart_threshold_ms) {
+        if (video_active_)
+            video_engine_.seek_ms(0);
+        else
+            engine_.seek_ms(0);
         if (media_controls_)
             media_controls_->notify_seek(0);
         return;
@@ -1244,8 +1242,8 @@ void PlayerController::ensure_media_controls()
             });
     };
     sink.toggle = [this] { dispatch_to_ui([this] { toggle_playback(); }); };
-    sink.next = [this] { dispatch_to_ui([this] { if (!video_active_) skip_forward(); }); };
-    sink.previous = [this] { dispatch_to_ui([this] { if (!video_active_) go_back(); }); };
+    sink.next = [this] { dispatch_to_ui([this] { skip_forward(); }); };
+    sink.previous = [this] { dispatch_to_ui([this] { go_back(); }); };
     sink.seek_ms = [this](std::int64_t position, std::uint64_t track_token) {
         dispatch_to_ui(
             [this, position, track_token] {
@@ -1420,9 +1418,9 @@ void PlayerController::tick()
     if (media_controls_) {
         const bool can_advance = !queue_.empty() || (repeat_mode_ == RepeatMode::All && !context_full_.empty());
         const bool can_go_back = !history_.empty() || !preceding_.empty() ||
-                                 engine_.position_ms() > k_restart_threshold_ms;
-        media_controls_->set_navigation(!video_active_ && can_advance,
-                                        !video_active_ && has_current() && can_go_back);
+                                 (video_active_ ? video_engine_.position_ms() : engine_.position_ms()) >
+                                     k_restart_threshold_ms;
+        media_controls_->set_navigation(can_advance, has_current() && can_go_back);
         push_media_position();
     }
 #endif
@@ -1551,15 +1549,15 @@ void PlayerController::play_video_solo(std::string video_id)
     Track stub;
     stub.id = video_numeric_id(video_id);
     stub.is_video = true;
-    context_full_.assign(1, std::move(stub));
+    context_full_.assign(1, stub);
     manual_count_ = 0;
     rebuild_queue_model();
     window_->global<Player>().set_queue_context(PlayContext{});
-    play_video(std::move(video_id));
+    play_video(std::move(video_id), stub);
     sync_history_model();
 }
 
-void PlayerController::play_video(std::string video_id)
+void PlayerController::play_video(std::string video_id, const Track &track)
 {
     media_stopped_ = false;
     const std::uint64_t generation = ++generation_;
@@ -1588,11 +1586,9 @@ void PlayerController::play_video(std::string video_id)
     player.set_video_chrome_hidden(false);
     player.set_video_frame(slint::Image());
     player.set_video_error(slint::SharedString{});
-    player.set_error(slint::SharedString{});
     player.set_quality_label(slint::SharedString{});
     player.set_is_playing(false);
-    player.set_is_favorite(false);
-    player.set_progress(0);
+    apply_track(track, generation);
 
     client_.get_raw(
         tidal::routes::video_manifest(video_id),
