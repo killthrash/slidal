@@ -320,7 +320,9 @@ int freshness_penalty(const std::vector<Track> &order,
 
 float perceptual_volume(int percent)
 {
-    return std::pow(10.0f, (std::clamp(percent, 0, 100) - 100) * 0.03f);
+    if (percent <= 0)
+        return 0.0f;
+    return std::pow(10.0f, (std::min(percent, 100) - 100) * 0.03f);
 }
 
 constexpr float k_tidal_reference_lufs = -16.0f;
