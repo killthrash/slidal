@@ -1,0 +1,12 @@
+import { LyricRow } from "../models/index.slint";
+
+export global Lyrics {
+    in-out property <bool> visible: false;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+    in-out property <[LyricRow]> lines;
+    in-out property <int> active-index: -1;
+    in-out property <bool> right-to-left: false;
+    in-out property <int> offset-ms: 0;
+    callback toggled();
+}

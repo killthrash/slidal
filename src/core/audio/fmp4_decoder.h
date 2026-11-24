@@ -1,6 +1,7 @@
 #pragma once
 
 #include "audio_decoder.h"
+#include "aac_decoder.h"
 #include "fmp4_demux.h"
 
 #include <atomic>
@@ -9,20 +10,22 @@
 #include <string>
 #include <vector>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
 class DashStream;
-class AacMft;
+class AacDecoder;
 
-class Fmp4Decoder final : public AudioDecoder {
-public:
+class Fmp4Decoder final : public AudioDecoder
+{
+  public:
     Fmp4Decoder(std::shared_ptr<DashStream> stream, std::vector<std::string> segment_urls,
                 std::vector<std::uint64_t> segment_starts_ms, std::uint64_t duration_hint_ms);
     ~Fmp4Decoder() override;
 
     bool open() override;
-    [[nodiscard]] int sample_rate() const override { return sample_rate_; }
-    [[nodiscard]] int channels() const override { return channels_; }
+    [[nodiscard]] int sample_rate() const override { return decoder_ ? decoder_->sample_rate() : sample_rate_; }
+    [[nodiscard]] int channels() const override { return decoder_ ? decoder_->channels() : channels_; }
     [[nodiscard]] std::uint64_t total_frames() const override { return total_frames_; }
     std::uint64_t read_f32(float *destination, std::uint64_t frames) override;
     bool seek_frame(std::uint64_t frame) override;
@@ -30,14 +33,15 @@ public:
     [[nodiscard]] bool failed() const override;
     [[nodiscard]] const std::string &error() const { return error_; }
 
-private:
-    class StreamReader final : public Fmp4ByteReader {
-    public:
+  private:
+    class StreamReader final : public Fmp4ByteReader
+    {
+      public:
         explicit StreamReader(DashStream &stream) : stream_(stream) {}
         std::size_t read_at(std::uint64_t offset, unsigned char *destination,
                             std::size_t bytes) override;
 
-    private:
+      private:
         DashStream &stream_;
     };
 
@@ -54,7 +58,7 @@ private:
 
     std::unique_ptr<StreamReader> reader_;
     std::unique_ptr<Fmp4Demux> demux_;
-    std::unique_ptr<AacMft> mft_;
+    std::unique_ptr<AacDecoder> decoder_;
     Fmp4TrackConfig config_;
 
     std::vector<Fmp4AccessUnit> au_batch_;

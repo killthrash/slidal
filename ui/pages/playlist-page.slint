@@ -1,54 +1,50 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { Format } from "../format.slint";
-import { Player, PlaylistView } from "../state.slint";
-import { ArtistRef, Track, Song, PlayContext } from "../models.slint";
-import { ActionButton } from "../components/action-button.slint";
-import { CopyLinkButton } from "../components/copy-link-button.slint";
-import { CoverArt } from "../components/cover-art.slint";
-import { LinkText } from "../components/link-text.slint";
-import { OverflowMenu } from "../components/overflow-menu.slint";
-import { SearchBar } from "../components/search-bar.slint";
-import { SongListView } from "../components/song-list-view.slint";
+import {
+    CollaboratorsDialog,
+    InviteDialog,
+    Layout,
+    Library,
+    Navigation,
+    Player,
+    PlaylistView,
+} from "../states/index.slint";
+import { ArtistRef } from "../models/index.slint";
+import { PlaybackContext } from "../enums/index.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import {
+    CopyLinkButton,
+} from "../components/primitives/copy-link-button.slint";
+import { LinkText } from "../components/primitives/link-text.slint";
+import { MenuItem } from "../components/primitives/menu-item.slint";
+import { PopupPanel } from "../components/primitives/popup-panel.slint";
+import { SearchBar } from "../components/search/search-bar.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { DetailHeader } from "../components/media/detail-header.slint";
+import {
+    CollaboratorAvatar,
+} from "../components/media/collaborator-avatar.slint";
 
-export component PlaylistPage inherits Rectangle {
-    in property <string> playlist-title: "Late Night Drives";
-    in property <string> playlist-description: "Slow synths, deep cuts and long roads. Updated every Sunday.";
-    in property <string> owner-name: "slidal";
-    in property <int> owner-artist-id: 0;
-    in property <image> cover;
-    in property <int> duration-seconds: 8705;
-    in property <bool> is-owned: true;
-    in-out property <bool> is-public: false;
-    in-out property <bool> is-favorite: false;
-    in property <string> share-url: "https://listen.tidal.com/playlist/0e7a2d4b-6f3c-4a1e-9b7d-2c5f8a1d3e6b";
-    in property <length> bottom-inset: 100px;
-    in property <bool> is-loading: false;
-    in property <string> load-error: "";
+export component PlaylistPage inherits PageSurface {
+    private property <string> filter-text: "";
+    private property <string> watched-playlist-id: PlaylistView.playlist-id;
 
-    in-out property <[Song]> songs: [
-        { track: { id: 70000001, title: "Midnight City", version: "", artists: [{ id: 50000001, name: "M83" }], album: "Hurry Up, We're Dreaming", album-id: 90000001, duration: 243, is-explicit: false }, is-favorite: true },
-        { track: { id: 70000002, title: "Nightcall", version: "", artists: [{ id: 50000002, name: "Kavinsky" }], album: "OutRun", album-id: 90000002, duration: 258, is-explicit: false }, is-favorite: true },
-        { track: { id: 70000003, title: "A Walk", version: "", artists: [{ id: 50000003, name: "Tycho" }], album: "Dive", album-id: 90000003, duration: 316, is-explicit: false }, is-favorite: false }
-    ];
-    in-out property <string> filter-text: "";
+    changed watched-playlist-id => { root.filter-text = ""; }
 
     callback play-playlist;
     callback shuffle-playlist;
     callback edit-playlist;
-    callback visibility-changed(bool);
-    callback favorite-changed(bool);
-    callback share(string);
     callback add-to-queue;
     callback delete-playlist;
-    callback open-owner(int, string);
-    callback open-artist(ArtistRef);
-    callback open-album(int, string);
-    callback track-favorite-changed(int, bool);
+    callback remove-track(int, string);
+    callback retry;
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-count-text:
-        root.songs.length == 1 ? "1 track" : root.songs.length + " tracks";
+        PlaylistView.songs.length == 1 ? "1 track" : PlaylistView.songs.length + " tracks";
 
     page := VerticalLayout {
         x: 0;
@@ -58,155 +54,164 @@ export component PlaylistPage inherits Rectangle {
         padding-left: Theme.spacing-xl;
         padding-right: Theme.spacing-xl;
         padding-top: Theme.spacing-xl;
-        spacing: 0;
 
-        HorizontalLayout {
-            spacing: Theme.spacing-lg;
+        DetailHeader {
+            cover: PlaylistView.cover;
+            title: PlaylistView.title;
 
-            CoverArt {
-                width: Theme.cover-xl;
-                height: Theme.cover-xl;
-                radius: Theme.radius-l;
-                icon-size: Theme.icon-xl;
-                cover: root.cover;
+            if PlaylistView.description != "": Text {
+                text: PlaylistView.description;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                max-height: 40px;
+                overflow: elide;
             }
 
-            info := VerticalLayout {
-                horizontal-stretch: 1;
-                spacing: Theme.spacing-sm;
-                alignment: center;
+            if PlaylistView.owner-name != "" || PlaylistView.is-owned || PlaylistView.collaborator-count > 0: HorizontalLayout {
+                alignment: start;
+                spacing: Theme.spacing-xs;
 
                 Text {
-                    text: root.playlist-title;
-                    font-size: Theme.title-size;
-                    font-weight: Theme.font-weight-bold;
-                    color: Theme.text-primary;
-                    wrap: word-wrap;
-                    max-height: 80px;
-                    overflow: elide;
+                    text: "Created by";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
 
-                if root.playlist-description != "" : Text {
-                    text: root.playlist-description;
+                if PlaylistView.is-owned: Text {
+                    text: "you";
+                    font-size: Theme.small-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                if !PlaylistView.is-owned && PlaylistView.owner-artist-id != 0: LinkText {
+                    text: PlaylistView.owner-name;
+                    font-weight: Theme.font-weight-semibold;
+                    text-color: Theme.text-secondary;
+                    clicked => { Navigation.open-artist(PlaylistView.owner-artist-id); }
+                }
+
+                if !PlaylistView.is-owned && PlaylistView.owner-artist-id == 0: Text {
+                    min-width: 0;
+                    text: PlaylistView.owner-name;
+                    font-size: Theme.small-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+
+                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned: Text {
+                    text: "·";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                if !root.compact-mode && PlaylistView.collaborator-count > 0: HorizontalLayout {
+                    spacing: Theme.spacing-xs;
+                    cross-axis-alignment: center;
+
+                    for person in PlaylistView.collaborator-avatars: CollaboratorAvatar {
+                        initials: person.initials;
+                        avatar-size: Theme.control-sm;
+                    }
+                }
+
+                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned: LinkText {
+                    min-width: Theme.cover-lg;
+                    text: PlaylistView.collaborator-count == 0 ? "Invite collaborators"
+                        : PlaylistView.collaborator-count == 1
+                        ? "1 collaborator"
+                        : PlaylistView.collaborator-count + " collaborators";
+                    text-color: Theme.text-secondary;
+                    clicked => {
+                        if (PlaylistView.collaborator-count == 0) {
+                            InviteDialog.open();
+                        } else {
+                            CollaboratorsDialog.visible = true;
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.spacing-xs;
+
+                Text {
+                    text: root.track-count-text;
                     font-size: Theme.small-size;
                     color: Theme.text-secondary;
-                    wrap: word-wrap;
-                    max-height: 40px;
-                    overflow: elide;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
 
-                if root.owner-name != "" : HorizontalLayout {
-                    alignment: start;
-                    spacing: Theme.spacing-xs;
-
-                    Text {
-                        text: "Created by";
-                        font-size: Theme.small-size;
-                        color: Theme.text-tertiary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-
-                    if root.owner-artist-id != 0 : LinkText {
-                        text: root.owner-name;
-                        font-weight: Theme.font-weight-semibold;
-                        text-color: Theme.text-secondary;
-                        clicked => { root.open-owner(root.owner-artist-id, root.owner-name); }
-                    }
-
-                    if root.owner-artist-id == 0 : Text {
-                        text: root.owner-name;
-                        font-size: Theme.small-size;
-                        font-weight: Theme.font-weight-semibold;
-                        color: Theme.text-secondary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
+                Text {
+                    text: "·";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
 
-                HorizontalLayout {
-                    alignment: start;
-                    spacing: Theme.spacing-xs;
-
-                    Text {
-                        text: root.track-count-text;
-                        font-size: Theme.small-size;
-                        color: Theme.text-secondary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-
-                    Text {
-                        text: ":";
-                        font-size: Theme.small-size;
-                        color: Theme.text-tertiary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-
-                    Text {
-                        text: Format.total-duration(root.duration-seconds);
-                        font-family: Theme.font-mono;
-                        font-size: Theme.small-size;
-                        color: Theme.text-secondary;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
+                Text {
+                    text: Format.total-duration(PlaylistView.duration-seconds);
+                    font-family: Theme.font-mono;
+                    font-size: Theme.small-size;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    accessible-role: none;
                 }
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle {
+            height: Theme.spacing-md;
+        }
 
-        controls := FlexboxLayout {
-            alignment: stretch;
+        controls := HorizontalLayout {
             spacing: Theme.spacing-xs;
-            cross-axis-alignment: center;
 
             ActionButton {
                 label: "Play";
                 icon-commands: Icons.play;
                 primary: true;
                 icon-only: root.compact-mode;
-                is-disabled: root.songs.length == 0;
+                is-disabled: PlaylistView.songs.length == 0;
                 clicked => { root.play-playlist(); }
             }
 
-            ActionButton {
+            playlist-shuffle := ActionButton {
                 label: "Shuffle";
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;
-                is-disabled: root.songs.length == 0;
+                is-disabled: PlaylistView.songs.length == 0;
                 clicked => { root.shuffle-playlist(); }
             }
 
-            if !root.is-owned : ActionButton {
+            if !PlaylistView.is-owned: ActionButton {
                 icon-only: true;
-                icon-commands: root.is-favorite ? Icons.heart-filled : Icons.heart-outline;
-                label: root.is-favorite ? "Remove from favorites" : "Add to favorites";
-                is-active: root.is-favorite;
+                icon-commands: PlaylistView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                label: PlaylistView.is-favorite ? "Remove from favorites" : "Add to favorites";
+                is-active: PlaylistView.is-favorite;
                 clicked => {
-                    root.favorite-changed(root.is-favorite);
+                    Library.toggle-playlist-favorite();
                 }
             }
 
-            if root.is-owned : ActionButton {
+            if PlaylistView.is-owned: ActionButton {
                 label: "Edit";
                 icon-commands: Icons.edit;
                 icon-only: root.compact-mode;
                 clicked => { root.edit-playlist(); }
-            }
-
-            if root.is-owned : ActionButton {
-                label: root.is-public ? "Public" : "Unlisted";
-                icon-commands: root.is-public ? Icons.lock-open : Icons.lock-closed;
-                icon-only: root.compact-mode;
-                accessible-label: root.is-public
-                    ? "Playlist is public. Make it unlisted"
-                    : "Playlist is unlisted. Make it public";
-                clicked => {
-                    root.visibility-changed(root.is-public);
-                }
             }
 
             Rectangle {
@@ -220,84 +225,133 @@ export component PlaylistPage inherits Rectangle {
                 text <=> root.filter-text;
             }
 
-            copy-link := CopyLinkButton {
+            if PlaylistView.share-url != "": CopyLinkButton {
                 copy-label: "Copy playlist link";
-                share-url: root.share-url;
-
-                share(url) => { root.share(url); }
+                share-url: PlaylistView.share-url;
             }
 
-            OverflowMenu {
-                label: "More actions";
-                icon-commands: Icons.more-horizontal;
-                entries: root.is-owned
-                    ? [
-                        { text: "Add to queue", danger: false },
-                        { text: "Copy playlist link", danger: false },
-                        { text: "Delete playlist", danger: true }
-                    ]
-                    : [
-                        { text: "Add to queue", danger: false },
-                        { text: "Copy playlist link", danger: false }
-                    ];
-                selected(index) => {
-                    if index == 0 {
-                        root.add-to-queue();
-                    } else if index == 1 {
-                        copy-link.copy();
-                    } else if root.is-owned {
-                        root.delete-playlist();
+            if PlaylistView.is-owned || PlaylistView.songs.length > 0: more-menu-wrap := Rectangle {
+                width: Theme.control-md;
+                height: Theme.control-md;
+
+                more-menu := ActionButton {
+                    icon-only: true;
+                    icon-commands: Icons.more-horizontal;
+                    label: "More actions";
+                    is-active: more-popup.is-open;
+                    clicked => { more-popup.show(); }
+                }
+
+                more-popup := PopupWindow {
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+                    x: more-menu-wrap.width - self.width;
+                    y: more-menu-wrap.height + Theme.spacing-xs;
+                    width: Theme.menu-width;
+                    height: more-menu-layout.preferred-height;
+
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
+
+                        more-menu-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
+
+                            if PlaylistView.songs.length > 0: MenuItem {
+                                text: "Add playlist to queue";
+                                icon-commands: Icons.queue;
+                                clicked => {
+                                    root.add-to-queue();
+                                    more-popup.close();
+                                }
+                            }
+
+                            if PlaylistView.is-owned: MenuItem {
+                                text: "Delete playlist…";
+                                danger: true;
+                                icon-commands: Icons.window-close;
+                                clicked => {
+                                    more-popup.close();
+                                    root.delete-playlist();
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
-
-        if root.is-loading : Text {
-            vertical-stretch: 1;
-            text: "Loading playlist…";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+        Rectangle {
+            height: Theme.spacing-md;
         }
 
-        if !root.is-loading && root.load-error != "" : Text {
+        if PlaylistView.loading || PlaylistView.error != "": VerticalLayout {
             vertical-stretch: 1;
-            text: root.load-error;
-            font-size: Theme.body-size;
-            color: Theme.danger;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+            alignment: center;
+            spacing: Theme.spacing-md;
+
+            LoadState {
+                loading: PlaylistView.loading;
+                loading-text: "Loading playlist…";
+                error: PlaylistView.error;
+            }
+
+            if !PlaylistView.loading && PlaylistView.error != "": HorizontalLayout {
+                alignment: center;
+
+                ActionButton {
+                    label: "Try again";
+                    icon-commands: Icons.repeat;
+                    clicked => { root.retry(); }
+                }
+            }
         }
 
-        if !root.is-loading && root.load-error == "" : SongListView {
+        if !PlaylistView.loading && PlaylistView.error == "": SongListView {
             vertical-stretch: 1;
-            songs: root.songs;
+            songs: PlaylistView.songs;
             query: root.filter-text;
             compact: root.compact-mode;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: root.bottom-inset;
+            bottom-inset: Layout.page-bottom-inset;
+            show-date-added: true;
+            sortable: PlaylistView.complete;
+            sort-column: PlaylistView.sort-column;
+            sort-ascending: PlaylistView.sort-ascending;
+            removable: PlaylistView.can-edit;
+            remove-label: "Remove from playlist";
+
+            sort-changed(column, ascending) => {
+                PlaylistView.sort-tracks(column, ascending);
+            }
 
             play(index) => {
-                Player.play-context(root.songs, index, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title });
+                Player.play-context(PlaylistView.songs, index, {
+                    kind: PlaybackContext.playlist,
+                    id: PlaylistView.playlist-id,
+                    title: PlaylistView.title
+                });
             }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(root.songs[index].track.id, root.songs[index].is-favorite);
+                if (PlaylistView.songs[index].track.is-video) {
+                    Library.toggle-video-favorite(PlaylistView.songs[index].track.id);
+                } else {
+                    Library.toggle-track-favorite(PlaylistView.songs[index].track.id);
+                }
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(root.songs[index].track.album-id, root.songs[index].track.album);
+                Navigation.open-album(PlaylistView.songs[index].track.album-id);
+            }
+
+            remove(index, item-id) => {
+                root.remove-track(PlaylistView.songs[index].track.id, item-id);
             }
         }
     }

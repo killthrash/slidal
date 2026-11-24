@@ -1,0 +1,157 @@
+import { Theme } from "../theme.slint";
+import { Layout, Navigation } from "../states/index.slint";
+import { CreditSection, CreditsView } from "../states/credits-view.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { ScrollPage } from "../components/primitives/scroll-page.slint";
+
+import { LinkText } from "../components/primitives/link-text.slint";
+
+component TrackCredits inherits Rectangle {
+    in property <CreditSection> section;
+    in property <bool> multiple-discs;
+
+    height: content.preferred-height;
+    background: Theme.panel-bg;
+    border-radius: Theme.radius-l;
+    clip: true;
+
+    content := VerticalLayout {
+        if CreditsView.is-album: Rectangle {
+            height: header.preferred-height;
+            background: Theme.card-bg;
+
+            header := HorizontalLayout {
+                padding: Theme.spacing-md;
+                spacing: Theme.spacing-md;
+
+                if root.section.number > 0: Text {
+                    text: root.multiple-discs ? root.section.disc + "." + root.section.number : root.section.number;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: root.section.title;
+                    color: Theme.text-primary;
+                    font-size: Theme.body-size;
+                    font-weight: Theme.font-weight-bold;
+                    horizontal-stretch: 1;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        VerticalLayout {
+            padding: Theme.spacing-md;
+            spacing: Theme.spacing-sm;
+
+            for role[index] in root.section.roles: VerticalLayout {
+                spacing: Theme.spacing-xs;
+                if index > 0: Rectangle {
+                    height: 1px;
+                    background: Theme.border-subtle;
+                }
+                Text {
+                    text: role.title;
+                    font-size: Theme.small-size;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+                for person in role.people: VerticalLayout {
+                    if person.artist-id != "": LinkText {
+                        text: person.name;
+                        font-size: Theme.body-size;
+                        text-color: Theme.accent-bright;
+                        hover-color: Theme.text-primary;
+                        height: Theme.control-sm;
+                        clicked => { Navigation.open-card(artist, person.artist-id); }
+                    }
+                    if person.artist-id == "": Text {
+                        text: person.name;
+                        font-size: Theme.body-size;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            if root.section.incomplete || root.section.roles.length == 0: Text {
+                text: root.section.incomplete ? "Credits incomplete." : "No credits available.";
+                color: Theme.text-secondary;
+                font-size: Theme.small-size;
+            }
+        }
+    }
+}
+
+export component CreditsPage inherits PageSurface {
+    private property <int> columns: max(1, min(3, floor((self.width - 2 * Theme.spacing-xl + Theme.spacing-md) / (Theme.popup-width + Theme.spacing-md))));
+
+    if Navigation.page == root.page: ScrollPage {
+        bottom-inset: Layout.page-bottom-inset;
+
+        VerticalLayout {
+            spacing: Theme.spacing-xs;
+            padding-bottom: Theme.spacing-lg;
+
+            Text {
+                text: CreditsView.is-album ? "Album credits" : "Track credits";
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+            }
+
+            Text {
+                text: CreditsView.title;
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+        }
+
+        if CreditsView.error != "": VerticalLayout {
+            padding-bottom: Theme.spacing-lg;
+            spacing: Theme.spacing-sm;
+
+            LoadState {
+                error: CreditsView.error;
+                horizontal-alignment: left;
+                accessible-role: text;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+
+                ActionButton {
+                    label: "Retry";
+                    clicked => { CreditsView.retry(); }
+                }
+            }
+        }
+
+        for row in ceil(CreditsView.sections.length * 1.0 / root.columns): HorizontalLayout {
+            alignment: start;
+            spacing: Theme.spacing-md;
+            padding-bottom: Theme.spacing-md;
+
+            for column in min(root.columns, CreditsView.sections.length - row * root.columns): VerticalLayout {
+                width: min(Theme.dialog-wide-width, (parent.width - (root.columns - 1) * Theme.spacing-md) / root.columns);
+                alignment: start;
+                TrackCredits {
+                    section: CreditsView.sections[row * root.columns + column];
+                    multiple-discs: CreditsView.sections[CreditsView.sections.length - 1].disc > 1;
+                }
+            }
+        }
+
+        if CreditsView.loading || (CreditsView.error == "" && CreditsView.sections.length == 0): LoadState {
+            loading: CreditsView.loading;
+            loading-text: "Loading credits…";
+            empty-text: "No credits available.";
+            horizontal-alignment: left;
+            accessible-role: text;
+        }
+
+        Rectangle { vertical-stretch: 1; }
+    }
+}

@@ -5,11 +5,31 @@
 
 #include <cpr/cpr.h>
 
-namespace slidal::tidal {
+#include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <thread>
 
-namespace {
+namespace slidal::tidal
+{
+
+namespace
+{
 
 constexpr unsigned k_client_workers = 4;
+
+std::int64_t retry_after_seconds(const cpr::Header &headers)
+{
+    const auto entry = headers.find("Retry-After");
+    if (entry == headers.end())
+        return 2;
+    std::int64_t value = 0;
+    const auto parsed = std::from_chars(entry->second.data(),
+                                        entry->second.data() + entry->second.size(), value);
+    if (parsed.ec != std::errc{})
+        return 2;
+    return std::clamp<std::int64_t>(value, 1, 5);
+}
 
 } // namespace
 
@@ -54,7 +74,7 @@ void TidalClient::run()
         {
             std::unique_lock lock(mutex_);
             cv_.wait(lock, [this] { return stopped_ || !tasks_.empty(); });
-            if (tasks_.empty())
+            if (stopped_ || tasks_.empty())
                 return;
             task = std::move(tasks_.front());
             tasks_.pop_front();
@@ -68,51 +88,69 @@ void TidalClient::post(std::function<void()> fn)
     dispatch_(std::move(fn));
 }
 
-void TidalClient::authenticate(std::function<void(bool)> on_done)
+void TidalClient::authenticate(std::function<void(bool, std::string)> on_done)
 {
     submit(
-        [this, on_done = std::move(on_done)](cpr::Session &)
-        {
-            const bool ok = tokens_.load() && tokens_.ensure_fresh();
-            post([on_done, ok] { on_done(ok); });
+        [this, on_done = std::move(on_done)](cpr::Session &) {
+            bool ok = false;
+            std::string error;
+            const KeychainResult loaded = tokens_.load();
+            if (loaded == KeychainResult::error) {
+                error = "Could not read the saved sign-in";
+            } else if (loaded == KeychainResult::loaded) {
+                switch (tokens_.refresh(tokens_.session())) {
+                case RefreshResult::ok:
+                    ok = true;
+                    break;
+                case RefreshResult::revoked:
+                    error = "Your session expired. Sign in again.";
+                    break;
+                case RefreshResult::failed:
+                    error = "Could not reach TIDAL. Check your connection and restart.";
+                    break;
+                }
+            }
+            post([on_done, ok, error] { on_done(ok, std::move(error)); });
         });
 }
 
 TidalClient::Fetched TidalClient::fetch(cpr::Session &session, const Route &route,
-                                        const Params &params, bool authenticated,
+                                        const Params &params, std::uint64_t auth_session,
                                         const http_method method, const std::string &body,
                                         const std::string &idempotency_key)
 {
     const std::string url = std::string{route.base} + std::string{route.path};
 
-    const auto make_headers = [&]
-    {
+    const auto make_headers = [&](const std::string &token) {
         cpr::Header headers;
-        headers["Accept"]     = std::string{route.accept};
+        headers["Accept"] = std::string{route.accept};
         headers["User-Agent"] = std::string{config::user_agent};
-        if (authenticated)
-            headers["Authorization"] = "Bearer " + tokens_.access_token();
+        if (route.authenticated)
+            headers["Authorization"] = "Bearer " + token;
         for (const auto &[key, value] : route.extra_headers)
             headers[key] = value;
         if (!body.empty()) {
-            headers["Content-Type"]    = std::string{routes::jsonapi_accept};
+            headers["Content-Type"] = std::string{routes::jsonapi_accept};
             headers["Idempotency-Key"] = idempotency_key;
         }
         return headers;
     };
 
-    if (authenticated && !tokens_.ensure_fresh())
-        return {401, {}, "Not authenticated"};
-
     cpr::Parameters cpr_params;
     for (const auto &[key, value] : params)
         cpr_params.Add(cpr::Parameter{key, value});
 
-    const auto request = [&]
-    {
+    const auto request = [&] {
+        const std::string token = route.authenticated ? tokens_.access_token(auth_session)
+                                                      : std::string{};
+        if (route.authenticated && token.empty()) {
+            cpr::Response unauthorized;
+            unauthorized.status_code = 401;
+            return unauthorized;
+        }
         session.RemoveContent();
         session.SetUrl(cpr::Url{url});
-        session.SetHeader(make_headers());
+        session.SetHeader(make_headers(token));
         session.SetParameters(cpr_params);
         session.SetTimeout(cpr::Timeout{30000});
         if (!body.empty())
@@ -120,21 +158,32 @@ TidalClient::Fetched TidalClient::fetch(cpr::Session &session, const Route &rout
         else if (method != http_method::get)
             session.SetBody(cpr::Body{""});
         switch (method) {
-        case http_method::get: return session.Get();
-        case http_method::post: return session.Post();
-        case http_method::patch: return session.Patch();
-        case http_method::del: return session.Delete();
+        case http_method::get:
+            return session.Get();
+        case http_method::post:
+            return session.Post();
+        case http_method::patch:
+            return session.Patch();
+        case http_method::del:
+            return session.Delete();
         }
         return session.Get();
     };
 
+    if (route.authenticated && tokens_.refresh(auth_session) != RefreshResult::ok)
+        return {401, {}, "Not authenticated"};
+
     cpr::Response response = request();
-    if (response.status_code == 401 && authenticated && tokens_.refresh())
+    if (response.status_code == 401 && route.authenticated && tokens_.refresh(auth_session) == RefreshResult::ok)
         response = request();
+    if (response.status_code == 429) {
+        std::this_thread::sleep_for(std::chrono::seconds(retry_after_seconds(response.header)));
+        response = request();
+    }
 
     Fetched fetched;
     fetched.status = response.status_code;
-    fetched.body   = std::move(response.text);
+    fetched.body = std::move(response.text);
     if (response.error.code != cpr::ErrorCode::OK)
         fetched.transport_error = response.error.message;
     return fetched;
@@ -144,18 +193,69 @@ void TidalClient::get_raw(Route route, Params params, std::function<void(std::st
                           std::function<void(Error)> on_err)
 {
     submit(
-        [this, route, params = std::move(params), on_ok = std::move(on_ok),
-         on_err = std::move(on_err)](cpr::Session &session) mutable
-        {
-            Fetched fetched = fetch(session, route, params, route.authenticated);
+        [this, route, params = std::move(params), auth_session = tokens_.session(),
+         on_ok = std::move(on_ok),
+         on_err = std::move(on_err)](cpr::Session &session) mutable {
+            Fetched fetched = fetch(session, route, params, auth_session);
             if (fetched.status != 200) {
                 Error error = make_error(fetched);
-                post([on_err, error] { on_err(error); });
+                post_response(route, auth_session, [on_err, error] { on_err(error); });
                 return;
             }
 
-            post([on_ok, body = std::move(fetched.body)]() mutable { on_ok(std::move(body)); });
+            post_response(route, auth_session,
+                          [on_ok, body = std::move(fetched.body)]() mutable { on_ok(std::move(body)); });
         });
+}
+
+void TidalClient::upload_raw(std::string url, std::string method, std::string content_type,
+                             std::vector<std::pair<std::string, std::string>> headers,
+                             std::shared_ptr<const std::string> body, std::function<void()> on_ok,
+                             std::function<void(Error)> on_err)
+{
+    submit([this, url = std::move(url), method = std::move(method),
+            content_type = std::move(content_type), headers = std::move(headers),
+            body = std::move(body), on_ok = std::move(on_ok),
+            on_err = std::move(on_err)](cpr::Session &session) mutable {
+        const auto fail = [this, on_err](Error error) {
+            post([on_err, error = std::move(error)] { on_err(error); });
+        };
+
+        if (url.rfind("https://", 0) != 0) {
+            fail({0, "upload", "Upload link is not HTTPS"});
+            return;
+        }
+        if (method != "PUT" && method != "POST") {
+            fail({0, "upload", "Unsupported upload method"});
+            return;
+        }
+
+        cpr::Header request_headers;
+        for (const auto &[key, value] : headers)
+            request_headers[key] = value;
+        if (!content_type.empty())
+            request_headers["Content-Type"] = content_type;
+
+        session.RemoveContent();
+        session.SetUrl(cpr::Url{url});
+        session.SetHeader(request_headers);
+        session.SetParameters(cpr::Parameters{});
+        session.SetTimeout(cpr::Timeout{120000});
+        session.SetBody(cpr::Body{*body});
+
+        const cpr::Response response = method == "POST" ? session.Post() : session.Put();
+        if (response.status_code / 100 != 2) {
+            Fetched fetched;
+            fetched.status = response.status_code;
+            fetched.body = response.text;
+            if (response.error.code != cpr::ErrorCode::OK)
+                fetched.transport_error = response.error.message;
+            fail(make_error(fetched));
+            return;
+        }
+
+        post([on_ok] { on_ok(); });
+    });
 }
 
 Error TidalClient::make_error(const Fetched &fetched)

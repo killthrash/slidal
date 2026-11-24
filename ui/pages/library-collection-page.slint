@@ -1,59 +1,91 @@
 import { Theme } from "../theme.slint";
-import { MediaCardRef, LibraryGridRow } from "../state.slint";
-import { SearchBar } from "../components/search-bar.slint";
-import { MediaGrid } from "../components/media-grid.slint";
+import { Icons } from "../icons.slint";
+import { MediaCardRef, SortOption } from "../models/index.slint";
+import { CollectionSort, MediaKind } from "../enums/index.slint";
+import { Layout, Navigation } from "../states/index.slint";
+import { SearchBar } from "../components/search/search-bar.slint";
+import { MediaGrid } from "../components/media/media-grid.slint";
+import {
+    CollectionItemMenu,
+} from "../components/media/collection-item-menu.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { MenuItem } from "../components/primitives/menu-item.slint";
+import { PopupPanel } from "../components/primitives/popup-panel.slint";
 
-export component LibraryCollectionPage inherits Rectangle {
+export component LibraryCollectionPage inherits PageSurface {
     in property <string> page-title;
     in property <[MediaCardRef]> cards;
-    in property <[LibraryGridRow]> rows;
-    in-out property <int> columns: 5;
     in-out property <string> filter-text;
     in property <bool> is-loading: false;
     in property <string> load-error: "";
     in property <string> empty-text: "Nothing here yet.";
     in property <string> filter-placeholder: "Search…";
-    in property <length> bottom-inset: 100px;
+    in property <bool> show-create-playlist: false;
+    in property <bool> show-create-folder: false;
+    in property <bool> show-join: false;
+    in property <bool> card-menu-enabled: false;
+    in property <bool> in-folder: false;
+    in property <string> page-folder-id;
+    in property <[SortOption]> sort-options;
+    in property <CollectionSort> sort-field: CollectionSort.date-added;
+    in property <bool> sort-ascending: false;
+    in property <bool> sort-disabled: false;
 
-    callback activated(int);
-    callback columns-changed(int);
     callback filter-changed(string);
+    callback sort-requested(CollectionSort);
+    callback create-playlist;
+    callback rename-folder(string, string);
+    callback delete-folder(string);
+    callback create-folder;
+    callback join-requested;
+    callback play-card(string, string, bool);
+    callback queue-card(string, string);
+    callback edit-card(string);
 
     private property <bool> loaded: !root.is-loading && root.load-error == "";
+    private property <bool> compact-header: root.width < Theme.compact-width-threshold;
+    private property <int> menu-index: -1;
+    private property <MediaCardRef> menu-target;
+    private property <string> menu-folder-id;
+    private property <bool> menu-target-valid: root.visible && root.loaded && root.card-menu-enabled
+        && root.menu-folder-id == root.page-folder-id
+        && root.menu-index >= 0 && root.menu-index < root.cards.length
+        && root.cards[root.menu-index].id == root.menu-target.id
+        && root.cards[root.menu-index].kind == root.menu-target.kind;
 
-    public pure function compute-columns() -> int {
-        let available: float = (root.width - 2 * Theme.spacing-xl) / 1px;
-        let count: int = Math.floor(available / 160);
-        return count < 3 ? 3 : count;
+    changed menu-target-valid => {
+        if !root.menu-target-valid {
+            card-menu.close();
+        }
     }
+    private property <length> menu-x: 0px;
+    private property <length> menu-y: 0px;
 
-    function apply-columns() {
-        let next = root.compute-columns();
-        if next == root.columns {
+    function open-menu(index: int, x: length, y: length) {
+        if !root.card-menu-enabled || !root.loaded || index < 0 || index >= root.cards.length {
             return;
         }
-        root.columns = next;
-        if !root.is-loading {
-            root.columns-changed(next);
+        let card = root.cards[index];
+        if card.id == "" || (card.kind != MediaKind.playlist && (root.in-folder || card.kind != MediaKind.folder)) {
+            return;
         }
-    }
-
-    init => {
-        root.apply-columns();
-    }
-
-    changed width => {
-        root.apply-columns();
+        root.menu-index = index;
+        root.menu-target = card;
+        root.menu-folder-id = root.page-folder-id;
+        root.menu-x = x - root.absolute-position.x;
+        root.menu-y = y - root.absolute-position.y;
+        card-menu.show();
     }
 
     VerticalLayout {
         padding-left: Theme.spacing-xl;
         padding-right: Theme.spacing-xl;
         padding-top: Theme.spacing-xl;
-        spacing: 0;
 
         HorizontalLayout {
-            spacing: Theme.spacing-md;
+            spacing: Theme.spacing-xs;
 
             Text {
                 text: root.page-title;
@@ -62,71 +94,231 @@ export component LibraryCollectionPage inherits Rectangle {
                 color: Theme.text-primary;
                 overflow: elide;
                 vertical-alignment: center;
+                horizontal-stretch: 1;
             }
 
-            Rectangle { horizontal-stretch: 1; }
-
             SearchBar {
-                width: 224px;
-                horizontal-stretch: 0;
+                preferred-width: 224px;
+                max-width: 224px;
                 placeholder-text: root.filter-placeholder;
                 text <=> root.filter-text;
 
                 edited(text) => { root.filter-changed(text); }
                 accepted(text) => { root.filter-changed(text); }
             }
+
+            sort-button := ActionButton {
+                visible: root.sort-options.length > 0;
+                label: "Sort";
+                icon-commands: Icons.sort;
+                icon-viewbox: 24;
+                icon-only: root.compact-header;
+                is-active: sort-popup.is-open;
+                is-disabled: root.sort-disabled;
+                clicked => { sort-popup.show(); }
+            }
+
+            if root.in-folder: more-wrap := Rectangle {
+                width: Theme.control-md;
+                height: Theme.control-md;
+
+                ActionButton {
+                    icon-only: true;
+                    label: "More actions for " + root.page-title;
+                    icon-commands: Icons.more-horizontal;
+                    is-active: folder-more-popup.is-open;
+                    clicked => { folder-more-popup.show(); }
+                }
+
+                folder-more-popup := PopupWindow {
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+                    x: more-wrap.width - self.width;
+                    y: more-wrap.height + Theme.spacing-xs;
+                    width: Theme.menu-width;
+                    height: folder-more-layout.preferred-height;
+
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
+
+                        folder-more-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
+
+                            MenuItem {
+                                text: "New playlist…";
+                                icon-commands: Icons.playlists;
+                                icon-viewbox: 640;
+                                clicked => {
+                                    folder-more-popup.close();
+                                    root.create-playlist();
+                                }
+                            }
+
+                            MenuItem {
+                                text: "Rename…";
+                                icon-commands: Icons.edit;
+                                clicked => {
+                                    folder-more-popup.close();
+                                    root.rename-folder(root.page-folder-id, root.page-title);
+                                }
+                            }
+
+                            MenuItem {
+                                text: "Delete";
+                                icon-commands: Icons.cancel;
+                                danger: true;
+                                clicked => {
+                                    folder-more-popup.close();
+                                    root.delete-folder(root.page-folder-id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !root.in-folder && (root.show-create-playlist || root.show-create-folder || root.show-join): create-wrap := Rectangle {
+                width: Theme.control-md;
+                height: Theme.control-md;
+
+                ActionButton {
+                    icon-only: true;
+                    label: "Create";
+                    icon-commands: Icons.plus;
+                    is-active: create-popup.is-open;
+                    clicked => { create-popup.show(); }
+                }
+
+                create-popup := PopupWindow {
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+                    x: create-wrap.width - self.width;
+                    y: create-wrap.height + Theme.spacing-xs;
+                    width: Theme.menu-width;
+                    height: create-menu-layout.preferred-height;
+
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
+
+                        create-menu-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
+
+                            if root.show-create-playlist: MenuItem {
+                                text: "New playlist…";
+                                icon-commands: Icons.playlists;
+                                icon-viewbox: 640;
+                                clicked => {
+                                    create-popup.close();
+                                    root.create-playlist();
+                                }
+                            }
+
+                            if root.show-create-folder: MenuItem {
+                                text: "New folder…";
+                                icon-commands: Icons.folder;
+                                clicked => {
+                                    create-popup.close();
+                                    root.create-folder();
+                                }
+                            }
+
+                            if root.show-join: MenuItem {
+                                text: "Join playlist…";
+                                icon-commands: Icons.user-circle;
+                                icon-viewbox: 512;
+                                clicked => {
+                                    create-popup.close();
+                                    root.join-requested();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        Rectangle { height: Theme.spacing-lg; }
+        Rectangle {
+            height: Theme.spacing-lg;
+        }
 
-        if root.is-loading : Text {
+        if root.is-loading || root.load-error != "" || root.cards.length == 0: LoadState {
             height: 96px;
-            text: "Loading " + root.page-title + "…";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+            loading: root.is-loading;
+            loading-text: "Loading " + root.page-title + "…";
+            error: root.load-error;
+            empty-text: root.filter-text == "" ? root.empty-text : "No results match your search.";
         }
 
-        if !root.is-loading && root.load-error != "" : Text {
-            height: 96px;
-            text: root.load-error;
-            font-size: Theme.body-size;
-            color: Theme.danger;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if root.loaded && root.cards.length == 0 && root.filter-text == "" : Text {
-            height: 96px;
-            text: root.empty-text;
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if root.loaded && root.cards.length == 0 && root.filter-text != "" : Text {
-            height: 96px;
-            text: "No results match your search.";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if root.loaded && root.cards.length > 0 : MediaGrid {
+        if root.loaded && root.cards.length > 0: MediaGrid {
             vertical-stretch: 1;
             cards: root.cards;
-            rows: root.rows;
-            bottom-inset: root.bottom-inset;
+            bottom-inset: Layout.page-bottom-inset;
+            menu-enabled: root.card-menu-enabled;
 
-            activated(index) => { root.activated(index); }
+            activated(index) => { Navigation.open-card(root.cards[index].kind, root.cards[index].id); }
+            menu-requested(index, x, y) => { root.open-menu(index, x, y); }
+        }
+    }
+
+    sort-popup := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: sort-button.absolute-position.x - root.absolute-position.x
+            + sort-button.width - self.width;
+        y: sort-button.absolute-position.y - root.absolute-position.y
+            + sort-button.height + Theme.spacing-xs;
+        width: Theme.menu-width;
+        height: sort-menu-layout.preferred-height;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            sort-menu-layout := VerticalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+
+                for option in root.sort-options: MenuItem {
+                    text: option.label;
+                    trailing-icon-commands: root.sort-field == option.field
+                        ? (root.sort-ascending ? Icons.caret-up : Icons.caret-down)
+                        : "";
+                    announce-label: option.label + (root.sort-field == option.field
+                        ? (root.sort-ascending ? ", sorted ascending" : ", sorted descending")
+                        : "");
+
+                    clicked => {
+                        root.sort-requested(option.field);
+                        sort-popup.close();
+                    }
+                }
+            }
+        }
+    }
+
+    card-menu := CollectionItemMenu {
+        x: root.menu-x;
+        y: root.menu-y;
+        target: root.menu-target;
+        target-valid: root.menu-target-valid;
+        parent-folder-id: root.menu-folder-id;
+
+        play(id, title, shuffled) => {
+            card-menu.close();
+            root.play-card(id, title, shuffled);
+        }
+        queue(id, title) => {
+            card-menu.close();
+            root.queue-card(id, title);
+        }
+        edit-playlist(id) => {
+            card-menu.close();
+            root.edit-card(id);
+        }
+        delete-folder(id) => {
+            card-menu.close();
+            root.delete-folder(id);
         }
     }
 }

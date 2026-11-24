@@ -1,0 +1,64 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+
+export component LyricLineView inherits Rectangle {
+    in property <int> time-ms;
+    in property <string> lyric-text;
+    in property <bool> is-gap;
+    in property <bool> is-active;
+    in property <bool> is-past;
+    in property <bool> right-to-left;
+
+    callback activated(int);
+    callback became-active(length);
+
+    preferred-height: root.is-gap
+        ? Theme.control-xl
+        : Math.max(Theme.control-xl, lyric-label.preferred-height + 2 * Theme.spacing-sm);
+
+    changed is-active => { root.report-geometry(); }
+    changed y => { root.report-geometry(); }
+    changed height => { root.report-geometry(); }
+
+    function report-geometry() {
+        if root.is-active && !root.is-gap {
+            root.became-active(root.y);
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.is-gap ? MouseCursor.default : MouseCursor.pointer;
+        clicked => {
+            if !root.is-gap {
+                root.activated(root.time-ms);
+            }
+        }
+    }
+
+    if root.is-gap: Path {
+        width: Theme.icon-sm;
+        height: Theme.icon-sm;
+        x: root.right-to-left ? parent.width - self.width - Theme.spacing-lg : Theme.spacing-lg;
+        y: (parent.height - self.height) / 2;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: Icons.more-horizontal;
+        fill: Theme.text-tertiary;
+    }
+
+    lyric-label := Text {
+        x: Theme.spacing-lg;
+        width: parent.width - 2 * Theme.spacing-lg;
+        height: 100%;
+        visible: !root.is-gap;
+        text: root.lyric-text;
+        font-size: Theme.section-size;
+        color: root.is-active || touch.has-hover ? Theme.text-primary
+            : root.is-past ? Theme.text-secondary
+            : Theme.text-tertiary;
+        wrap: word-wrap;
+        overflow: elide;
+        horizontal-alignment: root.right-to-left ? TextHorizontalAlignment.right : TextHorizontalAlignment.left;
+        vertical-alignment: center;
+    }
+}

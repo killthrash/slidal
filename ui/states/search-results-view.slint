@@ -1,0 +1,28 @@
+import { MediaCardRef, Song } from "../models/index.slint";
+import { MediaKind } from "../enums/index.slint";
+
+export global SearchResultsView {
+    in-out property <string> query;
+    in-out property <string> did-you-mean;
+    in-out property <MediaCardRef> top-result;
+    in-out property <[Song]> tracks;
+    in-out property <[MediaCardRef]> albums;
+    in-out property <[MediaCardRef]> artists;
+    in-out property <[MediaCardRef]> playlists;
+    in-out property <[MediaCardRef]> videos;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        query = "";
+        did-you-mean = "";
+        top-result = { id: "", title: "", subtitle: "", cover: @image-url(""), kind: MediaKind.none };
+        tracks = [];
+        albums = [];
+        artists = [];
+        playlists = [];
+        videos = [];
+        loading = false;
+        error = "";
+    }
+}

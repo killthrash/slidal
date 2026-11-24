@@ -1,0 +1,113 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { MusicTab, PlaybackContext } from "../enums/index.slint";
+import {
+    ExploreView,
+    HomeView,
+    MusicView,
+    UploadsView,
+} from "../states/index.slint";
+import { FeedPage } from "feed-page.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+
+component MusicTabButton inherits Rectangle {
+    in property <MusicTab> tab;
+    in property <string> icon;
+    in property <int> icon-viewbox: 16;
+    in property <string> label;
+    callback selected(MusicTab);
+
+    width: Theme.icon-sm + Theme.spacing-xs + label-text.width;
+    height: Theme.control-md;
+    accessible-role: button;
+
+    Path {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: Theme.icon-sm;
+        height: Theme.icon-sm;
+        viewbox-width: root.icon-viewbox;
+        viewbox-height: root.icon-viewbox;
+        commands: root.icon;
+        fill: MusicView.tab == root.tab || touch.has-hover
+            ? Theme.text-primary
+            : Theme.text-secondary;
+    }
+
+    label-text := Text {
+        x: Theme.icon-sm + Theme.spacing-xs;
+        y: (parent.height - self.height) / 2;
+        text: root.label;
+        font-size: Theme.body-size;
+        font-weight: Theme.font-weight-semibold;
+        color: MusicView.tab == root.tab || touch.has-hover
+            ? Theme.text-primary
+            : Theme.text-secondary;
+    }
+
+    touch := TouchArea {
+        clicked => { root.selected(root.tab); }
+    }
+
+    Rectangle {
+        x: 0;
+        y: parent.height - 3px;
+        width: parent.width;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.accent;
+        visible: MusicView.tab == root.tab;
+    }
+}
+
+export component MusicPage inherits PageSurface {
+    callback tab-selected(MusicTab);
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-xl;
+        padding-right: Theme.spacing-xl;
+        padding-top: Theme.spacing-lg;
+        spacing: Theme.spacing-md;
+        alignment: start;
+
+        music-tab-home := MusicTabButton {
+            icon: Icons.home;
+            icon-viewbox: 640;
+            label: "Home";
+            selected(tab) => { root.tab-selected(tab); }
+        }
+
+        music-tab-explore := MusicTabButton {
+            tab: MusicTab.explore;
+            icon: Icons.explore;
+            label: "Explore";
+            selected(tab) => { root.tab-selected(tab); }
+        }
+
+        music-tab-uploads := MusicTabButton {
+            tab: MusicTab.uploads;
+            icon: Icons.uploads;
+            label: "Uploads";
+            selected(tab) => { root.tab-selected(tab); }
+        }
+    }
+
+    FeedPage {
+        y: Theme.control-md + Theme.spacing-lg;
+        width: 100%;
+        height: parent.height - self.y;
+
+        modules: MusicView.tab == MusicTab.home ? HomeView.modules
+            : MusicView.tab == MusicTab.explore ? ExploreView.modules
+            : UploadsView.modules;
+        is-loading: MusicView.tab == MusicTab.home ? HomeView.loading
+            : MusicView.tab == MusicTab.explore ? ExploreView.loading
+            : UploadsView.loading;
+        load-error: MusicView.tab == MusicTab.home ? HomeView.error
+            : MusicView.tab == MusicTab.explore ? ExploreView.error
+            : UploadsView.error;
+        context-kind: MusicView.tab == MusicTab.home ? PlaybackContext.home
+            : MusicView.tab == MusicTab.explore ? PlaybackContext.explore
+            : PlaybackContext.uploads;
+    }
+}

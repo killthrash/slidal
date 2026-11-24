@@ -1,0 +1,11 @@
+import { MediaKind } from "../enums/media-kind.slint";
+
+export struct RecentSearchRef {
+    key: string = "",
+    query: string = "",
+    id: string = "",
+    title: string = "",
+    subtitle: string = "",
+    cover: image,
+    kind: MediaKind = MediaKind.none,
+}

@@ -1,0 +1,109 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { Format } from "../../format.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { FolderRef } from "../../models/index.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { FolderPicker, Library } from "../../states/index.slint";
+import { SearchBar } from "../search/search-bar.slint";
+import { Clickable } from "../primitives/clickable.slint";
+import { MediaInfo } from "../media/media-info.slint";
+import { MenuItem } from "../primitives/menu-item.slint";
+
+export component FolderPickerDialog inherits DialogShell {
+    open: FolderPicker.visible;
+    focus-target => { search.focus(); }
+    panel-height: 480px;
+    panel-label: "Move to folder";
+    panel-subtitle: FolderPicker.playlist-title;
+    dismissed => { FolderPicker.visible = false; }
+
+    callback choose(string);
+    callback remove;
+
+    pure function matches(folder: FolderRef) -> bool {
+        let query = FolderPicker.filter.to-lowercase();
+        return query == "" || Format.contains(folder.title.to-lowercase(), query);
+    }
+
+    VerticalLayout {
+        padding-left: Theme.spacing-lg;
+        padding-right: Theme.spacing-lg;
+        padding-bottom: Theme.spacing-lg;
+        spacing: Theme.spacing-md;
+
+        search := SearchBar {
+
+            placeholder-text: "Search folders…";
+            text <=> FolderPicker.filter;
+            dismissed => { root.request-dismiss(); }
+        }
+
+        if Library.folders.length == 0 : Text {
+            text: "No folders yet. Create one from your library.";
+            font-size: Theme.body-size;
+            color: Theme.text-tertiary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            vertical-stretch: 1;
+            accessible-role: none;
+        }
+
+        if FolderPicker.can-remove : MenuItem {
+            text: "Remove from folder";
+            icon-commands: Icons.cancel;
+            danger: true;
+            clicked => { root.remove(); }
+        }
+
+        if Library.folders.length > 0 : Rectangle {
+            vertical-stretch: 1;
+
+            list := ListView {
+                width: 100%;
+                height: 100%;
+                vertical-scrollbar-policy: as-needed;
+                horizontal-scrollbar-policy: always-off;
+
+                for folder in Library.folders : Clickable {
+                    width: 100%;
+                    height: root.matches(folder) ? Theme.control-xl : 0px;
+                    interactive: root.matches(folder);
+                    clip: true;
+                    border-radius: Theme.radius-m;
+                    background: self.has-hover ? Theme.hover-bg : transparent;
+                    accessible-role: button;
+                    accessible-label: folder.title;
+
+                    clicked => { root.choose(folder.id); }
+
+                    HorizontalLayout {
+                        padding-left: Theme.spacing-sm;
+                        padding-right: Theme.spacing-sm;
+
+                        MediaInfo {
+                            kind: MediaKind.folder;
+                            cover-size: Theme.cover-sm;
+                            title: folder.title;
+                            subtitle: folder.playlist-count == 1
+                                ? "1 playlist"
+                                : folder.playlist-count + " playlists";
+                        }
+                    }
+                }
+            }
+
+            if list.content-height <= 0 : Text {
+                width: 100%;
+                height: 100%;
+                text: "No folders match your search.";
+                font-size: Theme.body-size;
+                color: Theme.text-tertiary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+}

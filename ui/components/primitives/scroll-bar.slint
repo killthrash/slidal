@@ -1,0 +1,113 @@
+import { Theme } from "../../theme.slint";
+
+export component ScrollBar inherits Rectangle {
+    in property <bool> horizontal: false;
+    in-out property <length> content-y;
+    in property <length> content-height;
+    in property <length> viewport-height;
+    in-out property <length> content-x;
+    in property <length> content-width;
+    in property <length> viewport-width;
+    in property <bool> always-visible: false;
+    in property <bool> edge-aligned: false;
+    in property <bool> hover-expand: false;
+
+    private property <bool> expanded: !root.hover-expand || scroll-touch.has-hover || scroll-touch.pressed;
+    private property <length> bar-thickness: root.hover-expand && !self.expanded ? 2px : 4px;
+    private property <length> track-thickness: self.expanded ? 4px : 0px;
+    private property <length> scroll-offset: root.horizontal ? root.content-x : root.content-y;
+    private property <length> view-size: root.horizontal ? root.viewport-width : root.viewport-height;
+    private property <length> scroll-size:
+        root.horizontal ? root.content-width : root.content-height;
+    private property <length> max-scroll: Math.max(0px, root.scroll-size - root.view-size);
+    out property <bool> has-overflow: root.max-scroll > 0px;
+    private property <length> track-pos: root.horizontal
+        ? (root.height - root.bar-thickness) / 2
+        : (root.edge-aligned ? root.width - root.bar-thickness : (root.width - root.bar-thickness) / 2);
+    private property <length> thumb-size:
+        root.scroll-size <= 0px || root.view-size <= 0px
+        ? 0px
+        : Math.min(
+                root.view-size,
+                Math.max(28px, root.view-size * root.view-size / root.scroll-size));
+    private property <length> thumb-pos:
+        Math.clamp(
+            root.max-scroll <= 0px
+        ? 0px
+        : (-root.scroll-offset / root.max-scroll) * (root.view-size - root.thumb-size),
+            0px,
+            Math.max(0px, root.view-size - root.thumb-size));
+
+    width: 8px;
+    visible: root.always-visible || root.has-overflow;
+
+    accessible-role: slider;
+    accessible-orientation: root.horizontal ? Orientation.horizontal : Orientation.vertical;
+
+    Rectangle {
+        x: root.horizontal ? 0 : root.track-pos;
+        y: root.horizontal ? root.track-pos : 0;
+        width: root.horizontal ? parent.width : root.track-thickness;
+        height: root.horizontal ? root.track-thickness : parent.height;
+        border-radius: Theme.radius-s;
+        background: Theme.border-subtle;
+        animate width {
+            enabled: !root.horizontal;
+            duration: Theme.duration-fast;
+        }
+    }
+
+    Rectangle {
+        x: root.horizontal ? root.thumb-pos : root.track-pos;
+        y: root.horizontal ? root.track-pos : root.thumb-pos;
+        width: root.horizontal ? root.thumb-size : root.bar-thickness;
+        height: root.horizontal ? root.bar-thickness : root.thumb-size;
+        border-radius: Theme.radius-s;
+        background: scroll-touch.pressed || scroll-touch.has-hover ? Theme.text-secondary : Theme.text-tertiary;
+        animate background { duration: Theme.duration-fast; }
+        animate width {
+            enabled: !root.horizontal;
+            duration: Theme.duration-fast;
+        }
+    }
+
+    scroll-touch := TouchArea {
+        mouse-cursor: root.has-overflow ? pointer : default;
+
+        property <length> drag-start-pos: 0px;
+        property <length> drag-start-scroll: 0px;
+        property <bool> dragging: false;
+
+        changed pressed => {
+            if (self.pressed) {
+                self.drag-start-pos = root.horizontal ? self.mouse-x : self.mouse-y;
+                self.drag-start-scroll = root.scroll-offset;
+                self.dragging = true;
+            } else {
+                self.dragging = false;
+            }
+        }
+
+        moved => {
+            if (self.dragging && root.view-size > root.thumb-size) {
+                if (root.horizontal) {
+                    root.content-x = Math.clamp(
+                        self.drag-start-scroll
+                        - (self.mouse-x - self.drag-start-pos)
+                        * root.max-scroll
+                        / (root.view-size - root.thumb-size),
+                        -root.max-scroll,
+                        0px);
+                } else {
+                    root.content-y = Math.clamp(
+                        self.drag-start-scroll
+                        - (self.mouse-y - self.drag-start-pos)
+                        * root.max-scroll
+                        / (root.view-size - root.thumb-size),
+                        -root.max-scroll,
+                        0px);
+                }
+            }
+        }
+    }
+}

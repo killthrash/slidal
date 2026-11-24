@@ -1,0 +1,11 @@
+import { Track } from "./track.slint";
+
+export struct Song {
+    track: Track,
+    is-favorite: bool,
+    cover: image,
+    item-id: string = "",
+    date-added: string = "",
+    added-at: int = 0,
+    order: int = 0,
+}

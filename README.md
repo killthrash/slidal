@@ -1,53 +1,100 @@
-# slidal
+<div align="center">
+  <img src="resources/slidal.png" width="128" alt="Slidal logo">
+  <h1 align="center">
+    Slidal
+  </h1>
+  <div align="center">
+    <h3>A fast, native desktop client for TIDAL</h3>
+    <p>Built from the ground up for speed. Slidal brings native performance to TIDAL, with quick library browsing and responsive playback controls.</p>
+  </div>
+  <p>
+    <a href="LICENSES/GPL-3.0-or-later.txt"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+    <a href="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml"><img src="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml/badge.svg?branch=main" alt="REUSE compliance"></a>
+    <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/downloads/szaaamerik/slidal/total" alt="Downloads across all releases"></a>
+    <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/v/release/szaaamerik/slidal?display_name=tag&include_prereleases&sort=semver&label=release" alt="Latest release"></a>
+  </p>
+</div>
 
-A native TIDAL desktop client built with C++20 and [Slint](https://slint.dev) for the UI, with a custom audio pipeline on top of [miniaudio](https://miniaud.io).
+<img alt="slidal-double-theme-preview" src="https://github.com/user-attachments/assets/c0b7b559-08f7-4ab4-9add-537c5874a88c" />
+
+## Getting started
+
+Download Slidal for your platform, then open it and sign in with your TIDAL account. [Browse GitHub Releases](https://github.com/szaaamerik/slidal/releases).
+
+The [development prerelease](https://github.com/szaaamerik/slidal/releases/tag/development) tracks successful builds from `main`.
+
+### Windows specifics
+
+On Windows, if Slidal says WebView2 is missing, install the [Microsoft Edge WebView2 Runtime](https://go.microsoft.com/fwlink/?LinkId=2124703) and reopen the app.
+
+Windows N editions require the [Media Feature Pack](https://support.microsoft.com/en-us/windows/experience/platform-variants/media-feature-pack-for-windows-n).
+
+### Linux specifics
+
+The AppImage needs WebKitGTK 6.0 and GStreamer from your distro. If those are missing, try the Flatpak.
+
+If **Open at login** is unavailable in the Flatpak, check whether your desktop provides the Background portal. If you change the setting outside Slidal, its toggle can show the old value until you use it again.
 
 ## Features
 
-- Home feed, explore, and search
-- Albums, artists, playlists, and track lists
-- Personal library and favorites
-- Synced lyrics
-- Queue with playback history
-- HiFi and HiRes playback: DASH streaming, fMP4 demuxing, AAC and FLAC decoding, gapless-friendly buffer management
-- OAuth login through the system browser, tokens stored in the OS credential store
+Slidal has nearly full feature parity with the official TIDAL desktop client. Stream in HiRes Lossless, watch music videos, and follow along with lyrics. Browse your saved music, start radio from a track or artist, or put on one of your mixes.
+
+## Performance
+
+| App                   | Idle memory (Private bytes) | Startup Time    | Avg. CPU% (visible) | Avg. CPU% (minimized) | Avg. GPU (fullscreen video) |
+| --------------------- | --------------------------- | --------------- | ------------------- | --------------------- | --------------------------- |
+| Slidal (CPU renderer) | **32.21-33.88 MiB**         | **~1.02-1.36s** | 0%-0.5%             | **0%**                | N/A                         |
+| Slidal (GPU renderer) | 246.16-249.79 MiB (+650%)   | **~1.02-1.36s** | **0%-0.2%**         | **0%**                | 3.6%-3.8%                   |
+| TIDAL                 | 613.94-619.11 MiB (+1,766%) | ~3.92s-4.21s    | 1.8%                | 0.1%                  | **0.9%-1%**                 |
+
+> Memory percentages are relative to Slidal with the CPU renderer. Playback started in about the same time in both apps during testing.
+
+### Test environment
+
+- Tests ran on an AMD Ryzen 7 5700X, 32 GB 3600MT/s CL16, RX7800XT, Windows 10 IOT Enterprise LTSC (19044.7846), and a 600/150 Mbps connection.
+- Slidal was built in Release mode using MSVC `19.51.36256` from commit `7ea590420e5a342876a0012ab3d30375618a10aa`.
+- TIDAL was tested with client version `2.48.0.25-release (W: 2026.11.19) (NP: 3.1.5.322)`.
+
+### Benchmark methodology
+
+- Startup was timed from executable launch until the music page fully loaded.
+- Idle memory is the lowest and highest private-bytes reading during the 15 seconds after the music page loaded.
+- CPU usage was averaged during playback of the same four-minute, 24-bit, 96kHz track. For the visible-window test the mouse cursor was outside of the window.
+- GPU usage was averaged during playback of the same three-minute 1080p 30 FPS clip in fullscreen (maximized window for Slidal).
 
 ## Platform support
 
-Windows today. Linux and macOS are planned; platform-specific pieces (media codecs, credential storage, clipboard) are isolated behind core interfaces for that reason.
+Windows and Linux are the only supported platforms today. There's no timeline for macOS support.
 
 ## Building
 
-Requirements:
+See [Building Slidal from source](docs/building.md) for Windows and Linux setup.
 
-- CMake 3.21 or newer
-- A C++20 compiler and your platform toolchain (MSVC on Windows)
-- A Rust toolchain only if CMake builds Slint from source instead of finding a binary install
+## Keyboard Shortcuts
 
-```bash
-cmake -B build
-cmake --build build --config Release
-```
+Not available, and currently not planned. Slint loses track of keyboard focus once a text field has it, so shortcuts keep dying. If you want them, open a PR.
 
-## Repository layout
+## Discord Rich Presence
 
-- `src/core/` - TIDAL API client, auth, playback resolution, audio engine, streaming
-- `src/controllers/` - per-page controllers bridging API state to the UI
-- `src/tools/` - dev-only CLI probe against the live API
-- `ui/` - Slint UI: pages, components, shared state and theme
-- `third_party/` - vendored single-header libraries (see below)
-- `resources/` - fonts
-
-The top level of `src/` holds the application entry point, main-window wiring, and shared page plumbing.
+Slidal has no built-in Discord status, and we plan to keep it that way. [Music Presence](https://github.com/ungive/discord-music-presence) shows what you play on Discord and works with Slidal out of the box. It supports Windows, macOS, and Linux. Install it once and any player you use gets a presence, not just this one.
 
 ## License
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). GPL is required by the Slint toolkit this project builds against.
+Slidal is licensed under [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt). GPL is required by the Slint toolkit this project builds against.
+
+File and snippet licensing is documented in [REUSE.toml](REUSE.toml) and in source headers, with license texts in [LICENSES/](LICENSES/)
+
+## AI-assisted development
+
+Most of the code was written with AI. I used AI to draft implementations and then iterate on them, then reviewed the resulting code myself. I take responsibility for what ships.
 
 ## Acknowledgements
 
 - [Slint](https://slint.dev) - declarative UI toolkit (GPL-3.0)
 - [miniaudio](https://miniaud.io) and [dr_libs](https://github.com/mackron/dr_libs) - audio playback and FLAC decoding (public domain / MIT-0), vendored in `third_party/`
+- [Bento4](https://github.com/axiomatic-systems/Bento4) - fragmented MP4 demuxing (GPL-2.0-or-later)
+- [FAAD](https://github.com/FreewareAdvancedAudio/faac) - AAC decoding (LGPL-2.1-or-later), vendored in `third_party/faad/`
+- [date](https://github.com/HowardHinnant/date) - ISO timestamp parsing (MIT), vendored as `third_party/date.h`
 - [cpr](https://github.com/libcpr/cpr) and [curl](https://curl.se) - HTTP client (MIT / curl)
 - [simdjson](https://simdjson.org) - JSON parsing (Apache-2.0)
 - [ada](https://github.com/ada-url/ada) - URL parsing (Apache-2.0 / MIT)
@@ -55,4 +102,7 @@ GPL-3.0-or-later, see [LICENSE](LICENSE). GPL is required by the Slint toolkit t
 - [pugixml](https://pugixml.org) - XML parsing (MIT)
 - [saucer](https://github.com/saucer/saucer) - embedded webview used for login (MIT)
 - [keychain](https://github.com/hrantzsch/keychain) - OS keychain access (MIT)
-- [Quicksand](https://fonts.google.com/specimen/Quicksand) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) fonts (SIL Open Font License, texts in `resources/fonts/`)
+- [Quicksand](https://fonts.google.com/specimen/Quicksand) and [JetBrains Mono](https://www.jetbrains.com/lp/mono/) fonts ([OFL 1.1 with Reserved Font Name](LICENSES/OFL-1.1-RFN.txt) and [OFL 1.1](LICENSES/OFL-1.1.txt), respectively)
+- [Font Awesome Free v7.3.1](https://fontawesome.com) - icon path data, copyright 2026 Fonticons, Inc. ([CC BY 4.0](LICENSES/CC-BY-4.0.txt))
+- [Tabler Icons](https://tabler.io) - HD and SD badge icon path data (MIT)
+- [Dolby](https://www.dolby.com) - Dolby and Dolby Atmos are trademarks of Dolby Laboratories; the Dolby double-D mark path data in `ui/icons.slint` is used to indicate Dolby Atmos content per TIDAL metadata.

@@ -1,0 +1,13 @@
+import { MediaKind } from "../enums/media-kind.slint";
+import { Song } from "./song.slint";
+
+export struct HomeRowRef {
+    kind: MediaKind = MediaKind.none,
+    id: string = "",
+    title: string = "",
+    subtitle: string = "",
+    cover: image,
+    duration: int = 0,
+    track-index: int = 0,
+    song: Song,
+}

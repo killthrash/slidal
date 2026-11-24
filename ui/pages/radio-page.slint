@@ -1,0 +1,230 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { Format } from "../format.slint";
+import {
+    Layout,
+    Library,
+    Navigation,
+    Player,
+    PlaylistPicker,
+    RadioView,
+} from "../states/index.slint";
+import { PlaybackContext } from "../enums/index.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import {
+    CopyLinkButton,
+} from "../components/primitives/copy-link-button.slint";
+import { MenuItem } from "../components/primitives/menu-item.slint";
+import { PopupPanel } from "../components/primitives/popup-panel.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { DetailHeader } from "../components/media/detail-header.slint";
+
+export component RadioPage inherits PageSurface {
+    callback retry;
+
+    private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
+    private property <string> track-count-text:
+        RadioView.songs.length == 1 ? "1 track" : RadioView.songs.length + " tracks";
+
+    page := VerticalLayout {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        padding-left: Theme.spacing-xl;
+        padding-right: Theme.spacing-xl;
+        padding-top: Theme.spacing-xl;
+
+        DetailHeader {
+            cover: RadioView.cover;
+            icon: Icons.mixes-radio;
+            icon-viewbox: 640;
+            title: RadioView.title;
+
+            if RadioView.subtitle != "": Text {
+                text: RadioView.subtitle;
+                font-size: Theme.small-size;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                max-height: 40px;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                alignment: start;
+                spacing: Theme.spacing-xs;
+
+                if RadioView.songs.length > 0: Text {
+                    text: root.track-count-text;
+                    font-size: Theme.small-size;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                if RadioView.songs.length > 0: Text {
+                    text: "·";
+                    font-size: Theme.small-size;
+                    color: Theme.text-tertiary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                if RadioView.duration-seconds > 0: Text {
+                    text: Format.total-duration(RadioView.duration-seconds);
+                    font-family: Theme.font-mono;
+                    font-size: Theme.small-size;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+        }
+
+        Rectangle {
+            height: Theme.spacing-md;
+        }
+
+        controls := HorizontalLayout {
+            spacing: Theme.spacing-xs;
+
+            ActionButton {
+                label: "Play";
+                icon-commands: Icons.play;
+                primary: true;
+                icon-only: root.compact-mode;
+                is-disabled: RadioView.songs.length == 0;
+                clicked => {
+                    Player.play-context(RadioView.songs, 0, { kind: PlaybackContext.radio, id: RadioView.mix-id, title: RadioView.title });
+                }
+            }
+
+            ActionButton {
+                label: "Shuffle";
+                icon-commands: Icons.shuffle;
+                icon-only: root.compact-mode;
+                is-disabled: RadioView.songs.length == 0;
+                clicked => {
+                    Player.play-context-shuffled(RadioView.songs, 0, { kind: PlaybackContext.radio, id: RadioView.mix-id, title: RadioView.title });
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+
+            if RadioView.mix-id != "": ActionButton {
+                icon-only: true;
+                icon-commands: RadioView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                label: RadioView.is-favorite ? "Remove from favorites" : "Add to favorites";
+                is-active: RadioView.is-favorite;
+                clicked => {
+                    Library.toggle-radio-favorite();
+                }
+            }
+
+            if RadioView.mix-id != "": CopyLinkButton {
+                copy-label: "Copy mix link";
+                share-url: "https://tidal.com/mix/" + RadioView.mix-id;
+            }
+
+            if RadioView.mix-id != "" && RadioView.songs.length > 0: more-menu-wrap := Rectangle {
+                width: Theme.control-md;
+                height: Theme.control-md;
+
+                more-menu := ActionButton {
+                    icon-only: true;
+                    icon-commands: Icons.more-horizontal;
+                    label: "More actions";
+                    is-disabled: !RadioView.complete;
+                    is-active: more-popup.is-open;
+                    clicked => { more-popup.show(); }
+                }
+
+                more-popup := PopupWindow {
+                    close-policy: PopupClosePolicy.close-on-click-outside;
+                    x: more-menu-wrap.width - self.width;
+                    y: more-menu-wrap.height + Theme.spacing-xs;
+                    width: Theme.menu-width;
+                    height: more-menu-layout.preferred-height;
+
+                    PopupPanel {
+                        width: 100%;
+                        height: 100%;
+
+                        more-menu-layout := VerticalLayout {
+                            padding: Theme.spacing-sm;
+                            spacing: Theme.spacing-xs;
+
+                            MenuItem {
+                                text: "Add to playlist…";
+                                icon-commands: Icons.plus;
+                                clicked => {
+                                    more-popup.close();
+                                    PlaylistPicker.radio-copy-opened();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            height: Theme.spacing-md;
+        }
+
+        if RadioView.loading || RadioView.error != "": VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: Theme.spacing-md;
+
+            LoadState {
+                loading: RadioView.loading;
+                loading-text: "Loading radio…";
+                error: RadioView.error;
+            }
+
+            if !RadioView.loading && RadioView.error != "": HorizontalLayout {
+                alignment: center;
+
+                ActionButton {
+                    label: "Try again";
+                    icon-commands: Icons.repeat;
+                    clicked => { root.retry(); }
+                }
+            }
+        }
+
+        if !RadioView.loading && RadioView.error == "": SongListView {
+            vertical-stretch: 1;
+            songs: RadioView.songs;
+            compact: root.compact-mode;
+            current-track-id: Player.current-track.id;
+            is-playing: Player.is-playing;
+            bottom-inset: Layout.page-bottom-inset;
+
+            play(index) => {
+                Player.play-context(RadioView.songs, index, { kind: PlaybackContext.radio, id: RadioView.mix-id, title: RadioView.title });
+            }
+
+            toggle-favorite(index) => {
+                if (RadioView.songs[index].track.is-video) {
+                    Library.toggle-video-favorite(RadioView.songs[index].track.id);
+                } else {
+                    Library.toggle-track-favorite(RadioView.songs[index].track.id);
+                }
+            }
+
+            open-artist(artist) => {
+                Navigation.open-artist(artist.id);
+            }
+
+            open-album(index) => {
+                Navigation.open-album(RadioView.songs[index].track.album-id);
+            }
+        }
+    }
+}

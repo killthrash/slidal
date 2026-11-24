@@ -1,0 +1,208 @@
+import { Theme } from "../../theme.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { Navigation, SearchView } from "../../states/index.slint";
+import { SearchBar } from "search-bar.slint";
+import { SearchPopup } from "search-popup.slint";
+
+export component SearchHost inherits Rectangle {
+    width: 100%;
+    height: 100%;
+
+    callback search-requested(string);
+    callback search-cleared();
+    callback search-hit(MediaKind, string);
+    callback search-history-deleted(string, string);
+    callback search-recent-deleted(string);
+    callback search-recents-cleared();
+    callback recents-requested();
+
+    private property <bool> keynav: false;
+
+    public function dismiss() {
+        search-debounce.stop();
+        SearchView.visible = false;
+        SearchView.active-index = -1;
+        keynav = false;
+        bar.blur();
+    }
+
+    public function set-query(text: string) {
+        bar.text = text;
+    }
+
+    function arm-debounce() {
+        search-debounce.stop();
+        search-debounce.start();
+    }
+
+    function clear-search() {
+        search-debounce.stop();
+        SearchView.active-index = -1;
+        root.search-cleared();
+        root.recents-requested();
+        SearchView.visible = SearchView.recents.length > 0;
+    }
+
+    function queue-search(text: string) {
+        keynav = false;
+        if text == "" {
+            root.clear-search();
+            return;
+        }
+        root.search-cleared();
+        SearchView.query = text;
+        SearchView.loading = true;
+        SearchView.visible = true;
+        root.arm-debounce();
+    }
+
+    function reopen-search() {
+        keynav = false;
+        if bar.text == "" {
+            SearchView.query = "";
+            SearchView.active-index = -1;
+            root.recents-requested();
+            SearchView.visible = SearchView.recents.length > 0;
+            return;
+        }
+        if SearchView.results-query != bar.text && !search-debounce.running {
+            root.queue-search(bar.text);
+        } else {
+            SearchView.visible = true;
+        }
+    }
+
+    function move-selection(delta: int) {
+        let count = popup.selectable-count;
+        if count == 0 {
+            SearchView.active-index = -1;
+            return;
+        }
+        keynav = true;
+        if SearchView.active-index < 0 {
+            SearchView.active-index = delta < 0 ? count - 1 : 0;
+            return;
+        }
+        SearchView.active-index = Math.mod(SearchView.active-index + delta + count, count);
+    }
+
+    function open-recent(query: string, id: string, kind: MediaKind) {
+        if id != "" {
+            root.dismiss();
+            root.search-hit(kind, id);
+            return;
+        }
+        bar.text = query;
+        SearchView.query = query;
+        root.dismiss();
+        Navigation.open-search-results(query);
+    }
+
+    function activate-search() {
+        if keynav
+            && SearchView.query == ""
+            && SearchView.active-index >= 0
+            && SearchView.active-index < SearchView.recents.length {
+            let chosen = SearchView.recents[SearchView.active-index];
+            keynav = false;
+            root.open-recent(chosen.query, chosen.id, chosen.kind);
+            return;
+        }
+        if keynav
+            && SearchView.active-index >= 0
+            && SearchView.active-index < SearchView.history.length {
+            let chosen = SearchView.history[SearchView.active-index].query;
+            bar.text = chosen;
+            root.queue-search(chosen);
+            return;
+        }
+        let suggestion-index = SearchView.active-index - SearchView.history.length;
+        if keynav
+            && SearchView.suggestions.length > 0
+            && suggestion-index >= 0
+            && suggestion-index < SearchView.suggestions.length {
+            let chosen = SearchView.suggestions[suggestion-index];
+            bar.text = chosen;
+            root.queue-search(chosen);
+            return;
+        }
+        let hit-index = suggestion-index - SearchView.suggestions.length;
+        if keynav && hit-index >= 0 && hit-index < SearchView.hits.length {
+            let kind = SearchView.hits[hit-index].kind;
+            let id = SearchView.hits[hit-index].id;
+            keynav = false;
+            root.dismiss();
+            root.search-hit(kind, id);
+            return;
+        }
+        if bar.text != "" {
+            root.open-results();
+        }
+    }
+
+    function open-results() {
+        root.dismiss();
+        Navigation.open-search-results(bar.text);
+    }
+
+    search-debounce := Timer {
+        interval: 220ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.search-requested(bar.text);
+        }
+    }
+
+    bar := SearchBar {
+        x: (root.width - self.width) / 2;
+        y: (Theme.control-xl - self.height) / 2;
+        width: root.width / 3;
+
+        edited(text) => { root.queue-search(text); }
+        accepted(text) => { root.activate-search(); }
+        move-selection(delta) => { root.move-selection(delta); }
+        dismissed() => { root.dismiss(); }
+        focused() => { root.reopen-search(); }
+        blurred() => { root.dismiss(); }
+        interacted() => {
+            if !SearchView.visible && bar.text == SearchView.query {
+                root.reopen-search();
+            }
+        }
+    }
+
+    popup := SearchPopup {
+        anchor-x: bar.anchor-x;
+        anchor-y: bar.anchor-y + Theme.spacing-xs;
+        popup-width: bar.width;
+        available-height: Math.max(Theme.control-xl, root.height - (bar.anchor-y + Theme.spacing-xs) - Theme.spacing-md);
+        visible: SearchView.visible && (SearchView.query != "" || SearchView.recents.length > 0);
+
+        recents-activated(query, id, kind) => {
+            root.open-recent(query, id, kind);
+        }
+        recents-delete-activated(key) => {
+            root.search-recent-deleted(key);
+        }
+        recents-cleared => {
+            root.search-recents-cleared();
+        }
+        history-activated(text) => {
+            bar.text = text;
+            root.queue-search(text);
+        }
+        history-delete-activated(id, query) => {
+            root.search-history-deleted(id, query);
+        }
+        suggestion-activated(text) => {
+            bar.text = text;
+            root.queue-search(text);
+        }
+        hit-activated(kind, id) => {
+            root.dismiss();
+            root.search-hit(kind, id);
+        }
+        see-all-activated => { root.open-results(); }
+    }
+}

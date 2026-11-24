@@ -1,0 +1,61 @@
+import { Theme } from "../../theme.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { DialogBody } from "./dialog-body.slint";
+import { DialogFooter } from "./dialog-footer.slint";
+import { ConfirmDialog } from "../../states/index.slint";
+
+export component ConfirmDialogView inherits DialogShell {
+    open: ConfirmDialog.visible;
+    focus-target => { cancel.focus(); }
+    return-dismisses: true;
+    panel-closable: false;
+    panel-label: ConfirmDialog.title;
+    dismissed => {
+        ConfirmDialog.canceled();
+        ConfirmDialog.visible = false;
+    }
+
+    VerticalLayout {
+        DialogBody {
+            VerticalLayout {
+                padding-left: Theme.spacing-lg;
+                padding-right: Theme.spacing-lg;
+                padding-bottom: Theme.spacing-md;
+
+                Text {
+                    text: ConfirmDialog.message;
+                    font-size: Theme.small-size;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        DialogFooter {
+            cancel := ActionButton {
+
+                label: "Cancel";
+                primary: ConfirmDialog.cancel-primary;
+                clicked => { root.request-dismiss(); }
+            }
+
+            if ConfirmDialog.skip-label != "" : ActionButton {
+                label: ConfirmDialog.skip-label;
+                clicked => {
+                    ConfirmDialog.skip-confirmed();
+                    ConfirmDialog.visible = false;
+                }
+            }
+
+            ActionButton {
+                label: ConfirmDialog.confirm-label;
+                danger: ConfirmDialog.destructive;
+                clicked => {
+                    ConfirmDialog.confirmed();
+                    ConfirmDialog.visible = false;
+                }
+            }
+        }
+    }
+}

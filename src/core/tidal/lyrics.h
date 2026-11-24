@@ -8,7 +8,8 @@
 #include <string_view>
 #include <vector>
 
-namespace slidal::tidal {
+namespace slidal::tidal
+{
 
 struct LyricLine {
     std::int64_t time_ms{0};

@@ -1,59 +1,60 @@
-#include "main-window-logic.h"
+#include "controllers/app-window-controller.h"
 #include "app-window.h"
-#include <slint.h>
-#include <windows.h>
-#include <commctrl.h>
+#include "core/autostart.h"
 
-namespace {
+#include <string>
+#include <vector>
 
-// 2 * Theme.radius-l (8px), in logical pixels.
-constexpr int logical_corner_diameter = 16;
-
-void apply_window_region(HWND hwnd)
+namespace
 {
-    RECT r;
-    if (!GetWindowRect(hwnd, &r))
-        return;
-    const int w = r.right - r.left;
-    const int h = r.bottom - r.top;
 
-    HRGN region;
-    if (IsZoomed(hwnd) || IsIconic(hwnd)) {
-        region = CreateRectRgn(0, 0, w, h);
-    } else {
-        const int d = MulDiv(logical_corner_diameter, GetDpiForWindow(hwnd), 96);
-        region = CreateRoundRectRgn(0, 0, w + 1, h + 1, d, d);
+int run_app(std::vector<std::string> args)
+{
+    slidal::SettingsStore settings;
+    if (!settings.get().hardware_acceleration)
+        slint::select_backend({.backend = "winit", .renderer = "skia-software"});
+
+#ifdef __linux__
+    slint::set_xdg_app_id("io.github.szaaamerik.slidal");
+#endif
+
+    auto ui = AppWindow::create();
+    slidal::AppWindowController logic(ui, std::move(args), std::move(settings));
+    if (logic.is_primary()) {
+#ifdef __linux__
+        slidal::autostart::repair_appimage_registration();
+#endif
+        ui->run();
     }
-    // SetWindowRgn takes ownership of the region.
-    SetWindowRgn(hwnd, region, TRUE);
-}
-
-LRESULT CALLBACK window_subclass_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam, UINT_PTR,
-                                      DWORD_PTR)
-{
-    if (msg == WM_SIZE)
-        apply_window_region(hwnd);
-    return DefSubclassProc(hwnd, msg, wparam, lparam);
+    return 0;
 }
 
 } // namespace
 
 int main(int argc, char **argv)
 {
-    SetEnvironmentVariableA("SLINT_BACKEND", "winit-skia");
-
-    auto ui = MainWindow::create();
-    slidal::MainWindowLogic logic(ui);
-
-    ui->show();
-
-    slint::invoke_from_event_loop([ui]() {
-        HWND hwnd = ui->window().win32_hwnd();
-        if (!hwnd)
-            return;
-        apply_window_region(hwnd);
-        SetWindowSubclass(hwnd, window_subclass_proc, 0, 0);
-    });
-
-    slint::run_event_loop();
+    return run_app({argv, argv + argc});
 }
+
+#ifdef _WIN32
+#include <shellapi.h>
+#include <windows.h>
+
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
+{
+    int wide_argc = 0;
+    wchar_t **wide_argv = CommandLineToArgvW(GetCommandLineW(), &wide_argc);
+    std::vector<std::string> args;
+    if (wide_argv) {
+        args.reserve(wide_argc);
+        for (int i = 0; i < wide_argc; ++i) {
+            const int bytes = WideCharToMultiByte(CP_UTF8, 0, wide_argv[i], -1, nullptr, 0, nullptr, nullptr);
+            std::string arg(size_t(bytes - 1), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, wide_argv[i], -1, arg.data(), bytes, nullptr, nullptr);
+            args.push_back(std::move(arg));
+        }
+        LocalFree(wide_argv);
+    }
+    return run_app(std::move(args));
+}
+#endif

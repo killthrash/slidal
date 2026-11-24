@@ -1,0 +1,122 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { ArtistRef, Song } from "../../models/index.slint";
+import { Player } from "../../states/index.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { SongInfo } from "../media/song-info.slint";
+import { TrackContextMenu } from "../song-list/track-context-menu.slint";
+
+export component QueueRow inherits Rectangle {
+    in property <Song> song;
+    in property <int> row-index: -1;
+    in property <bool> is-history: false;
+    in property <bool> dim: false;
+
+    private property <length> menu-x;
+    private property <length> menu-y;
+    private property <length> menu-width: Theme.menu-width;
+
+    callback activated;
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+
+    height: Theme.control-xl;
+    border-radius: Theme.radius-s;
+    background: row-touch.has-hover ? Theme.hover-bg : transparent;
+    animate background { duration: Theme.duration-fast; }
+
+    accessible-role: button;
+    accessible-label: root.song.track.title
+        + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name);
+    accessible-action-default => { root.activated(); }
+
+    row-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => {
+            if (!actions-touch.has-hover) {
+                root.activated();
+            }
+        }
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.up && event.button == PointerEventButton.right) {
+                root.menu-x = Math.min(row-touch.mouse-x, root.width - root.menu-width);
+                root.menu-y = row-touch.mouse-y + Theme.spacing-xs;
+                row-menu.show();
+            }
+        }
+
+        HorizontalLayout {
+            padding-left: Theme.spacing-xs;
+            padding-right: Theme.spacing-sm;
+            spacing: Theme.spacing-sm;
+            cross-axis-alignment: center;
+
+            SongInfo {
+                cover-size: Theme.cover-md;
+                cover: root.song.cover;
+                bordered: false;
+                dim: root.dim;
+                track: root.song.track;
+
+                open-artist(artist) => { root.open-artist(artist); }
+            }
+
+            actions := Rectangle {
+                horizontal-stretch: 0;
+                visible: row-touch.has-hover;
+
+                actions-touch := TouchArea {
+                    HorizontalLayout {
+                        spacing: Theme.spacing-xs;
+
+                        IconButton {
+                            compact: true;
+                            flat: true;
+                            icon-commands: Icons.window-close;
+                            label: root.is-history ? "Remove from history" : "Remove from queue";
+                            idle-color: Theme.text-tertiary;
+                            clicked => {
+                                if (root.is-history) {
+                                    Player.history-remove(root.row-index);
+                                } else {
+                                    Player.queue-remove(root.row-index);
+                                }
+                            }
+                        }
+
+                        IconButton {
+                            compact: true;
+                            flat: true;
+                            icon-commands: Icons.more-horizontal;
+                            label: "Track actions";
+                            idle-color: Theme.text-tertiary;
+                            clicked => {
+                                root.menu-x = root.width - root.menu-width;
+                                root.menu-y = root.height + Theme.spacing-xs;
+                                row-menu.show();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    row-menu := TrackContextMenu {
+        anchor-x: root.menu-x;
+        anchor-y: root.menu-y;
+        song: root.song;
+        removable: true;
+        remove-label: root.is-history ? "Remove from history" : "Remove from queue";
+
+        open-artist(artist) => { root.open-artist(artist); }
+        open-album(id) => { root.open-album(id); }
+        remove => {
+            if (root.is-history) {
+                Player.history-remove(root.row-index);
+            } else {
+                Player.queue-remove(root.row-index);
+            }
+        }
+    }
+}

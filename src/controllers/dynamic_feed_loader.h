@@ -13,18 +13,21 @@
 #include <string>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class DynamicFeedLoader {
-public:
+class DynamicFeedLoader
+{
+  public:
     using ModulesReady = std::function<void(std::shared_ptr<slint::Model<HomeModuleRef>>)>;
-    using Failed       = std::function<void(slint::SharedString)>;
+    using Failed = std::function<void(slint::SharedString)>;
 
     DynamicFeedLoader(tidal::TidalClient &client, CoverLoader &covers, std::string page_type);
 
     void load(ModulesReady on_ready, Failed on_error);
+    void clear();
 
-private:
+  private:
     struct Load {
         std::uint64_t generation{0};
         std::vector<tidal::DynamicModule> modules;
@@ -37,14 +40,14 @@ private:
     void fetch_missing_items(const std::shared_ptr<Load> &load);
     void settle(const std::shared_ptr<Load> &load);
     [[nodiscard]] std::shared_ptr<slint::VectorModel<HomeModuleRef>>
-    build_modules(const std::vector<tidal::DynamicModule> &modules, std::uint64_t generation);
+    build_modules(const Load &load);
 
     tidal::TidalClient &client_;
     CoverLoader &covers_;
     std::string page_type_;
     std::string refresh_seed_;
-    std::string user_id_;
     std::uint64_t generation_{0};
+    std::shared_ptr<slint::Model<HomeModuleRef>> cached_;
 };
 
 } // namespace slidal

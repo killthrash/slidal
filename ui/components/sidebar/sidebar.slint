@@ -1,0 +1,241 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { MediaKind, NavPage, SidebarSection } from "../../enums/index.slint";
+import { MediaCardRef } from "../../models/index.slint";
+import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView } from "../../states/index.slint";
+import { ScrollArea } from "../primitives/list-view.slint";
+import { SideRow } from "side-row.slint";
+import { SideFolderRow } from "side-folder-row.slint";
+import { SidePlaylistRow } from "side-playlist-row.slint";
+import { SideIconButton } from "side-icon-button.slint";
+import { CollectionItemMenu } from "../media/collection-item-menu.slint";
+
+export component Sidebar inherits Rectangle {
+    callback activate-section(SidebarSection);
+    callback activate-playlist(string);
+    callback activate-folder(string);
+    callback delete-folder(string);
+    callback play-playlist(string, string, bool);
+    callback queue-playlist(string, string);
+    callback edit-playlist(string);
+    callback create-menu-toggled;
+    callback library-menu-toggled;
+
+    function open-item-menu(item: MediaCardRef, x: length, y: length) {
+        root.menu-target = item;
+        root.menu-x = x;
+        root.menu-y = y;
+        collection-menu.show();
+    }
+
+    out property <bool> library-hovered: library-row.is-hovered;
+    out property <length> library-anchor-x: library-row.absolute-position.x;
+    out property <length> library-anchor-y: library-row.absolute-position.y;
+    out property <length> library-anchor-width: library-row.width;
+    out property <length> create-anchor-y: create-button.absolute-position.y;
+    out property <length> rail-edge-x: self.absolute-position.x + self.width;
+
+    private property <bool> collapsed: SidebarState.user-collapsed;
+    private property <int> collection-count: Library.folders.length + Library.playlists.length;
+    private property <MediaCardRef> menu-target;
+    private property <length> menu-x: 0px;
+    private property <length> menu-y: 0px;
+
+    width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
+    min-height: 0px;
+    animate width { duration: Theme.duration-fast; easing: spring(0.3); }
+    background: Theme.app-bg;
+    clip: true;
+
+    VerticalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        padding-bottom: Theme.spacing-sm;
+        spacing: Theme.spacing-xs;
+
+        SideRow {
+            title: "Music";
+            icon-commands: Icons.music-note;
+            compact: root.collapsed;
+            is-selected: Navigation.page == NavPage.music;
+            activated => {
+                SideRail.dismiss();
+                root.activate-section(SidebarSection.music);
+            }
+        }
+
+        library-row := SideRow {
+            title: "Library";
+            rail-enabled: false;
+            is-selected: Navigation.page == NavPage.library-tracks || Navigation.page == NavPage.library-albums
+                            || Navigation.page == NavPage.library-profiles || Navigation.page == NavPage.library-playlists
+                            || Navigation.page == NavPage.library-videos;
+            icon-commands: Icons.library;
+            compact: root.collapsed;
+            show-chevron: !root.collapsed;
+            activated => {
+                SideRail.dismiss();
+                root.library-menu-toggled();
+            }
+        }
+
+        HorizontalLayout {
+            padding-top: root.collapsed ? 0px : Theme.spacing-xs;
+            padding-bottom: root.collapsed ? 0px : Theme.spacing-xs;
+            padding-left: root.collapsed ? 0px : Theme.spacing-sm;
+            spacing: Theme.spacing-xs;
+            alignment: root.collapsed ? center : stretch;
+
+            if !root.collapsed : Text {
+                text: "Collection";
+                font-size: Theme.body-size;
+                font-weight: Theme.font-weight-semibold;
+                color: Theme.text-tertiary;
+                overflow: elide;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            create-button := SideIconButton {
+                compact: root.collapsed;
+                rail-enabled: false;
+                width: root.collapsed ? Theme.control-xl : Theme.control-sm;
+                height: root.collapsed ? Theme.control-xl : Theme.control-sm;
+                label: "Create playlist or folder";
+                icon-commands: Icons.plus;
+                clicked => { root.create-menu-toggled(); }
+            }
+        }
+
+        collections-view := ScrollArea {
+            vertical-stretch: 1;
+            horizontal-stretch: 1;
+
+            collection-box := VerticalLayout {
+                    spacing: Theme.spacing-xs;
+                    width: parent.width;
+                    alignment: start;
+
+                    if !root.collapsed && Library.loading && root.collection-count == 0 : HorizontalLayout {
+                        padding-left: Theme.spacing-md;
+                        padding-right: Theme.spacing-md;
+
+                        Text {
+                            text: "Loading…";
+                            font-size: Theme.small-size;
+                            color: Theme.text-tertiary;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    if !root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
+                        padding-left: Theme.spacing-md;
+                        padding-right: Theme.spacing-md;
+
+                        Text {
+                            text: Library.error;
+                            font-size: Theme.small-size;
+                            color: Theme.danger;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    if !root.collapsed && !Library.loading && Library.error == "" && root.collection-count == 0 : HorizontalLayout {
+                        padding-left: Theme.spacing-md;
+                        padding-right: Theme.spacing-md;
+
+                        Text {
+                            text: "No playlists yet";
+                            font-size: Theme.small-size;
+                            color: Theme.text-tertiary;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+
+                    if root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
+                        alignment: center;
+
+                        SideIconButton {
+                            label: Library.error;
+                            rail-text: Library.error;
+                            icon-commands: Icons.warning;
+                            icon-color: Theme.danger;
+                            icon-hover-color: Theme.danger;
+                        }
+                    }
+
+                    for folder in Library.folders : SideFolderRow {
+                        title: folder.title;
+                        playlist-count: folder.playlist-count;
+                        compact: root.collapsed;
+                        is-selected: Navigation.page == NavPage.folder && LibraryFolderView.folder-id == folder.id;
+                        activated => {
+                            SideRail.dismiss();
+                            root.activate-folder(folder.id);
+                        }
+                        menu-requested => {
+                            root.open-item-menu({ id: folder.id, title: folder.title, kind: MediaKind.folder },
+                                                  self.absolute-position.x - root.absolute-position.x,
+                                                  self.absolute-position.y - root.absolute-position.y + self.height);
+                        }
+                    }
+
+                    for playlist in Library.playlists : SidePlaylistRow {
+                        title: playlist.title;
+                        track-count: playlist.track-count;
+                        cover: playlist.cover;
+                        compact: root.collapsed;
+                        is-selected: Navigation.page == NavPage.playlist && PlaylistView.playlist-id == playlist.id;
+                        activated => {
+                            SideRail.dismiss();
+                            root.activate-playlist(playlist.id);
+                        }
+                        menu-requested => {
+                            root.open-item-menu({ id: playlist.id, title: playlist.title,
+                                                  kind: MediaKind.playlist, owner-id: playlist.owner-id },
+                                                    self.absolute-position.x - root.absolute-position.x,
+                                                    self.absolute-position.y - root.absolute-position.y + self.height);
+                        }
+                    }
+                }
+            }
+
+        SideRow {
+            title: "Settings";
+            icon-commands: Icons.settings;
+            icon-viewbox: 640;
+            compact: root.collapsed;
+            is-selected: Navigation.page == NavPage.settings;
+            activated => {
+                SideRail.dismiss();
+                root.activate-section(SidebarSection.settings);
+            }
+        }
+    }
+
+    collection-menu := CollectionItemMenu {
+        x: Math.max(Theme.spacing-sm, root.menu-x);
+        y: Math.max(Theme.spacing-sm, Math.min(root.menu-y, root.height - self.height - Theme.spacing-sm));
+        target: root.menu-target;
+
+        play(id, title, shuffled) => {
+            collection-menu.close();
+            root.play-playlist(id, title, shuffled);
+        }
+        queue(id, title) => {
+            collection-menu.close();
+            root.queue-playlist(id, title);
+        }
+        edit-playlist(id) => {
+            collection-menu.close();
+            root.edit-playlist(id);
+        }
+        delete-folder(id) => {
+            collection-menu.close();
+            root.delete-folder(id);
+        }
+    }
+}

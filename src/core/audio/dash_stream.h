@@ -8,10 +8,12 @@
 #include <thread>
 #include <vector>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class DashStream {
-public:
+class DashStream
+{
+  public:
     explicit DashStream(std::vector<std::string> segments);
     ~DashStream();
 
@@ -26,7 +28,7 @@ public:
     bool wait_for_complete_segments(std::size_t count, std::chrono::milliseconds timeout);
     std::size_t read_at(std::uint64_t offset, unsigned char *destination, std::size_t bytes);
 
-private:
+  private:
     struct SegmentRecord {
         std::size_t index;
         std::uint64_t start;

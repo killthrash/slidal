@@ -1,0 +1,169 @@
+import { Theme } from "../../theme.slint";
+import { ArtistRef, Song } from "../../models/index.slint";
+import { SongSort } from "../../enums/index.slint";
+import { ListView } from "../primitives/list-view.slint";
+import { SongListRow } from "song-list-row.slint";
+import { SongTableHeader } from "song-table-header.slint";
+
+export global SongFilter {
+    pure callback project([Song], string) -> [Song];
+    pure callback source-index([Song], int) -> int;
+}
+
+export component SongListView inherits Rectangle {
+    in property <[Song]> songs;
+    in property <string> query: "";
+    in property <int> current-track-id: -1;
+    in property <bool> is-playing: false;
+    in property <length> bottom-inset: 0px;
+    in property <bool> show-covers: true;
+    in property <bool> show-album: true;
+    in property <bool> show-artists: true;
+    in property <bool> show-date-added: false;
+    in property <bool> show-disc-headers: false;
+    in property <string> empty-text: "This playlist has no tracks yet.";
+    in property <bool> embedded: false;
+    in property <bool> compact: false;
+    in property <bool> sortable: false;
+    in property <bool> removable: false;
+    in property <string> remove-label: "Remove";
+    in property <SongSort> sort-column: SongSort.none;
+    in property <bool> sort-ascending: true;
+
+    callback play(int);
+    callback toggle-favorite(int);
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+    callback remove(int, string);
+    callback sort-changed(SongSort, bool);
+
+    private property <bool> album-visible: root.show-album && !root.compact && self.width >= 608px;
+    private property <bool> artists-visible: root.show-artists && self.width >= 608px;
+    private property <bool> date-added-visible: root.show-date-added && self.width >= 720px;
+
+    private property <[Song]> filtered-songs:
+        root.query == "" ? [] : SongFilter.project(root.songs, root.query);
+    private property <[Song]> visible-songs:
+        root.query == "" ? root.songs : root.filtered-songs;
+
+    pure function source-index(index: int) -> int {
+        return root.query == "" ? index : SongFilter.source-index(root.filtered-songs, index);
+    }
+
+    pure function row-number(song: Song, index: int) -> int {
+        return song.track.track-number > 0 ? song.track.track-number : index + 1;
+    }
+
+    preferred-height: root.embedded ? content-layout.preferred-height : 0px;
+
+    content-layout := VerticalLayout {
+        width: 100%;
+        height: 100%;
+
+        if !root.embedded: VerticalLayout {
+            SongTableHeader {
+                show-covers: root.show-covers;
+                show-album: root.album-visible;
+                show-artists: root.artists-visible;
+                show-date-added: root.date-added-visible;
+                sortable: root.sortable;
+                sort-column: root.sort-column;
+                sort-ascending: root.sort-ascending;
+                sort-requested(column, ascending) => { root.sort-changed(column, ascending); }
+            }
+
+            body := Rectangle {
+                vertical-stretch: 1;
+                clip: true;
+
+                private property <[Song]> songs <=> root.songs;
+                private property <string> query <=> root.query;
+                changed songs => { song-list.content-y = 0px; }
+                changed query => { song-list.content-y = 0px; }
+
+                song-list := ListView {
+                    width: 100%;
+                    height: 100%;
+
+                    for song[i] in root.visible-songs: SongListRow {
+                        song: song;
+                        source-index: root.source-index(i);
+                        number: root.row-number(song, self.source-index);
+                        alternate: Math.mod(i, 2) == 1;
+                        is-current: song.track.id == root.current-track-id;
+                        is-playing: root.is-playing;
+                        shows-cover: root.show-covers;
+                        shows-album: root.album-visible;
+                        shows-artists: root.artists-visible;
+                        shows-date-added: root.date-added-visible;
+                        shows-disc-header: root.show-disc-headers;
+                        removable: root.removable;
+                        remove-label: root.remove-label;
+                        bottom-inset: i == root.visible-songs.length - 1 ? root.bottom-inset : 0px;
+
+                        play => { root.play(self.source-index); }
+                        toggle-favorite => { root.toggle-favorite(self.source-index); }
+                        open-artist(artist) => { root.open-artist(artist); }
+                        open-album => { root.open-album(self.source-index); }
+                        remove(item_id) => { root.remove(self.source-index, item_id); }
+                    }
+                }
+
+                if root.visible-songs.length == 0: Text {
+                    y: 0;
+                    width: 100%;
+                    height: 96px;
+                    text: root.songs.length == 0 ? root.empty-text : "No tracks match your search.";
+                    font-size: Theme.body-size;
+                    color: Theme.text-tertiary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        if root.embedded: VerticalLayout {
+            SongTableHeader {
+                show-covers: root.show-covers;
+                show-album: root.album-visible;
+                show-artists: root.artists-visible;
+                show-date-added: root.date-added-visible;
+                sortable: root.sortable;
+                sort-column: root.sort-column;
+                sort-ascending: root.sort-ascending;
+                sort-requested(column, ascending) => { root.sort-changed(column, ascending); }
+            }
+
+            if root.visible-songs.length == 0: Text {
+                height: 96px;
+                text: root.songs.length == 0 ? root.empty-text : "No tracks match your search.";
+                font-size: Theme.body-size;
+                color: Theme.text-tertiary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            for song[i] in root.visible-songs: SongListRow {
+                song: song;
+                source-index: root.source-index(i);
+                number: root.row-number(song, self.source-index);
+                alternate: Math.mod(i, 2) == 1;
+                is-current: song.track.id == root.current-track-id;
+                is-playing: root.is-playing;
+                shows-cover: root.show-covers;
+                shows-album: root.album-visible;
+                shows-artists: root.artists-visible;
+                shows-date-added: root.date-added-visible;
+                shows-disc-header: root.show-disc-headers;
+                removable: root.removable;
+                remove-label: root.remove-label;
+
+                play => { root.play(self.source-index); }
+                toggle-favorite => { root.toggle-favorite(self.source-index); }
+                open-artist(artist) => { root.open-artist(artist); }
+                open-album => { root.open-album(self.source-index); }
+                remove(item_id) => { root.remove(self.source-index, item_id); }
+            }
+        }
+    }
+}

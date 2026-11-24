@@ -1,0 +1,54 @@
+id: io.github.szaaamerik.slidal
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.llvm22
+command: slidal
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  - --talk-name=org.freedesktop.secrets
+  - --system-talk-name=org.freedesktop.login1
+modules:
+  - name: slidal
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/llvm22/bin
+      env:
+        CARGO_BUILD_JOBS: '1'
+        CMAKE_BUILD_PARALLEL_LEVEL: '1'
+        CARGO_HOME: /run/build/slidal/.cargo
+        LIBCLANG_PATH: /usr/lib/sdk/llvm22/lib
+      # CMake FetchContent and Cargo fetch dependencies during the build.
+      build-args:
+        - --share=network
+    build-commands:
+      # Reduce peak compiler memory and keep C++ objects small enough to link in CI.
+      - >-
+        cmake -S . -B _build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        -DCMAKE_INSTALL_PREFIX=/app "-DCMAKE_CXX_FLAGS_RELEASE=-O2 -DNDEBUG -g0"
+        -DSLIDAL_UI_COMPILATION_UNITS=8
+      - cmake --build _build -j 1 --verbose
+      - cmake --install _build --component SlidalRuntime
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - .github
+          - .agents
+          - .aws
+          - .codex
+          - .cache
+          - build
+          - build-Release
+          - crates/clipboard_bridge/target
+          - dist
+          - tmp
+          - .flatpak-builder

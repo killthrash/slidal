@@ -1,33 +1,29 @@
 import { Theme } from "../theme.slint";
-import { ArtistRef, Song } from "../models.slint";
-import { Player, ArtistTopTracksView } from "../state.slint";
-import { LinkText } from "../components/link-text.slint";
-import { SongListView } from "../components/song-list-view.slint";
+import { ArtistRef } from "../models/index.slint";
+import { PlaybackContext } from "../enums/index.slint";
+import {
+    Layout,
+    Library,
+    Player,
+    ArtistTopTracksView,
+    Navigation,
+} from "../states/index.slint";
+import { LinkText } from "../components/primitives/link-text.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
 
-export component ArtistTopTracksPage inherits Rectangle {
-    in-out property <[Song]> songs;
-    in property <string> artist-name: "";
-    in property <string> artist-id: "";
-    in property <length> bottom-inset: 100px;
-    in property <bool> is-loading: false;
-    in property <string> load-error: "";
-
-    callback back-to-artist();
-    callback open-artist(ArtistRef);
-    callback open-album(int, string);
-    callback track-favorite-changed(int, bool);
-
-    private property <bool> loaded: !root.is-loading && root.load-error == "";
+export component ArtistTopTracksPage inherits PageSurface {
+    private property <bool> loaded: !ArtistTopTracksView.loading && ArtistTopTracksView.error == "";
 
     VerticalLayout {
         padding-left: Theme.spacing-xl;
         padding-right: Theme.spacing-xl;
         padding-top: Theme.spacing-xl;
-        spacing: 0;
 
         HorizontalLayout {
             alignment: start;
-            spacing: Theme.spacing-md;
+            spacing: Theme.spacing-sm;
             vertical-stretch: 0;
 
             Text {
@@ -39,11 +35,11 @@ export component ArtistTopTracksPage inherits Rectangle {
             }
 
             LinkText {
-                text: root.artist-name;
+                text: ArtistTopTracksView.artist-name;
                 font-size: Theme.title-size;
                 font-weight: Theme.font-weight-bold;
                 text-color: Theme.text-secondary;
-                clicked => { root.back-to-artist(); }
+                clicked => { Navigation.back(); }
             }
         }
 
@@ -52,51 +48,39 @@ export component ArtistTopTracksPage inherits Rectangle {
             vertical-stretch: 0;
         }
 
-        if root.is-loading : Text {
+        if ArtistTopTracksView.loading || ArtistTopTracksView.error != "": LoadState {
             vertical-stretch: 1;
-            text: "Loading tracks…";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+            loading: ArtistTopTracksView.loading;
+            loading-text: "Loading tracks…";
+            error: ArtistTopTracksView.error;
         }
 
-        if !root.is-loading && root.load-error != "" : Text {
+        if root.loaded: SongListView {
             vertical-stretch: 1;
-            text: root.load-error;
-            font-size: Theme.body-size;
-            color: Theme.danger;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if root.loaded : SongListView {
-            vertical-stretch: 1;
-            songs: root.songs;
+            songs: ArtistTopTracksView.songs;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: root.bottom-inset;
-            show-covers: true;
-            show-album: true;
+            bottom-inset: Layout.page-bottom-inset;
             empty-text: "No top tracks.";
 
             play(index) => {
-                Player.play-context(root.songs, index, { kind: "artist", id: ArtistTopTracksView.artist-id, title: ArtistTopTracksView.artist-name });
+                Player.play-context(ArtistTopTracksView.songs, index, {
+                    kind: PlaybackContext.artist,
+                    id: ArtistTopTracksView.artist-id,
+                    title: ArtistTopTracksView.artist-name
+                });
             }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(root.songs[index].track.id, root.songs[index].is-favorite);
+                Library.toggle-track-favorite(ArtistTopTracksView.songs[index].track.id);
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(root.songs[index].track.album-id, root.songs[index].track.album);
+                Navigation.open-album(ArtistTopTracksView.songs[index].track.album-id);
             }
         }
     }

@@ -7,40 +7,46 @@
 #include "core/tidal/favorites.h"
 #include "core/tidal/models.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class AlbumController {
-public:
+class AlbumController
+{
+  public:
     AlbumController(tidal::TidalClient &client, tidal::FavoritesService &favorites,
-                    CoverLoader &covers, slint::ComponentHandle<MainWindow> window);
+                    CoverLoader &covers, slint::ComponentHandle<AppWindow> window);
 
     void open(std::string_view album_id);
+    void clear();
     void set_track_favorite(int track_id, bool favorite);
     void set_album_favorite(const std::string &album_id, bool favorite);
-    void refresh_favorites();
+    void refresh_favorites(tidal::fav_kind kind);
 
-private:
+  private:
     void apply_detail(tidal::AlbumDetail detail, std::uint64_t generation);
-    void load_shelves(std::uint64_t generation, const tidal::Album &album,
-                      const std::vector<tidal::TrackArtist> &artists);
-    void load_more_albums(const std::string &artist_id, std::uint64_t generation, std::string cursor,
-                          std::size_t page,
-                          std::shared_ptr<std::vector<tidal::MediaCard>> accumulated);
-    void apply_more_albums(std::vector<tidal::MediaCard> cards, std::uint64_t generation);
-    std::shared_ptr<slint::VectorModel<MediaCardRef>>
-    build_cards(std::vector<tidal::MediaCard> cards, std::uint64_t generation);
+    void fetch_tracks_page(const std::string &album_id, std::uint64_t generation, std::string cursor,
+                           std::shared_ptr<slint::VectorModel<Song>> model);
+    void load_shelves(const std::string &album_id, std::uint64_t generation);
+    void apply_shelves(const std::string &album_id, const std::string &page_id,
+                       std::vector<tidal::DynamicModule> modules, std::string cursor,
+                       std::uint64_t generation,
+                       std::shared_ptr<slint::VectorModel<DiscographyShelfRef>> shelves);
+    void finish_shelves(std::uint64_t generation);
+    void append_shelf_items(const std::string &album_id, std::string module_id,
+                            std::uint64_t generation,
+                            std::shared_ptr<slint::VectorModel<MediaCardRef>> model,
+                            tidal::DynamicItemsPage page);
 
     tidal::TidalClient &client_;
     tidal::FavoritesService &favorites_;
     CoverLoader &covers_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     std::uint64_t generation_{0};
 };
 

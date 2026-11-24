@@ -1,7 +1,8 @@
 #define DR_FLAC_IMPLEMENTATION
 #include "flac_decoder.h"
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
 FlacDecoder::FlacDecoder(std::shared_ptr<HttpStream> stream)
     : stream_(std::move(stream))

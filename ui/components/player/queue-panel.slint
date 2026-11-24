@@ -1,0 +1,42 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { ArtistRef } from "../../models/index.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { QueuePanelView } from "queue-panel-view.slint";
+
+export component QueuePanel inherits Rectangle {
+    width: Theme.control-sm;
+    height: Theme.control-sm;
+
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+    callback open-playlist(string);
+    callback open-card(MediaKind, string);
+
+    private property <bool> panel-open: panel.is-open;
+
+    trigger := IconButton {
+        compact: true;
+        icon-commands: Icons.queue;
+        label: "Show queue";
+        is-active: panel.is-open;
+        clicked => { panel.show(); }
+    }
+
+    panel := PopupWindow {
+        x: root.width - self.width;
+        y: -self.height - Theme.spacing-sm;
+        width: Theme.popup-width;
+        height: 440px;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+
+        if root.panel-open : QueuePanelView {
+            activated => { panel.close(); }
+            open-artist(artist) => { root.open-artist(artist); }
+            open-album(id) => { root.open-album(id); }
+            open-playlist(id) => { root.open-playlist(id); }
+            open-card(kind, id) => { root.open-card(kind, id); }
+        }
+    }
+}

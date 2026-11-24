@@ -1,0 +1,17 @@
+import { Song } from "../models/index.slint";
+
+export global ArtistTopTracksView {
+    in-out property <string> artist-id;
+    in-out property <string> artist-name;
+    in-out property <[Song]> songs;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        artist-id = "";
+        artist-name = "";
+        songs = [];
+        loading = false;
+        error = "";
+    }
+}

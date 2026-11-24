@@ -1,0 +1,42 @@
+import { Theme } from "../../theme.slint";
+import { ScrollArea } from "../primitives/list-view.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { ArtistView } from "../../states/index.slint";
+
+export component ArtistBioDialogView inherits DialogShell {
+    open: ArtistView.bio-dialog-visible;
+    panel-width: Theme.dialog-wide-width;
+    panel-height: 480px;
+    panel-label: "About " + ArtistView.name;
+    dismissed => { ArtistView.bio-dialog-visible = false; }
+    callback bio-link(string);
+
+    Rectangle {
+        ScrollArea {
+            width: 100%;
+            height: parent.height;
+            content-width: self.width;
+            content-height: bio-layout.preferred-height;
+
+            bio-layout := VerticalLayout {
+                width: parent.width;
+                height: self.preferred-height;
+                padding-left: Theme.spacing-lg;
+                padding-right: Theme.spacing-lg;
+                padding-bottom: Theme.spacing-lg;
+
+                text := StyledText {
+                    text: ArtistView.biography;
+                    default-font-size: Theme.small-size;
+                    default-color: Theme.text-secondary;
+                    link-color: Theme.accent;
+
+                    link-clicked(link) => {
+                        ArtistView.bio-dialog-visible = false;
+                        root.bio-link(link);
+                    }
+                }
+            }
+        }
+    }
+}

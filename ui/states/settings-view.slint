@@ -1,0 +1,20 @@
+import { StreamingQuality, VideoQuality, NormalizationMode } from "../enums/index.slint";
+
+export global SettingsView {
+    in-out property <StreamingQuality> quality: StreamingQuality.hi-res-lossless;
+    callback quality-changed(StreamingQuality);
+    in-out property <VideoQuality> video-quality: VideoQuality.best;
+    callback video-quality-changed(VideoQuality);
+    in-out property <NormalizationMode> normalization-mode: NormalizationMode.album;
+    callback normalization-mode-changed(NormalizationMode);
+    in-out property <float> normalization-target: -16;
+    callback normalization-target-changed(float);
+    in-out property <bool> autoplay: true;
+    callback autoplay-changed(bool);
+    in-out property <bool> hardware-acceleration: true;
+    callback hardware-acceleration-changed(bool);
+    in-out property <bool> launch-at-login: false;
+    in property <bool> launch-at-login-pending: false;
+    in property <bool> launch-at-login-failed: false;
+    callback launch-at-login-changed(bool);
+}

@@ -1,0 +1,12 @@
+import { ModuleLayout } from "../enums/module-layout.slint";
+import { HomeRowRef } from "./home-row-ref.slint";
+import { MediaCardRef } from "./media-card-ref.slint";
+import { Song } from "./song.slint";
+
+export struct HomeModuleRef {
+    title: string = "",
+    layout: ModuleLayout = ModuleLayout.grid,
+    cards: [MediaCardRef] = [],
+    rows: [HomeRowRef] = [],
+    tracks: [Song] = [],
+}

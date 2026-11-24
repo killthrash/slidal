@@ -1,0 +1,29 @@
+import { LibrarySection, MediaKind, NavPage, NavTransition } from "../enums/index.slint";
+import { Song } from "../models/index.slint";
+
+export global Navigation {
+    in-out property <NavPage> page: NavPage.music;
+    in-out property <bool> can-go-back: false;
+    in-out property <bool> can-go-forward: false;
+    in-out property <NavTransition> transition: NavTransition.refresh;
+    in-out property <bool> armed: true;
+    in-out property <int> tick: 0;
+    callback back();
+    callback forward();
+    callback open-album(int);
+    callback open-artist(int);
+    callback open-artist-top-tracks();
+    callback open-playlist(string);
+    callback open-playlist-from-sidebar(string);
+    callback open-card(MediaKind, string);
+    callback open-folder-from-sidebar(string);
+    callback open-video();
+    callback open-library(LibrarySection);
+    callback open-search-results(string);
+    callback open-track-radio(Song);
+    callback open-artist-radio(string, string);
+    callback retry-radio();
+    callback open-album-credits(string, string);
+    callback open-track-credits(int, string);
+    callback playlist-deleted(string);
+}

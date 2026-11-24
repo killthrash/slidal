@@ -1,0 +1,21 @@
+import { Theme } from "../../theme.slint";
+import { SideRail } from "../../states/index.slint";
+import { Clickable } from "../primitives/clickable.slint";
+
+export component SideClickable inherits Clickable {
+    in property <bool> compact: false;
+    in property <bool> rail-enabled: true;
+    in property <string> rail-text: "";
+
+    private property <int> rail-token: 0;
+    private property <bool> rail-hovered: root.compact && root.rail-enabled && root.has-hover;
+
+    changed rail-hovered => {
+        if (root.rail-hovered) {
+            rail-token = SideRail.token + 1;
+            SideRail.show(root.rail-text, root.absolute-position.y + (root.height - Theme.control-sm) / 2);
+        } else {
+            SideRail.hide(rail-token);
+        }
+    }
+}

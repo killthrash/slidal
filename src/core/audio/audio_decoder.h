@@ -2,10 +2,12 @@
 
 #include <cstdint>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class AudioDecoder {
-public:
+class AudioDecoder
+{
+  public:
     virtual ~AudioDecoder() = default;
 
     virtual bool open() = 0;
@@ -17,7 +19,7 @@ public:
     virtual void cancel() {}
     [[nodiscard]] virtual bool failed() const { return false; }
 
-protected:
+  protected:
     AudioDecoder() = default;
     AudioDecoder(const AudioDecoder &) = delete;
     AudioDecoder &operator=(const AudioDecoder &) = delete;

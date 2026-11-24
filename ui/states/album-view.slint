@@ -1,0 +1,47 @@
+import { ArtistRef, DiscographyShelfRef, Song } from "../models/index.slint";
+
+export global AlbumView {
+    in-out property <string> album-id;
+    in-out property <string> share-url;
+    in-out property <string> title;
+    in-out property <string> version;
+    in-out property <string> album-type;
+    in-out property <[ArtistRef]> artists;
+    in-out property <image> cover;
+    in-out property <int> track-count;
+    in-out property <int> duration-seconds;
+    in-out property <int> disc-count: 1;
+    in-out property <string> release-date;
+    in-out property <string> unreleased-label;
+    in-out property <string> copyright;
+    in-out property <string> label;
+    in-out property <bool> is-favorite: false;
+    in-out property <[Song]> songs;
+    in-out property <[DiscographyShelfRef]> shelves;
+    in-out property <bool> shelves-loading: false;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        album-id = "";
+        share-url = "";
+        title = "";
+        version = "";
+        album-type = "";
+        artists = [];
+        cover = @image-url("");
+        track-count = 0;
+        duration-seconds = 0;
+        disc-count = 1;
+        release-date = "";
+        unreleased-label = "";
+        copyright = "";
+        label = "";
+        is-favorite = false;
+        songs = [];
+        shelves = [];
+        shelves-loading = false;
+        loading = false;
+        error = "";
+    }
+}

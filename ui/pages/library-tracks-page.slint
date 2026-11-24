@@ -1,30 +1,29 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { ArtistRef, Song, PlayContext } from "../models.slint";
-import { Player } from "../state.slint";
-import { SearchBar } from "../components/search-bar.slint";
-import { ActionButton } from "../components/action-button.slint";
-import { SongListView } from "../components/song-list-view.slint";
+import { ArtistRef } from "../models/index.slint";
+import { PlaybackContext } from "../enums/index.slint";
+import {
+    Layout,
+    Library,
+    Navigation,
+    Player,
+    LibraryTracksView,
+} from "../states/index.slint";
+import { SearchBar } from "../components/search/search-bar.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { SongListView } from "../components/song-list/song-list-view.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
 
-export component LibraryTracksPage inherits Rectangle {
-    in-out property <[Song]> songs;
-    in property <bool> is-loading: false;
-    in property <string> load-error: "";
-    in property <length> bottom-inset: 100px;
-
-    callback open-artist(ArtistRef);
-    callback open-album(int, string);
-    callback track-favorite-changed(int, bool);
-
+export component LibraryTracksPage inherits PageSurface {
     private property <string> filter-text: "";
-    private property <bool> loaded: !root.is-loading && root.load-error == "";
+    private property <bool> loaded: !LibraryTracksView.loading && LibraryTracksView.error == "";
     private property <bool> compact: root.width < Theme.compact-width-threshold;
 
     VerticalLayout {
         padding-left: Theme.spacing-xl;
         padding-right: Theme.spacing-xl;
         padding-top: Theme.spacing-xl;
-        spacing: 0;
 
         HorizontalLayout {
             spacing: Theme.spacing-md;
@@ -38,7 +37,9 @@ export component LibraryTracksPage inherits Rectangle {
                 vertical-alignment: center;
             }
 
-            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
 
             SearchBar {
                 width: 224px;
@@ -48,7 +49,9 @@ export component LibraryTracksPage inherits Rectangle {
             }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle {
+            height: Theme.spacing-md;
+        }
 
         HorizontalLayout {
             spacing: Theme.spacing-xs;
@@ -57,67 +60,63 @@ export component LibraryTracksPage inherits Rectangle {
                 label: "Play";
                 icon-commands: Icons.play;
                 primary: true;
-                is-disabled: root.songs.length == 0;
-                clicked => { Player.play-context(root.songs, 0, { kind: "favorites", id: "", title: "Tracks" }); }
+                is-disabled: LibraryTracksView.songs.length == 0;
+                clicked => { Player.play-context(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
             }
 
             ActionButton {
                 label: "Shuffle";
                 icon-commands: Icons.shuffle;
-                is-disabled: root.songs.length == 0;
-                clicked => { Player.play-context-shuffled(root.songs, 0, { kind: "favorites", id: "", title: "Tracks" }); }
+                is-disabled: LibraryTracksView.songs.length == 0;
+                clicked => { Player.play-context-shuffled(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
             }
 
-            Rectangle { horizontal-stretch: 1; }
+            Rectangle {
+                horizontal-stretch: 1;
+            }
         }
 
-        Rectangle { height: Theme.spacing-md; }
+        Rectangle {
+            height: Theme.spacing-md;
+        }
 
-        if root.is-loading : Text {
+        if LibraryTracksView.loading || LibraryTracksView.error != "": LoadState {
             height: 96px;
-            text: "Loading tracks…";
-            font-size: Theme.body-size;
-            color: Theme.text-tertiary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+            loading: LibraryTracksView.loading;
+            loading-text: "Loading tracks…";
+            error: LibraryTracksView.error;
         }
 
-        if !root.is-loading && root.load-error != "" : Text {
-            height: 96px;
-            text: root.load-error;
-            font-size: Theme.body-size;
-            color: Theme.danger;
-            wrap: word-wrap;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        if root.loaded : SongListView {
+        if root.loaded: SongListView {
             vertical-stretch: 1;
-            songs: root.songs;
+            songs: LibraryTracksView.songs;
             query: root.filter-text;
             compact: root.compact;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            bottom-inset: root.bottom-inset;
-            show-covers: true;
-            show-album: true;
+            bottom-inset: Layout.page-bottom-inset;
+            show-date-added: true;
             empty-text: "No tracks saved yet.";
+            sortable: LibraryTracksView.complete;
+            sort-column: LibraryTracksView.sort-column;
+            sort-ascending: LibraryTracksView.sort-ascending;
 
-            play(index) => { Player.play-context(root.songs, index, { kind: "favorites", id: "", title: "Tracks" }); }
+            sort-changed(column, ascending) => {
+                LibraryTracksView.sort-tracks(column, ascending);
+            }
+
+            play(index) => { Player.play-context(LibraryTracksView.songs, index, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
 
             toggle-favorite(index) => {
-                root.track-favorite-changed(root.songs[index].track.id, root.songs[index].is-favorite);
+                Library.toggle-track-favorite(LibraryTracksView.songs[index].track.id);
             }
 
             open-artist(artist) => {
-                root.open-artist(artist);
+                Navigation.open-artist(artist.id);
             }
 
             open-album(index) => {
-                root.open-album(root.songs[index].track.album-id, root.songs[index].track.album);
+                Navigation.open-album(LibraryTracksView.songs[index].track.album-id);
             }
         }
     }

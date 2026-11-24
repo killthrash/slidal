@@ -1,0 +1,112 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { SongSort } from "../../enums/index.slint";
+import { SongColumns } from "song-columns.slint";
+import { SongHeaderCell } from "song-header-cell.slint";
+
+export component SongTableHeader inherits Rectangle {
+    in property <bool> show-covers: true;
+    in property <bool> show-album: true;
+    in property <bool> show-artists: true;
+    in property <bool> show-date-added: false;
+    in property <bool> sortable: false;
+    in property <SongSort> sort-column: SongSort.none;
+    in property <bool> sort-ascending: true;
+
+    callback sort-requested(SongSort, bool);
+
+    public function request-sort(column: SongSort) {
+        if (!root.sortable) {
+            return;
+        }
+        if (column == SongSort.none) {
+            if (root.sort-column != SongSort.none) {
+                root.sort-requested(column, true);
+            }
+        } else {
+            root.sort-requested(column, column == root.sort-column ? !root.sort-ascending : true);
+        }
+    }
+
+    height: SongColumns.header-height;
+
+    HorizontalLayout {
+        padding-left: SongColumns.padding-left;
+        padding-right: SongColumns.padding-right;
+        spacing: SongColumns.spacing;
+
+        SongHeaderCell {
+            width: SongColumns.number;
+            text: "#";
+            centered: true;
+            sortable: root.sortable;
+            clicked => { root.request-sort(SongSort.none); }
+        }
+
+        if root.show-covers: Rectangle {
+            width: SongColumns.cover;
+            accessible-role: none;
+        }
+
+        SongHeaderCell {
+            horizontal-stretch: SongColumns.title-stretch;
+            preferred-width: 0px;
+            min-width: 0px;
+            text: "Title";
+            sortable: root.sortable;
+            active: root.sort-column == SongSort.title;
+            ascending: root.sort-ascending;
+            clicked => { root.request-sort(SongSort.title); }
+        }
+
+        if root.show-artists: SongHeaderCell {
+            horizontal-stretch: SongColumns.artist-stretch;
+            preferred-width: 0px;
+            min-width: 0px;
+            text: "Artist";
+            sortable: root.sortable;
+            active: root.sort-column == SongSort.artist;
+            ascending: root.sort-ascending;
+            clicked => { root.request-sort(SongSort.artist); }
+        }
+
+        if root.show-album: SongHeaderCell {
+            horizontal-stretch: SongColumns.album-stretch;
+            preferred-width: 0px;
+            min-width: 0px;
+            text: "Album";
+            sortable: root.sortable;
+            active: root.sort-column == SongSort.album;
+            ascending: root.sort-ascending;
+            clicked => { root.request-sort(SongSort.album); }
+        }
+
+        if root.show-date-added: SongHeaderCell {
+            width: SongColumns.date-added;
+            text: "Date added";
+            sortable: root.sortable;
+            active: root.sort-column == SongSort.date-added;
+            ascending: root.sort-ascending;
+            clicked => { root.request-sort(SongSort.date-added); }
+        }
+
+        SongHeaderCell {
+            width: SongColumns.duration;
+            icon-commands: Icons.clock;
+            right-aligned: true;
+            announce-label: "Duration";
+            sortable: root.sortable;
+            active: root.sort-column == SongSort.duration;
+            ascending: root.sort-ascending;
+            clicked => { root.request-sort(SongSort.duration); }
+        }
+
+        Rectangle {
+            width: SongColumns.favorite;
+        }
+
+        Rectangle {
+            width: SongColumns.more;
+        }
+    }
+}

@@ -1,0 +1,75 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+
+export component HistoryRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> is-active: false;
+
+    callback activated;
+    callback delete-activated;
+
+    height: Theme.control-md;
+    border-radius: Theme.radius-s;
+    background: root.is-active
+        ? Theme.selected-bg
+        : touch.has-hover ? Theme.hover-bg : transparent;
+
+    accessible-role: button;
+    accessible-label: root.text;
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.activated(); }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        Path {
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            viewbox-width: 16;
+            viewbox-height: 16;
+            commands: Icons.clock;
+            fill: root.is-active ? Theme.text-primary : Theme.text-tertiary;
+            accessible-role: none;
+        }
+
+        Text {
+            text: root.text;
+            font-size: Theme.body-size;
+            color: root.is-active ? Theme.text-primary : Theme.text-secondary;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+
+        delete := Rectangle {
+            width: Theme.icon-sm + Theme.spacing-xs;
+            height: Theme.icon-sm + Theme.spacing-xs;
+            accessible-role: button;
+            accessible-label: "Remove recent search";
+
+            delete-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.delete-activated(); }
+            }
+
+            Path {
+                width: Theme.icon-sm;
+                height: Theme.icon-sm;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                viewbox-width: 16;
+                viewbox-height: 16;
+                commands: Icons.window-close;
+                fill: delete-touch.has-hover ? Theme.text-primary : Theme.text-tertiary;
+                accessible-role: none;
+            }
+        }
+    }
+}

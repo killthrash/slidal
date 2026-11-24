@@ -1,0 +1,20 @@
+import { Song } from "../models/index.slint";
+import { SongSort } from "../enums/index.slint";
+
+export global LibraryTracksView {
+    in-out property <[Song]> songs;
+    in-out property <bool> loading: false;
+    in-out property <bool> complete: false;
+    in-out property <string> error;
+    in-out property <SongSort> sort-column: SongSort.none;
+    in-out property <bool> sort-ascending: true;
+
+    callback sort-tracks(SongSort, bool);
+
+    public function clear() {
+        songs = [];
+        loading = false;
+        complete = false;
+        error = "";
+    }
+}

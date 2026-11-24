@@ -1,0 +1,65 @@
+import { Theme } from "../../theme.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { DialogBody } from "./dialog-body.slint";
+import { DialogFooter } from "./dialog-footer.slint";
+import { JoinPlaylistDialog } from "../../states/index.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+import { InputField } from "../primitives/input-field.slint";
+
+export component JoinPlaylistDialogView inherits DialogShell {
+    open: JoinPlaylistDialog.visible;
+    focus-target => { code-field.focus-input(); }
+    busy: JoinPlaylistDialog.busy;
+    panel-label: "Join a playlist";
+    panel-subtitle: "Paste the invite link you received.";
+    panel-closable: false;
+    dismissed => { JoinPlaylistDialog.visible = false; }
+
+    VerticalLayout {
+        DialogBody {
+            VerticalLayout {
+                padding-left: Theme.spacing-lg;
+                padding-right: Theme.spacing-lg;
+                padding-bottom: Theme.spacing-md;
+                spacing: Theme.spacing-md;
+
+                code-field := InputField {
+
+                    placeholder: "Invite link";
+                    text <=> JoinPlaylistDialog.code;
+                    enabled: !JoinPlaylistDialog.busy;
+                    label: "Invite link";
+                    accepted => {
+                        if (!JoinPlaylistDialog.busy) {
+                            JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+                        }
+                    }
+                }
+
+                if JoinPlaylistDialog.error != "" : Text {
+                    text: JoinPlaylistDialog.error;
+                    font-size: Theme.small-size;
+                    color: Theme.danger;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        DialogFooter {
+            ActionButton {
+                label: "Cancel";
+                is-disabled: JoinPlaylistDialog.busy;
+                clicked => { root.request-dismiss(); }
+            }
+
+            ActionButton {
+                label: JoinPlaylistDialog.busy ? "Joining…" : "Join";
+                primary: true;
+                is-disabled: JoinPlaylistDialog.busy || JoinPlaylistDialog.code == "";
+                clicked => {
+                    JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
+                }
+            }
+        }
+    }
+}

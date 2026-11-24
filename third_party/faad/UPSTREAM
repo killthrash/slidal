@@ -1,0 +1,3 @@
+https://github.com/FreewareAdvancedAudio/faac
+commit 24e1057c039e9d5e58b5114bda374f7e2c2d4ec9
+LGPL-2.1-or-later; decoder only (libfaad + common fft/sbr/sfb tables)

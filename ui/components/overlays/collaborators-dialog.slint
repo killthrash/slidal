@@ -1,0 +1,90 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "../../theme.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { DialogFooter } from "./dialog-footer.slint";
+import { InviteDialog, CollaboratorsDialog, PlaylistView } from "../../states/index.slint";
+import { ActionButton } from "../primitives/action-button.slint";
+import { CollaboratorAvatar } from "../media/collaborator-avatar.slint";
+
+export component CollaboratorsDialogView inherits DialogShell {
+    open: CollaboratorsDialog.visible;
+    panel-label: "Collaborators";
+    panel-subtitle: PlaylistView.title;
+    dismissed => { CollaboratorsDialog.visible = false; }
+
+    VerticalLayout {
+        VerticalLayout {
+            padding-left: Theme.spacing-lg;
+            padding-right: Theme.spacing-lg;
+            padding-bottom: Theme.spacing-lg;
+            spacing: Theme.spacing-md;
+            vertical-stretch: 1;
+
+            ListView {
+                preferred-height: Math.min(PlaylistView.collaborators.length * Theme.control-xl, 320px);
+                min-height: Theme.control-xl;
+                vertical-stretch: 1;
+                vertical-scrollbar-policy: as-needed;
+                horizontal-scrollbar-policy: always-off;
+
+                for person in PlaylistView.collaborators : Rectangle {
+                    height: Theme.control-xl;
+                    accessible-role: list-item;
+                    accessible-label: person.name
+                        + (person.is-owner ? ", owner" : "")
+                        + (person.is-you ? ", you" : "");
+
+                    HorizontalLayout {
+                        padding-left: Theme.spacing-sm;
+                        padding-right: Theme.spacing-md;
+                        spacing: Theme.spacing-sm;
+                        cross-axis-alignment: center;
+
+                        CollaboratorAvatar {
+                            initials: person.initials;
+                            avatar-size: Theme.cover-sm;
+                        }
+
+                        Text {
+                            text: person.name;
+                            font-size: Theme.body-size;
+                            color: Theme.text-primary;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+
+                        if person.is-owner && !person.is-you : Text {
+                            text: "Owner";
+                            font-size: Theme.small-size;
+                            color: Theme.text-tertiary;
+                        }
+
+                        if person.is-you : Text {
+                            text: "You";
+                            font-size: Theme.small-size;
+                            color: Theme.text-tertiary;
+                        }
+                    }
+                }
+            }
+
+            if PlaylistView.collaborators.length <= 1 : Text {
+                text: "No one else has joined yet.";
+                font-size: Theme.body-size;
+                color: Theme.text-tertiary;
+                horizontal-alignment: left;
+            }
+        }
+
+        if PlaylistView.is-owned : DialogFooter {
+            ActionButton {
+                label: "Invite people";
+                primary: true;
+                clicked => {
+                    CollaboratorsDialog.visible = false;
+                    InviteDialog.open();
+                }
+            }
+        }
+    }
+}

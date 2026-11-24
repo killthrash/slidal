@@ -5,17 +5,26 @@
 #include <cpr/cpr.h>
 
 #include <algorithm>
+#include <charconv>
+#include <chrono>
+#include <cstddef>
 #include <cstring>
-#include <stdexcept>
+#include <string_view>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-namespace {
+using namespace std::chrono_literals;
+
+namespace
+{
 
 constexpr std::uint64_t k_chunk_bytes = 1024 * 1024;
-constexpr std::uint64_t k_window_bytes = 16ull * 1024 * 1024;
+// ponytail: fixed 8 MiB look-ahead; raise if long-range scrubs feel network-bound.
+constexpr std::uint64_t k_read_ahead_bytes = 8ull * 1024 * 1024;
 constexpr std::uint64_t k_retain_bytes = 1024 * 1024;
-constexpr int k_max_fetch_attempts = 5;
+constexpr int k_max_fetch_attempts = 3;
+constexpr auto k_read_wait = 500ms;
 constexpr std::string_view k_range_user_agent = "TIDAL_NATIVE_PLAYER/WIN/3.1.4.221";
 
 void advance_counter(std::array<unsigned char, 16> &counter, std::uint64_t blocks)
@@ -35,22 +44,75 @@ std::uint64_t total_from_content_range(const std::string &value)
     const std::size_t slash = value.rfind('/');
     if (slash == std::string::npos)
         return 0;
-    const std::string tail = value.substr(slash + 1);
+    const std::string_view tail = std::string_view{value}.substr(slash + 1);
     if (tail == "*")
         return 0;
-    try {
-        return std::stoull(tail);
-    } catch (const std::exception &) {
+    std::uint64_t total = 0;
+    const auto result = std::from_chars(tail.data(), tail.data() + tail.size(), total);
+    if (result.ec != std::errc{} || result.ptr != tail.data() + tail.size())
         return 0;
-    }
+    return total;
 }
 
 } // namespace
 
+struct HttpStream::Decryptor {
+    explicit Decryptor(const std::array<unsigned char, 16> &key)
+    {
+        if (psa_crypto_init() != PSA_SUCCESS)
+            return;
+        psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
+        psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DECRYPT);
+        psa_set_key_algorithm(&attributes, PSA_ALG_CTR);
+        psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
+        psa_set_key_bits(&attributes, 128);
+        if (psa_import_key(&attributes, key.data(), key.size(), &key_id_) == PSA_SUCCESS)
+            ready_ = true;
+    }
+
+    ~Decryptor()
+    {
+        if (ready_)
+            psa_destroy_key(key_id_);
+    }
+
+    Decryptor(const Decryptor &) = delete;
+    Decryptor &operator=(const Decryptor &) = delete;
+
+    bool decrypt(std::uint64_t offset, const unsigned char *cipher, std::size_t bytes,
+                 const std::array<unsigned char, 16> &iv,
+                 std::vector<unsigned char> &plain) const
+    {
+        if (!ready_)
+            return false;
+
+        std::array<unsigned char, 16> counter = iv;
+        advance_counter(counter, offset / 16);
+
+        plain.resize(bytes);
+        psa_cipher_operation_t operation = PSA_CIPHER_OPERATION_INIT;
+        std::size_t written = 0;
+        if (psa_cipher_decrypt_setup(&operation, key_id_, PSA_ALG_CTR) != PSA_SUCCESS || psa_cipher_set_iv(&operation, counter.data(), counter.size()) != PSA_SUCCESS || psa_cipher_update(&operation, cipher, bytes, plain.data(), plain.size(), &written) != PSA_SUCCESS) {
+            psa_cipher_abort(&operation);
+            plain.clear();
+            return false;
+        }
+        psa_cipher_abort(&operation);
+        plain.resize(written);
+        return true;
+    }
+
+  private:
+    mbedtls_svc_key_id_t key_id_{};
+    bool ready_{false};
+};
+
 HttpStream::HttpStream(std::string url, std::array<unsigned char, 16> key,
                        std::array<unsigned char, 16> iv, bool encrypted)
-    : url_(std::move(url)), key_(key), iv_(iv), encrypted_(encrypted)
+    : url_(std::move(url)), iv_(iv), encrypted_(encrypted)
 {
+    if (encrypted_)
+        decryptor_ = std::make_unique<Decryptor>(key);
     thread_ = std::thread([this] { run(); });
 }
 
@@ -67,7 +129,14 @@ void HttpStream::stop()
         std::lock_guard lock(mutex_);
         stopped_ = true;
     }
+    abort_.store(true, std::memory_order_relaxed);
     cv_.notify_all();
+}
+
+std::uint64_t HttpStream::fetched_bytes() const
+{
+    std::lock_guard lock(mutex_);
+    return next_fetch_;
 }
 
 bool HttpStream::failed() const
@@ -90,6 +159,7 @@ void HttpStream::ensure_window(std::uint64_t offset)
 
     const std::uint64_t aligned = encrypted_ ? offset / 16 * 16 : offset;
     buffer_begin_ = aligned;
+    read_frontier_ = aligned;
     buffer_.clear();
     next_fetch_ = aligned;
     fetch_done_ = false;
@@ -102,8 +172,7 @@ std::size_t HttpStream::read_at(std::uint64_t offset, unsigned char *destination
         return 0;
 
     std::unique_lock lock(mutex_);
-    const auto covered = [&](std::uint64_t position, std::size_t count)
-    {
+    const auto covered = [&](std::uint64_t position, std::size_t count) {
         return position >= buffer_begin_ && position + count <= buffer_begin_ + buffer_.size();
     };
 
@@ -118,12 +187,16 @@ std::size_t HttpStream::read_at(std::uint64_t offset, unsigned char *destination
         if (exhausted && offset >= available_end)
             return 0;
         if (exhausted) {
+            if (offset < buffer_begin_)
+                return 0;
             bytes = static_cast<std::size_t>(available_end - offset);
             break;
         }
 
         ensure_window(offset);
-        cv_.wait(lock);
+        read_frontier_ = std::max(read_frontier_, offset);
+        cv_.notify_all();
+        cv_.wait_for(lock, k_read_wait);
     }
 
     const std::size_t start = static_cast<std::size_t>(offset - buffer_begin_);
@@ -143,55 +216,22 @@ void HttpStream::evict_behind()
 {
     const std::uint64_t keep_from =
         read_frontier_ > k_retain_bytes ? read_frontier_ - k_retain_bytes : 0;
-    while (buffer_.size() > k_window_bytes && keep_from > buffer_begin_) {
-        const std::size_t drop = static_cast<std::size_t>(
-            std::min<std::uint64_t>(keep_from - buffer_begin_, buffer_.size()));
-        buffer_.erase(buffer_.begin(), buffer_.begin() + static_cast<long>(drop));
-        buffer_begin_ += drop;
-    }
+    if (keep_from <= buffer_begin_)
+        return;
+    const std::size_t drop = static_cast<std::size_t>(
+        std::min<std::uint64_t>(keep_from - buffer_begin_, buffer_.size()));
+    buffer_.erase(buffer_.begin(), buffer_.begin() + static_cast<std::ptrdiff_t>(drop));
+    buffer_begin_ += drop;
 }
 
-std::vector<unsigned char> HttpStream::decrypt_chunk(std::uint64_t offset, const unsigned char *cipher,
-                                                     std::size_t bytes) const
+bool HttpStream::decrypt_chunk(std::uint64_t offset, const unsigned char *cipher,
+                               std::size_t bytes)
 {
-    std::vector<unsigned char> plain(bytes);
     if (!encrypted_) {
-        std::memcpy(plain.data(), cipher, bytes);
-        return plain;
+        plain_.assign(cipher, cipher + bytes);
+        return true;
     }
-
-    static const bool psa_ready = psa_crypto_init() == PSA_SUCCESS;
-    if (!psa_ready)
-        return {};
-
-    std::array<unsigned char, 16> counter = iv_;
-    advance_counter(counter, offset / 16);
-
-    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
-    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DECRYPT);
-    psa_set_key_algorithm(&attributes, PSA_ALG_CTR);
-    psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
-    psa_set_key_bits(&attributes, 128);
-
-    mbedtls_svc_key_id_t key = 0;
-    if (psa_import_key(&attributes, key_.data(), key_.size(), &key) != PSA_SUCCESS)
-        return {};
-
-    psa_cipher_operation_t operation = PSA_CIPHER_OPERATION_INIT;
-    if (psa_cipher_decrypt_setup(&operation, key, PSA_ALG_CTR) == PSA_SUCCESS
-        && psa_cipher_set_iv(&operation, counter.data(), counter.size()) == PSA_SUCCESS) {
-        std::size_t plain_length = 0;
-        if (psa_cipher_update(&operation, cipher, bytes, plain.data(), plain.size(), &plain_length)
-            == PSA_SUCCESS)
-            plain.resize(plain_length);
-        else
-            plain.clear();
-    } else {
-        plain.clear();
-    }
-    psa_cipher_abort(&operation);
-    psa_destroy_key(key);
-    return plain;
+    return decryptor_ && decryptor_->decrypt(offset, cipher, bytes, iv_, plain_);
 }
 
 void HttpStream::run()
@@ -200,23 +240,23 @@ void HttpStream::run()
     session.SetAcceptEncoding(cpr::AcceptEncoding{{cpr::AcceptEncodingMethods::disabled}});
     session.SetHeader(cpr::Header{{"User-Agent", std::string{k_range_user_agent}}});
     session.SetUrl(cpr::Url{url_});
-    session.SetTimeout(cpr::Timeout{60000});
+    session.SetTimeout(cpr::Timeout{20000});
     session.SetConnectTimeout(cpr::ConnectTimeout{15000});
+    session.SetProgressCallback(cpr::ProgressCallback{
+        [this](cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t, cpr::cpr_pf_arg_t,
+               intptr_t) { return !abort_.load(std::memory_order_relaxed); }});
 
-    std::vector<unsigned char> cipher;
+    const auto can_fetch = [this] {
+        return !fetch_done_ && (total_size_ == 0 || next_fetch_ < total_size_) && next_fetch_ <= read_frontier_ + k_read_ahead_bytes;
+    };
 
     for (;;) {
         std::uint64_t start = 0;
         {
             std::unique_lock lock(mutex_);
-            const auto has_work = [&]
-            { return !fetch_done_ && (total_size_ == 0 || next_fetch_ < total_size_); };
-            cv_.wait(lock, [&]
-                     { return stopped_ || !error_.empty() || has_work(); });
+            cv_.wait(lock, [&] { return stopped_ || !error_.empty() || can_fetch(); });
             if (stopped_ || !error_.empty())
                 return;
-            if (!has_work())
-                continue;
             start = next_fetch_;
         }
 
@@ -226,13 +266,15 @@ void HttpStream::run()
 
         cpr::Response response;
         for (int attempt = 0; attempt < k_max_fetch_attempts; ++attempt) {
+            if (abort_.load(std::memory_order_relaxed))
+                break;
             session.SetHeader(cpr::Header{
                 {"User-Agent", std::string{k_range_user_agent}},
                 {"Range", "bytes=" + std::to_string(start) + "-" + std::to_string(end - 1)}});
             response = session.Get();
             if (response.error.code == cpr::ErrorCode::OK)
                 break;
-            if (attempt + 1 < k_max_fetch_attempts)
+            if (attempt + 1 < k_max_fetch_attempts && !abort_.load(std::memory_order_relaxed))
                 std::this_thread::sleep_for(std::chrono::milliseconds(250 * (attempt + 1)));
         }
 
@@ -270,27 +312,27 @@ void HttpStream::run()
             return;
         }
 
-        cipher.assign(response.text.begin(), response.text.end());
-        if (cipher.empty()) {
+        if (response.text.empty()) {
             std::lock_guard lock(mutex_);
             fetch_done_ = true;
             cv_.notify_all();
             continue;
         }
 
-        std::vector<unsigned char> plain = decrypt_chunk(start, cipher.data(), cipher.size());
-
-        std::lock_guard lock(mutex_);
-        if (stopped_)
-            return;
-        if (plain.empty()) {
+        const auto *cipher = reinterpret_cast<const unsigned char *>(response.text.data());
+        if (!decrypt_chunk(start, cipher, response.text.size())) {
+            std::lock_guard lock(mutex_);
             error_ = "Stream decryption failed";
             cv_.notify_all();
             return;
         }
+
+        std::lock_guard lock(mutex_);
+        if (stopped_)
+            return;
         if (buffer_begin_ + buffer_.size() == start) {
-            buffer_.insert(buffer_.end(), plain.begin(), plain.end());
-            next_fetch_ = start + plain.size();
+            buffer_.insert(buffer_.end(), plain_.begin(), plain_.end());
+            next_fetch_ = start + plain_.size();
         }
         evict_behind();
         if (response.status_code == 206) {

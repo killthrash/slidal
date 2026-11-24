@@ -1,0 +1,27 @@
+import { Theme } from "../../theme.slint";
+import { ScrollArea } from "list-view.slint";
+
+export component ScrollPage inherits Rectangle {
+    in property <length> bottom-inset: 0px;
+
+    ScrollArea {
+        width: 100%;
+        height: 100%;
+
+        page-column := VerticalLayout {
+            width: parent.width;
+            min-width: 0px;
+            min-height: self.preferred-height;
+            padding-left: Theme.spacing-xl;
+            padding-right: Theme.spacing-xl;
+            padding-top: Theme.spacing-xl;
+
+            @children
+
+            Rectangle {
+                height: root.bottom-inset;
+                vertical-stretch: 0;
+            }
+        }
+    }
+}

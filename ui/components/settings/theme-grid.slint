@@ -1,0 +1,43 @@
+import { Theme } from "../../theme.slint";
+import { ThemeKind } from "../../themes/types.slint";
+import { ThemeItem } from "../../models/index.slint";
+import { GridLayout } from "../primitives/grid-layout.slint";
+import { ThemeOption } from "theme-option.slint";
+
+export component ThemeGrid inherits Rectangle {
+    in property <[ThemeItem]> items;
+    in property <length> cell-width: Theme.theme-card-width;
+    in property <length> cell-spacing: Theme.spacing-md;
+    in property <length> row-spacing: Theme.spacing-md;
+    in property <int> max-columns: 99;
+
+    callback chosen(ThemeKind);
+
+    private property <int> columns:
+        GridLayout.compute-columns(self.width, root.cell-width, root.cell-spacing,
+                                   root.max-columns);
+    private property <int> rows: GridLayout.row-count(root.items.length, root.columns);
+
+    width: 100%;
+    height: layout.preferred-height;
+
+    layout := VerticalLayout {
+        width: 100%;
+        spacing: root.row-spacing;
+
+        for r in root.rows: HorizontalLayout {
+            alignment: start;
+            spacing: root.cell-spacing;
+
+            for k in GridLayout.cols-at-row(root.items.length, root.columns, r): ThemeOption {
+                width: root.cell-width;
+                title: root.items[r * root.columns + k].title;
+                description: root.items[r * root.columns + k].description;
+                preview: root.items[r * root.columns + k].preview;
+                kind: root.items[r * root.columns + k].kind;
+                selected: Theme.kind == root.items[r * root.columns + k].kind;
+                chosen => { root.chosen(root.items[r * root.columns + k].kind); }
+            }
+        }
+    }
+}

@@ -2,7 +2,8 @@
 
 #include <utility>
 
-namespace slidal {
+namespace slidal
+{
 
 CoverLoader::CoverLoader(Dispatcher dispatch, unsigned workers)
     : store_(std::move(dispatch), workers)
@@ -33,6 +34,12 @@ void CoverLoader::when_ready(std::string url, std::function<void(slint::Image)> 
         return;
 
     store_.request(url, [this, url](std::string path) { on_ready(url, std::move(path)); });
+}
+
+void CoverLoader::when_path_ready(std::string url, std::function<void(std::string)> callback)
+{
+    if (!url.empty())
+        store_.request(std::move(url), std::move(callback));
 }
 
 void CoverLoader::on_ready(std::string url, std::string path)

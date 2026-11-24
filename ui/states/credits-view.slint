@@ -1,0 +1,26 @@
+export struct CreditPerson {
+    artist-id: string,
+    name: string,
+}
+
+export struct CreditRole {
+    title: string,
+    people: [CreditPerson],
+}
+
+export struct CreditSection {
+    title: string,
+    disc: int,
+    number: int,
+    roles: [CreditRole],
+    incomplete: bool,
+}
+
+export global CreditsView {
+    in-out property <string> title;
+    in-out property <bool> is-album;
+    in-out property <bool> loading;
+    in-out property <string> error;
+    in-out property <[CreditSection]> sections;
+    callback retry();
+}

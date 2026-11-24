@@ -1,0 +1,1000 @@
+#include "app-window-controller.h"
+
+#include "controllers/song_rows.h"
+#include "controllers/ui_dispatch.h"
+#include "core/clipboard.h"
+#include "core/tidal/auth.h"
+#include "core/tidal/config.h"
+#include "core/tidal/json.h"
+#include "core/tidal/url_policy.h"
+#include "core/webview_runtime.h"
+
+#include <ada.h>
+#include <saucer/smartview.hpp>
+#include <saucer/window.hpp>
+
+#include <coco/stray/stray.hpp>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <dwmapi.h>
+#endif
+
+#include <charconv>
+#include <functional>
+#include <future>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <utility>
+
+namespace slidal
+{
+
+namespace
+{
+
+std::optional<int> parse_track_id(const std::string &id)
+{
+    int value = 0;
+    const auto result = std::from_chars(id.data(), id.data() + id.size(), value);
+    if (result.ec != std::errc{} || result.ptr != id.data() + id.size())
+        return std::nullopt;
+    return value;
+}
+
+class LoginService
+{
+  public:
+    static LoginService &instance()
+    {
+        static LoginService service;
+        return service;
+    }
+
+    void open(std::string url, std::shared_ptr<tidal::Session> session, std::function<void(bool, std::string)> done)
+    {
+        if (!start()) {
+            done(false, start_error_);
+            return;
+        }
+
+        app_->post(
+            [this, url = std::move(url), session = std::move(session), done = std::move(done)] {
+                auto window = saucer::window::create(app_);
+                if (!window) {
+                    done(false, {});
+                    return;
+                }
+                (*window)->set_title("Login");
+
+                auto webview = saucer::smartview::create({.window = *window});
+                if (!webview) {
+                    done(false, webview.error().message());
+                    return;
+                }
+                webview->on<saucer::webview::event::navigate>(
+                    [this, session, done](const saucer::navigation &navigation) -> saucer::policy {
+                        const std::string target = navigation.url().string();
+                        auto redirect = ada::parse<ada::url_aggregator>(tidal::config::redirect_uri);
+                        auto parsed = ada::parse<ada::url_aggregator>(target);
+                        if (!redirect || !parsed || !tidal::same_origin_path(*redirect, *parsed))
+                            return saucer::policy::allow;
+
+                        if (auto code = tidal::extract_code(target))
+                            session->code = std::move(*code);
+
+                        done(!session->code.empty(), {});
+                        close();
+                        return saucer::policy::block;
+                    });
+
+                (*window)->on<saucer::window::event::closed>(
+                    [this, session, done] {
+                        if (session->code.empty())
+                            done(false, {});
+                        close();
+                    });
+
+                window_ = std::move(*window);
+                webview_.emplace(std::move(*webview));
+
+                webview_->set_url(url);
+                window_->show();
+            });
+    }
+
+  private:
+    LoginService() = default;
+
+    ~LoginService()
+    {
+        if (!app_)
+            return;
+
+        // saucer windows must be torn down on their own loop, which then has to
+        // be stopped and joined before this object can die.
+        webview_.reset();
+        window_.reset();
+        app_->quit();
+
+        if (thread_.joinable())
+            thread_.join();
+    }
+
+    bool start()
+    {
+        if (app_)
+            return true;
+        if (start_failed_)
+            return false;
+
+        std::promise<bool> ready;
+        auto signal = ready.get_future();
+
+        thread_ = std::thread(
+            [this, &ready] {
+                auto app = saucer::application::create({.id = "slidal-login",
+                                                        .quit_on_last_window_closed = false});
+                if (!app) {
+                    start_error_ = app.error().message();
+                    ready.set_value(false);
+                    return;
+                }
+                app_ = std::addressof(*app);
+                ready.set_value(true);
+                app_->run([](saucer::application *) -> coco::stray { co_return; });
+            });
+
+        if (signal.get() == false) {
+            start_failed_ = true;
+            thread_.join();
+            return false;
+        }
+        return true;
+    }
+
+    void close()
+    {
+        app_->post(
+            [this] {
+                webview_.reset();
+                window_.reset();
+            });
+    }
+
+    saucer::application *app_{};
+    std::thread thread_;
+    std::shared_ptr<saucer::window> window_;
+    std::optional<saucer::smartview> webview_;
+    bool start_failed_{false};
+    std::string start_error_;
+};
+
+bool window_position_visible(int x, int y, int width, int height)
+{
+#ifdef _WIN32
+    const RECT rect{x, y, x + width, y + height};
+    return MonitorFromRect(&rect, MONITOR_DEFAULTTONULL) != nullptr;
+#else
+    return true;
+#endif
+}
+
+} // namespace
+
+void AppWindowController::apply_window_chrome()
+{
+#ifdef _WIN32
+    dispatch_to_ui(
+        [this] {
+            const HWND hwnd = window_->window().win32_hwnd();
+            if (!hwnd)
+                return;
+            const DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUND;
+            window_->set_rounded_corners(SUCCEEDED(DwmSetWindowAttribute(
+                hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference))));
+        });
+#endif
+}
+
+void AppWindowController::activate_window()
+{
+    window_->show();
+    window_->window().set_minimized(false);
+#ifdef _WIN32
+    single_instance::raise_native_window(window_->window().win32_hwnd());
+#endif
+}
+
+void AppWindowController::restore_window_geometry()
+{
+    const Settings &settings = settings_store_.get();
+    if (!settings.window_geometry_valid())
+        return;
+
+    const int x = settings.window_x;
+    const int y = settings.window_y;
+    const int width = settings.window_width;
+    const int height = settings.window_height;
+
+    auto &win = window_->window();
+    win.set_size(slint::PhysicalSize({static_cast<std::uint32_t>(width), static_cast<std::uint32_t>(height)}));
+    if (window_position_visible(x, y, width, height))
+        win.set_position(slint::PhysicalPosition({x, y}));
+    win.set_maximized(settings.window_maximized);
+}
+
+void AppWindowController::save_window_geometry()
+{
+    const slint::Window &win = window_->window();
+    if (win.is_minimized())
+        return;
+
+    if (win.is_maximized()) {
+        settings_store_.set_window_maximized(true);
+        return;
+    }
+
+    const slint::PhysicalSize size = win.size();
+    const slint::PhysicalPosition position = win.position();
+    settings_store_.set_window_geometry(position.x, position.y,
+                                        static_cast<int>(size.width), static_cast<int>(size.height));
+}
+
+AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> window,
+                                         std::vector<std::string> launch_args, SettingsStore settings)
+    : instance_guard_(std::move(launch_args),
+                      [this](std::vector<std::string> args) {
+                          dispatch_to_ui([this, args = std::move(args)] { activate_window(); });
+                      }),
+      window_(std::move(window)),
+      tokens_(),
+      settings_store_(std::move(settings)),
+      client_(tokens_, dispatch_to_ui),
+      favorites_(client_),
+      covers_(dispatch_to_ui),
+      collator_(std::make_shared<TextCollator>("en-US")),
+      library_(client_, favorites_, covers_, collator_, window_),
+      library_pages_(client_, favorites_, library_, covers_, collator_, window_),
+      playlists_(client_, window_, library_, library_pages_, covers_),
+      albums_(client_, favorites_, covers_, window_),
+      artists_(client_, favorites_, covers_, window_),
+      search_(client_, favorites_, covers_, recent_store_, window_),
+      player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
+      radio_(client_, favorites_, covers_, window_),
+      credits_(client_, window_),
+      lyrics_(client_, window_),
+      mixes_(client_, covers_),
+      home_(client_, covers_, window_, "HOME_STATIC", NavPage::Music),
+      explore_(client_, covers_, window_, "HOME_FREE", NavPage::Music),
+      uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Music),
+      settings_(settings_store_, player_, window_)
+{
+    apply_window_chrome();
+    restore_window_geometry();
+    window_->on_minimize_requested([this] {
+        auto &window = window_->window();
+#ifdef __linux__
+        // Wayland does not report dock restores, so clear Slint's cached minimize state.
+        if (window.wayland_surface())
+            window.set_minimized(false);
+#endif
+        window.set_minimized(true);
+    });
+    window_->window().on_close_requested(
+        [this] {
+            save_window_geometry();
+            slint::quit_event_loop();
+            return slint::CloseRequestResponse::HideWindow;
+        });
+    player_.set_position_sink([this](std::int64_t position) { lyrics_.set_position(position); });
+    player_.set_track_sink([this](int track_id) { lyrics_.on_track_changed(track_id); });
+    player_.set_video_page_sink(
+        [this](const std::string &id) { open_entry({NavEntry::Video, id}, true); });
+
+    tokens_.set_on_keychain_error(
+        [this](std::string message) {
+            dispatch_to_ui([this, message = std::move(message)] {
+                window_->global<Notifier>().invoke_show(
+                    slint::SharedString{message});
+            });
+        });
+
+    window_->on_open_login([this]() { sign_in(); });
+    window_->on_open_profile([this]() { open_profile(); });
+    window_->on_logout([this]() { sign_out(); });
+    window_->global<LinkClipboard>().on_write([this](const slint::SharedString &url) {
+#if WIN32
+        return copy_text_to_clipboard(window_->window().win32_hwnd(), url);
+#elif defined(__linux__)
+        return copy_text_to_clipboard(nullptr, url);
+#else
+        return false;
+#endif
+    });
+    window_->on_activate_section([this](SidebarSection section) {
+        switch (section) {
+        case SidebarSection::Music:
+            open_entry({NavEntry::Music, {}, window_->global<MusicView>().get_tab()}, true);
+            break;
+        case SidebarSection::Settings:
+            open_entry({NavEntry::Settings}, true);
+            break;
+        }
+    });
+    window_->on_music_tab_selected([this](MusicTab tab) {
+        open_entry({NavEntry::Music, {}, tab}, true);
+    });
+    auto &nav = window_->global<Navigation>();
+    nav.on_open_album([this](int album_id) {
+        open_entry({NavEntry::Album, std::to_string(album_id)}, true);
+    });
+    nav.on_open_artist([this](int artist_id) {
+        open_entry({NavEntry::Artist, std::to_string(artist_id)}, true);
+    });
+    nav.on_open_artist_top_tracks([this] {
+        open_entry({NavEntry::ArtistTopTracks, std::string{window_->global<ArtistView>().get_artist_id()}}, true);
+    });
+    nav.on_open_track_radio([this](const Song &song) {
+        if (const std::string param = radio_.track_radio_param(song); !param.empty())
+            open_entry({NavEntry::Radio, param}, true);
+    });
+    nav.on_open_artist_radio([this](const slint::SharedString &artist_id,
+                                    const slint::SharedString &) {
+        if (const std::string param = radio_.artist_radio_param(artist_id); !param.empty())
+            open_entry({NavEntry::Radio, param}, true);
+    });
+    nav.on_retry_radio([this] { radio_.retry(); });
+    nav.on_open_album_credits([this](const slint::SharedString &id, const slint::SharedString &title) {
+        if (!id.empty())
+            open_entry({.kind = NavEntry::AlbumCredits, .str_param = std::string{id}, .title = std::string{title}}, true);
+    });
+    nav.on_open_track_credits([this](int id, const slint::SharedString &title) {
+        if (id > 0)
+            open_entry({.kind = NavEntry::TrackCredits, .str_param = std::to_string(id), .title = std::string{title}}, true);
+    });
+    window_->global<CreditsView>().on_retry([this] { credits_.retry(); });
+    nav.on_open_card([this](MediaKind kind, const slint::SharedString &id) {
+        switch (kind) {
+        case MediaKind::Album:
+            open_entry({NavEntry::Album, std::string{id}}, true);
+            break;
+        case MediaKind::Artist:
+            open_entry({NavEntry::Artist, std::string{id}}, true);
+            break;
+        case MediaKind::Playlist:
+            open_entry({NavEntry::Playlist, std::string{id}}, true);
+            break;
+        case MediaKind::Folder:
+            open_entry({NavEntry::Folder, std::string{id}}, true);
+            break;
+        case MediaKind::Mix:
+            open_entry({NavEntry::Radio, "m:" + std::string{id}}, true);
+            break;
+        case MediaKind::Video:
+            play_video_and_open(std::string{id});
+            break;
+        case MediaKind::Track:
+        case MediaKind::None:
+            break;
+        }
+    });
+    nav.on_open_search_results(
+        [this](const slint::SharedString &query) {
+            open_entry({NavEntry::Search, std::string{query}}, true);
+        });
+    nav.on_open_library([this](LibrarySection section) {
+        open_entry({NavEntry::LibraryCollection, {}, MusicTab::Home, section}, true);
+    });
+    nav.on_open_playlist([this](const slint::SharedString &id) {
+        open_entry({NavEntry::Playlist, std::string{id}}, true);
+    });
+    nav.on_open_playlist_from_sidebar([this](const slint::SharedString &id) {
+        open_entry({NavEntry::Playlist, std::string{id}}, true, NavTransition::Refresh);
+    });
+    nav.on_open_folder_from_sidebar([this](const slint::SharedString &id) {
+        open_entry({NavEntry::Folder, std::string{id}}, true, NavTransition::Refresh);
+    });
+    nav.on_playlist_deleted([this](const slint::SharedString &id) { forget_playlist(id); });
+    nav.on_open_video([this] { open_entry({NavEntry::Video, player_.current_video_id()}, true); });
+    window_->on_reload_playlist(
+        [this] {
+            const auto playlist_id = window_->global<PlaylistView>().get_playlist_id();
+            if (!playlist_id.empty())
+                library_.select(playlist_id);
+        });
+    window_->on_open_bio_link(
+        [this](const slint::SharedString &url) {
+            std::string_view link{url};
+            constexpr std::string_view scheme = "slidal://";
+            if (!link.starts_with(scheme))
+                return;
+            link.remove_prefix(scheme.size());
+            const std::size_t slash = link.find('/');
+            if (slash == std::string_view::npos)
+                return;
+            const std::string_view kind = link.substr(0, slash);
+            const std::string_view id = link.substr(slash + 1);
+            if (id.empty())
+                return;
+            if (kind == "artistId")
+                open_entry({NavEntry::Artist, std::string{id}}, true);
+            else if (kind == "albumId")
+                open_entry({NavEntry::Album, std::string{id}}, true);
+        });
+    window_->on_search_requested(
+        [this](const slint::SharedString &query) { search_.request(query); });
+    window_->on_search_cleared([this]() { search_.clear(); });
+    window_->on_search_history_deleted([this](const slint::SharedString &id,
+                                              const slint::SharedString &query) {
+        search_.remove_history(id, query);
+    });
+    window_->on_search_recent_deleted(
+        [this](const slint::SharedString &key) { search_.remove_recent(key); });
+    window_->on_search_recents_cleared([this]() { search_.clear_recents(); });
+    window_->on_search_recents_requested([this]() { search_.show_recents(); });
+    window_->on_search_hit([this](MediaKind kind, const slint::SharedString &id) {
+        search_.save_hit(id);
+        switch (kind) {
+        case MediaKind::Album:
+            open_entry({NavEntry::Album, std::string{id}}, true);
+            break;
+        case MediaKind::Artist:
+            open_entry({NavEntry::Artist, std::string{id}}, true);
+            break;
+        case MediaKind::Playlist:
+            open_entry({NavEntry::Playlist, std::string{id}}, true);
+            break;
+        case MediaKind::Track:
+            if (const auto track = search_.hit_track(id)) {
+                player_.play_track(*track);
+            } else {
+                client_.get_json<tidal::Track>(
+                    tidal::routes::track(id),
+                    tidal::Params{{"include", "albums,albums.coverArt,artists"}},
+                    tidal::parse_track,
+                    [this](tidal::Track track) { player_.play_track(std::move(track)); },
+                    [this](tidal::Error) {
+                        window_->global<Notifier>().invoke_show(slint::SharedString{"Could not load track"});
+                    });
+            }
+            break;
+        case MediaKind::Video:
+            play_video_and_open(std::string{id});
+            break;
+        case MediaKind::None:
+            break;
+        }
+    });
+    window_->on_move_playlist_to_folder(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
+            playlists_.move_to_folder(std::string{playlist_id}, std::string{folder_id});
+        });
+    window_->on_remove_playlist_from_folder(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &folder_id) {
+            playlists_.remove_from_folder(std::string{playlist_id}, std::string{folder_id});
+        });
+    window_->on_delete_folder(
+        [this](const slint::SharedString &folder_id) {
+            playlists_.request_delete_folder(std::string{folder_id});
+        });
+    window_->on_play_playlist_card(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &title,
+               bool shuffled) {
+            const std::string id{playlist_id};
+            library_.with_songs(id,
+                                [this, id, title = std::string{title}, shuffled](
+                                    std::shared_ptr<slint::Model<Song>> songs) {
+                                    const PlayContext context{
+                                        PlaybackContext::Playlist, slint::SharedString{id},
+                                        slint::SharedString{title}};
+                                    player_.play_songs(std::move(songs), shuffled, context);
+                                });
+        });
+    window_->on_queue_playlist_card(
+        [this](const slint::SharedString &playlist_id, const slint::SharedString &) {
+            library_.with_songs(std::string{playlist_id},
+                                [this](std::shared_ptr<slint::Model<Song>> songs) {
+                                    window_->global<Player>().invoke_add_songs_to_queue(
+                                        std::move(songs));
+                                });
+        });
+    window_->on_edit_playlist_card(
+        [this](const slint::SharedString &playlist_id) {
+            playlists_.edit_playlist_from_card(std::string{playlist_id});
+        });
+    window_->on_remove_track_from_playlist(
+        [this](int track_id, const slint::SharedString &item_id) {
+            playlists_.remove_track(track_id, std::string{item_id});
+        });
+    nav.on_back([this] { dismiss_search(); go_back(); });
+    nav.on_forward([this] { dismiss_search(); go_forward(); });
+    library_.set_on_collection_page(
+        [this](const tidal::LibrarySnapshot &page, bool reset) {
+            library_pages_.collection_page(page, reset);
+        });
+    auto &library_view = window_->global<Library>();
+    library_view.on_toggle_track_favorite([this](int track_id) {
+        toggle_favorite(tidal::fav_kind::track, std::to_string(track_id));
+    });
+    library_view.on_toggle_video_favorite([this](int track_id) {
+        toggle_favorite(tidal::fav_kind::video, std::to_string(track_id));
+    });
+    library_view.on_toggle_album_favorite([this] {
+        toggle_favorite(tidal::fav_kind::album,
+                        std::string{window_->global<AlbumView>().get_album_id()});
+    });
+    library_view.on_toggle_artist_follow([this] {
+        toggle_favorite(tidal::fav_kind::artist,
+                        std::string{window_->global<ArtistView>().get_artist_id()});
+    });
+    library_view.on_toggle_playlist_favorite([this] {
+        toggle_favorite(tidal::fav_kind::playlist,
+                        std::string{window_->global<PlaylistView>().get_playlist_id()});
+    });
+    library_view.on_toggle_radio_favorite([this] {
+        toggle_favorite(tidal::fav_kind::playlist,
+                        std::string{window_->global<RadioView>().get_mix_id()});
+    });
+    auto &song_filter = window_->global<SongFilter>();
+    song_filter.on_project(filter_songs);
+    song_filter.on_source_index(unfiltered_song_index);
+
+    window_->global<PlaylistView>().on_sort_tracks(
+        [this](SongSort column, bool ascending) { library_.sort_tracks(column, ascending); });
+    window_->global<LibraryTracksView>().on_sort_tracks(
+        [this](SongSort column, bool ascending) { library_pages_.sort_tracks(column, ascending); });
+
+    favorites_.set_on_change(
+        [this](tidal::fav_kind kind, const std::string &id, bool favorite) {
+            switch (kind) {
+            case tidal::fav_kind::track: {
+                const auto track_id = parse_track_id(id);
+                if (!track_id)
+                    return;
+                albums_.set_track_favorite(*track_id, favorite);
+                artists_.set_track_favorite(*track_id, favorite);
+                search_.set_track_favorite(*track_id, favorite);
+                library_.set_track_favorite(*track_id, favorite);
+                library_pages_.set_track_favorite(*track_id, favorite);
+                radio_.set_song_favorite(*track_id, favorite);
+                player_.set_track_favorite(*track_id, favorite);
+                break;
+            }
+            case tidal::fav_kind::video: {
+                const auto track_id = parse_track_id(id);
+                if (!track_id)
+                    return;
+                library_.set_video_favorite(*track_id, favorite);
+                radio_.set_song_favorite(*track_id, favorite, true);
+                player_.set_track_favorite(*track_id, favorite, true);
+                break;
+            }
+            case tidal::fav_kind::album:
+                albums_.set_album_favorite(id, favorite);
+                break;
+            case tidal::fav_kind::artist:
+                artists_.set_following(id, favorite);
+                break;
+            case tidal::fav_kind::playlist:
+                library_.set_playlist_favorite(id, favorite);
+                if (std::string_view{window_->global<RadioView>().get_mix_id()} == id)
+                    window_->global<RadioView>().set_is_favorite(favorite);
+                break;
+            }
+        });
+    favorites_.set_on_hydrated(
+        [this](tidal::fav_kind kind) {
+            switch (kind) {
+            case tidal::fav_kind::track:
+                albums_.refresh_favorites(kind);
+                artists_.refresh_favorites(kind);
+                search_.refresh_favorites();
+                [[fallthrough]];
+            case tidal::fav_kind::video:
+                library_.refresh_favorites(kind);
+                player_.refresh_favorite();
+                radio_.refresh_favorites(kind);
+                break;
+            case tidal::fav_kind::album:
+                albums_.refresh_favorites(kind);
+                break;
+            case tidal::fav_kind::artist:
+                artists_.refresh_favorites(kind);
+                break;
+            case tidal::fav_kind::playlist:
+                library_.refresh_favorites(kind);
+                radio_.refresh_favorites(kind);
+                break;
+            }
+        });
+    favorites_.set_on_hydrate_failed(
+        [this](const tidal::Error &error) { notify_favorite_error(error); });
+
+    using ViewKind = LibraryPagesController::ViewKind;
+    const auto bind_collection_controls = [this](auto &view, ViewKind kind) {
+        view.on_filter_changed([this, kind](const slint::SharedString &text) {
+            library_pages_.set_filter(kind, std::string{text});
+        });
+        view.on_sort_requested([this, kind](CollectionSort field) {
+            library_pages_.set_sort(kind, field);
+        });
+    };
+    bind_collection_controls(window_->global<LibraryAlbumsView>(), ViewKind::albums);
+    bind_collection_controls(window_->global<LibraryProfilesView>(), ViewKind::profiles);
+    bind_collection_controls(window_->global<LibraryPlaylistsView>(), ViewKind::playlists);
+    bind_collection_controls(window_->global<LibraryMixesView>(), ViewKind::mixes);
+    bind_collection_controls(window_->global<LibraryFolderView>(), ViewKind::folder);
+    bind_collection_controls(window_->global<LibraryVideosView>(), ViewKind::videos);
+
+    window_->global<SettingsView>().on_video_quality_changed(
+        [this](VideoQuality quality) { settings_.set_video_quality(quality); });
+
+    window_->global<SettingsView>().on_autoplay_changed(
+        [this](bool enabled) { settings_.set_autoplay(enabled); });
+
+    window_->global<SettingsView>().on_hardware_acceleration_changed(
+        [this](bool enabled) { settings_.set_hardware_acceleration(enabled); });
+
+    window_->global<SettingsView>().on_launch_at_login_changed(
+        [this](bool enabled) { settings_.set_launch_at_login(enabled); });
+
+    window_->global<SettingsView>().on_quality_changed(
+        [this](StreamingQuality quality) { settings_.set_quality(quality); });
+
+    window_->global<SettingsView>().on_normalization_mode_changed(
+        [this](NormalizationMode mode) { settings_.set_normalization_mode(mode); });
+
+    window_->global<SettingsView>().on_normalization_target_changed(
+        [this](float target) { settings_.set_normalization_target(target); });
+
+    window_->global<ConfirmDialog>().on_confirmed(
+        [this] {
+            if (window_->global<ConfirmDialog>().get_action() == ConfirmAction::ClearCoverCache)
+                settings_.clear_cover_cache();
+            else
+                playlists_.handle_confirm();
+        });
+
+    window_->global<Theme>().on_theme_changed(
+        [this](ThemeKind kind) { settings_.set_theme_kind(kind); });
+
+    window_->on_sidebar_toggle_requested(
+        [this] {
+            auto &state = window_->global<SidebarState>();
+            const bool collapsed = !state.get_user_collapsed();
+            settings_store_.set_sidebar_collapsed(collapsed);
+            state.set_user_collapsed(collapsed);
+        });
+
+    window_->global<SidebarState>().set_user_collapsed(settings_store_.get().sidebar_collapsed);
+
+    settings_.restore_theme();
+
+    restore_session();
+}
+
+AppWindowController::~AppWindowController() = default;
+
+void AppWindowController::restore_session()
+{
+    client_.authenticate(
+        [this](bool authenticated, std::string error) {
+            window_->set_is_logged_in(authenticated);
+            if (authenticated) {
+                library_.refresh();
+                favorites_.hydrate();
+                open_music();
+            } else if (!error.empty()) {
+                window_->global<Notifier>().invoke_show(slint::SharedString{error});
+            }
+        });
+}
+
+void AppWindowController::open_music()
+{
+    open_entry({NavEntry::Music, {}, MusicTab::Home}, true);
+}
+
+void AppWindowController::sign_in()
+{
+    if (window_->get_login_busy() || window_->get_login_result_visible())
+        return;
+
+    if (!webview::runtime_version()) {
+        window_->global<Notifier>().invoke_show(slint::SharedString{
+            "WebView2 runtime not found. Install it from https://go.microsoft.com/fwlink/?LinkId=2124703 "
+            "and try again."});
+        return;
+    }
+
+    auto session = std::make_shared<tidal::Session>();
+    session->verifier = tidal::generate_code_verifier();
+    session->client_unique_key = tidal::generate_uuid();
+
+    auto url = tidal::build_authorize_url(tidal::config::client_id, tidal::config::redirect_uri, tidal::config::scope, session->client_unique_key,
+                                          tidal::generate_code_challenge(session->verifier));
+
+    window_->set_is_logged_in(false);
+    window_->set_login_busy(true);
+
+    auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
+    LoginService::instance().open(std::move(url), session,
+                                  [this, weak, session](bool succeeded, std::string error) {
+                                      bool authenticated = false;
+                                      if (succeeded) {
+                                          if (auto tokens = tidal::exchange_code(
+                                                  session->code, session->verifier, session->client_unique_key,
+                                                  tidal::config::client_id, tidal::config::redirect_uri, tidal::config::scope)) {
+                                              tokens_.store(*tokens);
+                                              authenticated = true;
+                                          }
+                                      }
+                                      slint::invoke_from_event_loop(
+                                          [this, weak, authenticated, error = std::move(error)] {
+                                              if (auto window = weak.lock()) {
+                                                  (*window)->set_is_logged_in(authenticated);
+                                                  (*window)->set_login_busy(false);
+                                                  (*window)->set_login_result_visible(true);
+                                                  if (!authenticated && !error.empty())
+                                                      (*window)->global<Notifier>().invoke_show(slint::SharedString{error});
+                                              }
+                                              if (authenticated) {
+                                                  library_.refresh();
+                                                  favorites_.hydrate();
+                                                  open_music();
+                                              }
+                                          });
+                                  });
+}
+
+void AppWindowController::open_profile()
+{
+    auto parse_artist_id = [](const simdjson::dom::element &root) -> std::optional<std::string> {
+        auto data = tidal::json::field(root, "data");
+        if (!data)
+            return std::nullopt;
+        auto relationships = tidal::json::field(*data, "relationships");
+        auto artist = relationships ? tidal::json::field(*relationships, "artist") : std::nullopt;
+        auto target = artist ? tidal::json::field(*artist, "data") : std::nullopt;
+        if (!target)
+            return std::string{};
+        std::string id = tidal::json::str(*target, "id");
+        if (id.empty())
+            return std::nullopt;
+        return id;
+    };
+
+    client_.get_json<std::string>(
+        tidal::routes::me_user(), {{"include", "artist"}}, parse_artist_id,
+        [this](std::string artist_id) {
+            if (artist_id.empty()) {
+                window_->global<Notifier>().invoke_show(slint::SharedString{"This account has no artist profile"});
+                return;
+            }
+            open_entry({NavEntry::Artist, artist_id}, true);
+        },
+        [this](const tidal::Error &) {
+            window_->global<Notifier>().invoke_show(slint::SharedString{"Could not open artist profile"});
+        });
+}
+
+void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
+{
+    const auto done = [this, kind, id](std::optional<tidal::Error> error) {
+        if (error) {
+            notify_favorite_error(*error);
+            return;
+        }
+        if (kind == tidal::fav_kind::track) {
+            if (const auto track_id = parse_track_id(id))
+                library_pages_.commit_track_favorite(*track_id, favorites_.is_favorite(kind, id));
+        } else if (kind == tidal::fav_kind::playlist) {
+            library_.refresh();
+            library_pages_.refresh_folder();
+        } else {
+            library_pages_.refresh_favorite_collection(kind);
+        }
+    };
+    favorites_.toggle(kind, std::move(id), done);
+}
+
+void AppWindowController::notify_favorite_error(const tidal::Error &error)
+{
+    window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
+                                                                    ? "Could not update favorites"
+                                                                    : error.message});
+}
+
+void AppWindowController::dismiss_search()
+{
+    window_->global<SearchView>().set_visible(false);
+}
+
+void AppWindowController::play_video_and_open(std::string id)
+{
+    player_.play_video_solo(id);
+    open_entry({NavEntry::Video, std::move(id)}, true);
+}
+
+void AppWindowController::open_entry(const NavEntry &entry, bool push,
+                                     std::optional<NavTransition> forced_transition)
+{
+    auto &navigation = window_->global<Navigation>();
+
+    auto &lyrics = window_->global<Lyrics>();
+    if (lyrics.get_visible() && !window_->global<LyricsMode>().get_docked()) {
+        lyrics.set_visible(false);
+        lyrics.invoke_toggled();
+    }
+
+    dismiss_search();
+
+    if (push) {
+        if (entry.kind != NavEntry::Search && history_cursor_ >= 0) {
+            const NavEntry &current_entry = history_[static_cast<size_t>(history_cursor_)];
+            if (current_entry.kind == entry.kind && current_entry.str_param == entry.str_param && current_entry.tab == entry.tab && current_entry.section == entry.section)
+                return;
+        }
+
+        if (forced_transition)
+            navigation.set_transition(*forced_transition);
+        else {
+            switch (entry.kind) {
+            case NavEntry::Album:
+            case NavEntry::Artist:
+            case NavEntry::ArtistTopTracks:
+            case NavEntry::Radio:
+            case NavEntry::AlbumCredits:
+            case NavEntry::TrackCredits:
+            case NavEntry::Playlist:
+            case NavEntry::Folder:
+                navigation.set_transition(NavTransition::Drill);
+                break;
+            default:
+                navigation.set_transition(NavTransition::Refresh);
+                break;
+            }
+        }
+
+        if (history_cursor_ + 1 < static_cast<int>(history_.size()))
+            history_.erase(history_.begin() + history_cursor_ + 1, history_.end());
+        history_.push_back(entry);
+        history_cursor_ = static_cast<int>(history_.size()) - 1;
+    }
+
+    // Parks every page active-but-hidden; the arm timer dwell lets the renderer
+    // store the incoming page's pose from the transition set above. Without it
+    // the entered-state animation replays the previous navigation's pose.
+    navigation.set_armed(false);
+    navigation.set_tick(navigation.get_tick() + 1);
+
+    if (entry.kind != NavEntry::AlbumCredits && entry.kind != NavEntry::TrackCredits)
+        credits_.close();
+
+    switch (entry.kind) {
+    case NavEntry::AlbumCredits:
+    case NavEntry::TrackCredits:
+        credits_.open(entry.kind == NavEntry::AlbumCredits, entry.str_param, entry.title);
+        break;
+    case NavEntry::Music:
+        window_->global<MusicView>().set_tab(entry.tab);
+        switch (entry.tab) {
+        case MusicTab::Home:
+            home_.open();
+            mixes_.load([this] { home_.set_prefix(mixes_.modules()); });
+            break;
+        case MusicTab::Explore:
+            explore_.open();
+            break;
+        case MusicTab::Uploads:
+            uploads_.open();
+            break;
+        }
+        break;
+    case NavEntry::Album:
+        albums_.open(entry.str_param);
+        break;
+    case NavEntry::Artist:
+        artists_.open(entry.str_param);
+        break;
+    case NavEntry::ArtistTopTracks:
+        artists_.open_top_tracks(entry.str_param);
+        break;
+    case NavEntry::Radio:
+        radio_.open(entry.str_param);
+        break;
+    case NavEntry::Playlist:
+        library_.select(entry.str_param);
+        break;
+    case NavEntry::Search:
+        search_.open_results(entry.str_param);
+        break;
+    case NavEntry::LibraryCollection:
+        library_pages_.open(entry.section);
+        break;
+    case NavEntry::Folder:
+        library_pages_.open_folder(entry.str_param);
+        break;
+    case NavEntry::Settings:
+        settings_.open();
+        break;
+    case NavEntry::Video:
+        player_.show_video_page(entry.str_param);
+        break;
+    }
+
+    update_nav_flags();
+}
+
+void AppWindowController::go_back()
+{
+    if (history_cursor_ <= 0)
+        return;
+    --history_cursor_;
+    window_->global<Navigation>().set_transition(NavTransition::SlideBack);
+    open_entry(history_[history_cursor_], false);
+}
+
+void AppWindowController::go_forward()
+{
+    if (history_cursor_ + 1 >= static_cast<int>(history_.size()))
+        return;
+    ++history_cursor_;
+    window_->global<Navigation>().set_transition(NavTransition::SlideForward);
+    open_entry(history_[history_cursor_], false);
+}
+
+void AppWindowController::update_nav_flags()
+{
+    auto &nav = window_->global<Navigation>();
+    nav.set_can_go_back(history_cursor_ > 0);
+    nav.set_can_go_forward(history_cursor_ + 1 < static_cast<int>(history_.size()));
+}
+
+void AppWindowController::forget_playlist(const slint::SharedString &id)
+{
+    const auto playlist_id = std::string_view(id);
+    std::erase_if(history_, [playlist_id](const NavEntry &entry) {
+        return entry.kind == NavEntry::Playlist && std::string_view(entry.str_param) == playlist_id;
+    });
+    if (!history_.empty() && history_.back().kind == NavEntry::Music)
+        history_.pop_back();
+    history_cursor_ = static_cast<int>(history_.size()) - 1;
+    open_entry({NavEntry::Music, {}, MusicTab::Home}, true);
+}
+
+void AppWindowController::sign_out()
+{
+    tokens_.clear();
+    favorites_.clear();
+    player_.sign_out_reset();
+    library_.clear();
+    library_pages_.clear();
+    radio_.clear();
+    credits_.close();
+    playlists_.clear();
+    albums_.clear();
+    artists_.clear();
+    search_.clear();
+    lyrics_.reset();
+    mixes_.clear();
+    home_.set_prefix(nullptr);
+    home_.clear();
+    explore_.clear();
+    uploads_.clear();
+    history_.clear();
+    history_cursor_ = -1;
+    window_->global<Navigation>().set_transition(NavTransition::Refresh);
+    window_->global<Navigation>().set_armed(false);
+    window_->global<Navigation>().set_tick(window_->global<Navigation>().get_tick() + 1);
+    window_->global<Navigation>().set_page(NavPage::Music);
+    window_->global<Navigation>().set_can_go_back(false);
+    window_->global<Navigation>().set_can_go_forward(false);
+    window_->set_is_logged_in(false);
+}
+
+} // namespace slidal

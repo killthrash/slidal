@@ -1,8 +1,15 @@
 #include "json_api.h"
+#include "url_policy.h"
 
-#include <algorithm>
+#include <ada.h>
+#include <date.h>
 
-namespace slidal::tidal {
+#include <chrono>
+#include <sstream>
+#include <utility>
+
+namespace slidal::tidal
+{
 
 IncludedMap build_included_map(simdjson::dom::element root)
 {
@@ -10,7 +17,7 @@ IncludedMap build_included_map(simdjson::dom::element root)
     if (auto included = json::array(root, "included")) {
         for (auto item : *included) {
             const std::string type = json::str(item, "type");
-            const std::string id   = json::str(item, "id");
+            const std::string id = json::str(item, "id");
             if (!type.empty() && !id.empty())
                 map.emplace(type + ':' + id, item);
         }
@@ -37,84 +44,96 @@ std::optional<simdjson::dom::element> relationship_first(simdjson::dom::element 
     const auto relation = json::field(*relationships, relationship);
     if (!relation)
         return std::nullopt;
-    const auto data = json::array(*relation, "data");
+    const auto data = json::field(*relation, "data");
     if (!data)
         return std::nullopt;
+    simdjson::dom::element reference;
+    if (data->is_array()) {
+        const auto items = json::first(*data);
+        if (!items)
+            return std::nullopt;
+        reference = *items;
+    } else {
+        reference = *data;
+    }
+    return resolve(map, json::str(reference, "type"), json::str(reference, "id"));
+}
+
+std::string relationship_reference_id(simdjson::dom::element resource,
+                                      std::string_view relationship)
+{
+    const auto relationships = json::field(resource, "relationships");
+    if (!relationships)
+        return {};
+    const auto relation = json::field(*relationships, relationship);
+    if (!relation)
+        return {};
+    const auto data = json::array(*relation, "data");
+    if (!data)
+        return {};
     const auto reference = json::first(*data);
     if (!reference)
-        return std::nullopt;
-    return resolve(map, json::str(*reference, "type"), json::str(*reference, "id"));
+        return {};
+    return json::str(*reference, "id");
 }
 
-std::string artwork_files_href(simdjson::dom::element artwork_resource)
+std::vector<ArtworkFile> artwork_files(simdjson::dom::element resource,
+                                       std::string_view relationship, const IncludedMap &map)
 {
-    const auto attributes = json::field(artwork_resource, "attributes");
+    std::vector<ArtworkFile> files;
+
+    const auto artwork = relationship_first(resource, relationship, map);
+    if (!artwork)
+        return files;
+
+    const auto attributes = json::field(*artwork, "attributes");
     if (!attributes)
-        return {};
-    const auto files = json::array(*attributes, "files");
-    if (!files)
-        return {};
+        return files;
+    const auto entries = json::array(*attributes, "files");
+    if (!entries)
+        return files;
 
-    std::string first_href;
-    for (auto file : *files) {
-        const std::string href = json::str(file, "href");
-        if (href.empty())
+    for (auto entry : *entries) {
+        ArtworkFile file;
+        file.href = json::str(entry, "href");
+        if (file.href.empty())
             continue;
-        if (first_href.empty())
-            first_href = href;
-        if (const auto meta = json::field(file, "meta"); meta && json::integer(*meta, "width") == 160)
-            return href;
+        if (const auto meta = json::field(entry, "meta"))
+            file.width = static_cast<int>(json::integer(*meta, "width"));
+        files.push_back(std::move(file));
     }
-    return first_href;
+
+    return files;
 }
 
-std::string artwork_id(simdjson::dom::element resource, std::string_view relationship,
-                       const IncludedMap &map)
+std::string cover_url(const std::vector<ArtworkFile> &files, int size)
 {
-    std::string reference_id;
-    if (const auto relationships = json::field(resource, "relationships")) {
-        if (const auto relation = json::field(*relationships, relationship)) {
-            if (const auto data = json::array(*relation, "data")) {
-                if (const auto reference = json::first(*data))
-                    reference_id = json::str(*reference, "id");
-            }
-        }
+    const ArtworkFile *smallest_fit = nullptr;
+    const ArtworkFile *largest = nullptr;
+    const ArtworkFile *first = nullptr;
+
+    for (const auto &file : files) {
+        if (file.href.empty())
+            continue;
+        auto url = ada::parse<ada::url_aggregator>(file.href);
+        if (!url || !is_trusted_tidal_url(*url))
+            continue;
+
+        if (!first)
+            first = &file;
+        if (file.width <= 0)
+            continue;
+        if (!largest || file.width > largest->width)
+            largest = &file;
+        if (file.width >= size && (!smallest_fit || file.width < smallest_fit->width))
+            smallest_fit = &file;
     }
 
-    if (const auto artwork = relationship_first(resource, relationship, map)) {
-        const std::string href = artwork_files_href(*artwork);
-        constexpr std::string_view hosted = "https://resources.tidal.com/images/";
-
-        if (href.starts_with(hosted)) {
-            const auto end = href.rfind('/');
-            if (end != std::string::npos && end > hosted.size()) {
-                std::string id{href.substr(hosted.size(), end - hosted.size())};
-                std::replace(id.begin(), id.end(), '/', '-');
-                if (!id.empty())
-                    return id;
-            }
-        } else if (href.starts_with("http")) {
-            // Some artwork (mixes, radio) is served from a signed URL that carries its own
-            // token, so the URL itself is the only handle that resolves.
-            return href;
-        }
-    }
-
-    return reference_id;
-}
-
-std::string cover_url(std::string_view id, int size)
-{
-    if (id.empty())
-        return {};
-
-    if (id.starts_with("http"))
-        return std::string{id};
-
-    std::string path{id};
-    std::replace(path.begin(), path.end(), '-', '/');
-    return "https://resources.tidal.com/images/" + path + "/" + std::to_string(size) + "x" +
-           std::to_string(size) + ".jpg";
+    if (smallest_fit)
+        return smallest_fit->href;
+    if (largest)
+        return largest->href;
+    return first ? first->href : std::string{};
 }
 
 int iso_duration_seconds(std::string_view iso)
@@ -136,13 +155,34 @@ int iso_duration_seconds(std::string_view iso)
             break;
 
         switch (iso[index++]) {
-        case 'H': hours = value; break;
-        case 'M': minutes = value; break;
-        case 'S': seconds = value; break;
-        default: break;
+        case 'H':
+            hours = value;
+            break;
+        case 'M':
+            minutes = value;
+            break;
+        case 'S':
+            seconds = value;
+            break;
+        default:
+            break;
         }
     }
     return hours * 3600 + minutes * 60 + seconds;
+}
+
+std::int64_t iso_timestamp_seconds(std::string_view iso)
+{
+    // %z rejects "Z", while %Z accepts it but silently ignores numeric offsets. Order matters.
+    for (const char *format : {"%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S%Z"}) {
+        std::chrono::sys_time<std::chrono::microseconds> instant{};
+        std::istringstream stream{std::string{iso}};
+        date::from_stream(stream, format, instant);
+        if (!stream.fail())
+            return std::chrono::duration_cast<std::chrono::seconds>(instant.time_since_epoch())
+                .count();
+    }
+    return 0;
 }
 
 } // namespace slidal::tidal

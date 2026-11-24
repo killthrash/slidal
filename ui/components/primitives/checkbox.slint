@@ -1,0 +1,55 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { Clickable } from "clickable.slint";
+
+export component Checkbox inherits Clickable {
+    in property <bool> checked: false;
+    in property <string> label;
+    in property <bool> is-disabled: false;
+
+    callback toggled(bool);
+
+    interactive: !root.is-disabled;
+    opacity: root.is-disabled ? Theme.opacity-disabled : 1;
+
+    width: Theme.control-md;
+    height: Theme.control-md;
+
+    clicked => { root.toggled(!root.checked); }
+
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-enabled: !root.is-disabled;
+    accessible-label: root.label;
+    accessible-action-default => { root.toggled(!root.checked); }
+
+    box := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: Theme.control-sm;
+        height: Theme.control-sm;
+        border-width: root.has-focus ? 2px : 1px;
+        border-radius: Theme.radius-s;
+        border-color: root.has-focus
+            ? Theme.accent-bright
+            : (root.checked
+            ? Theme.accent
+            : (root.is-pressed || root.has-hover ? Theme.text-secondary : Theme.text-tertiary));
+        background: root.checked
+            ? (root.is-pressed ? Theme.accent-dim : Theme.accent)
+            : (root.is-pressed ? Theme.selected-bg : (root.has-hover ? Theme.hover-bg : transparent));
+        animate background { duration: Theme.duration-fast; }
+        animate border-color { duration: Theme.duration-fast; }
+
+        if root.checked: Path {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            viewbox-width: 640;
+            viewbox-height: 640;
+            commands: Icons.check-bold;
+            fill: Theme.on-accent;
+        }
+    }
+}

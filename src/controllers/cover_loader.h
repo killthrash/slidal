@@ -11,16 +11,19 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class CoverLoader {
-public:
+class CoverLoader
+{
+  public:
     explicit CoverLoader(Dispatcher dispatch, unsigned workers = k_image_workers);
 
     [[nodiscard]] slint::Image get(std::string_view url) const;
     void when_ready(std::string url, std::function<void(slint::Image)> callback);
+    void when_path_ready(std::string url, std::function<void(std::string)> callback);
 
-private:
+  private:
     void on_ready(std::string url, std::string path);
 
     ImageStore store_;

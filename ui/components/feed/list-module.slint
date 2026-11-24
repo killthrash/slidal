@@ -1,0 +1,44 @@
+import { Theme } from "../../theme.slint";
+import { ArtistRef, HomeRowRef } from "../../models/index.slint";
+import { MediaKind } from "../../enums/index.slint";
+import { ModuleRow } from "module-row.slint";
+
+export component ListModule inherits Rectangle {
+    in property <string> title;
+    in property <[HomeRowRef]> entries: [];
+    in property <int> current-track-id: 0;
+
+    callback activated(int);
+    callback open-artist(ArtistRef);
+    callback open-album(int);
+
+    width: 100%;
+    height: module-layout.preferred-height;
+
+    module-layout := VerticalLayout {
+        width: 100%;
+        spacing: Theme.spacing-sm;
+        alignment: start;
+
+        if root.title != "": Text {
+            text: root.title;
+            font-size: Theme.section-size;
+            font-weight: Theme.font-weight-semibold;
+            color: Theme.text-primary;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        if root.title != "": Rectangle {
+            height: Theme.spacing-sm;
+        }
+
+        for entry[i] in root.entries: ModuleRow {
+            item: entry;
+            is-current: entry.kind == MediaKind.track && root.current-track-id == entry.song.track.id;
+            activated => { root.activated(i); }
+            open-artist(artist) => { root.open-artist(artist); }
+            open-album(id) => { root.open-album(id); }
+        }
+    }
+}

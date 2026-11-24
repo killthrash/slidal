@@ -1,0 +1,98 @@
+import { Theme } from "../../theme.slint";
+import { ScrollBar } from "scroll-bar.slint";
+
+// Shared hover-reveal scroll machinery. The overlay ScrollBar and the hover
+// capture TouchArea require the scrollable content to be a descendant of the
+// TouchArea (its filter phase is what tracks the pointer over rows), so any
+// specialization must route its `@children` into the Flickable below.
+component HoverScrollBase inherits Rectangle {
+    in-out property <length> content-y <=> flick.content-y;
+    in-out property <length> content-x <=> flick.content-x;
+    in-out property <length> content-height <=> flick.content-height;
+    in-out property <length> content-width <=> flick.content-width;
+    out property <length> visible-height <=> flick.height;
+    out property <length> visible-width <=> flick.width;
+
+    callback scrolled <=> flick.flicked;
+
+    clip: true;
+
+    // Clamp scroll offsets here ONLY where content-height is exact (ScrollArea
+    // below). ListView must not: its content-height is an estimate over the
+    // currently instantiated rows, so every content-y write moves the
+    // virtualization window, changes the estimate, and re-fires the handler —
+    // a non-converging loop (two changed handlers alternating while the tree
+    // re-instantiates every round) whenever row heights are non-uniform (e.g.
+    // filtered rows). The windowed ListView runtime normalizes content-y
+    // against the anchor after every relayout, which recovers out-of-bounds
+    // offsets instead.
+
+    hover-capture := TouchArea {
+        scroll-event(event) => { accept }
+
+        flick := Flickable {
+            width: 100%;
+            height: 100%;
+            mouse-drag-pan-enabled: false;
+
+            @children
+        }
+
+        ScrollBar {
+            x: parent.width - self.width;
+            y: 0;
+            height: 100%;
+            hover-expand: true;
+            content-y <=> flick.content-y;
+            content-height: root.content-height;
+            viewport-height: root.visible-height;
+            opacity: hover-capture.has-hover ? 1 : 0;
+            visible: self.opacity > 0 && self.has-overflow;
+            animate opacity {
+                enabled: !Theme.reduce-motion;
+                duration: Theme.duration-fast;
+            }
+        }
+    }
+}
+
+// The component name `ListView` is load-bearing: the Slint compiler only applies
+// windowed (virtualized) instantiation to a `for` whose direct parent component is
+// named "ListView" and exposes the content-*/visible-* length properties above.
+// Renaming this component silently turns every list using it into a fully
+// instantiated repeater. Usages of this component must contain exactly one `for`
+// and no other child elements (compiler-enforced, same as the std ListView).
+// A std ListView cannot be hosted internally instead of the Flickable: the same
+// compiler rule forbids a `@children` placeholder inside any ListView usage, so
+// the Flickable plus these forwardings is the minimal compiler-legal wrapper.
+export component ListView inherits HoverScrollBase {
+    accessible-role: list;
+    accessible-orientation: Orientation.vertical;
+
+    @children
+}
+
+// Scroll variant for heterogeneous content (multiple models, status texts, or
+// absolute layouts). Not virtualized: only use it for bounded collections.
+export component ScrollArea inherits HoverScrollBase {
+    // ScrollArea has no virtualization runtime to normalize content-y after a
+    // resize or content shrink, so re-clamp here. This is safe (converges in
+    // one round) precisely because content-height is exact, not an estimate —
+    // the reason ListView must not do the same (see HoverScrollBase above).
+    // The lower bound must stay <= 0: with content shorter than the viewport
+    // the raw difference is positive, and clamp(v, positive, 0) degenerates to
+    // that positive value. A positive content-y would pollute row offsets
+    // (rows are laid out at anchor + content-y) and stay shifted after the
+    // offset is corrected back to 0.
+    function clamp-scroll-offsets() {
+        root.content-y = Math.clamp(root.content-y, Math.min(0px, root.visible-height - root.content-height), 0px);
+        root.content-x = Math.clamp(root.content-x, Math.min(0px, root.visible-width - root.content-width), 0px);
+    }
+
+    changed visible-height => { root.clamp-scroll-offsets(); }
+    changed content-height => { root.clamp-scroll-offsets(); }
+    changed visible-width => { root.clamp-scroll-offsets(); }
+    changed content-width => { root.clamp-scroll-offsets(); }
+
+    @children
+}

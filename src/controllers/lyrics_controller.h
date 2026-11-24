@@ -11,23 +11,25 @@
 #include <unordered_map>
 #include <vector>
 
-namespace slidal {
+namespace slidal
+{
 
-class LyricsController {
-public:
-    LyricsController(tidal::TidalClient &client, slint::ComponentHandle<MainWindow> window);
+class LyricsController
+{
+  public:
+    LyricsController(tidal::TidalClient &client, slint::ComponentHandle<AppWindow> window);
 
     void on_track_changed(int track_id);
     void set_position(std::int64_t position_ms);
+    void reset();
 
-private:
+  private:
     void fetch(int track_id);
     void apply(tidal::Lyrics lyrics);
-    void reset();
     [[nodiscard]] int current_track_id() const;
 
     tidal::TidalClient &client_;
-    slint::ComponentHandle<MainWindow> window_;
+    slint::ComponentHandle<AppWindow> window_;
     std::shared_ptr<slint::VectorModel<LyricRow>> model_ =
         std::make_shared<slint::VectorModel<LyricRow>>();
     std::unordered_map<int, tidal::Lyrics> cache_;

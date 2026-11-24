@@ -1,0 +1,82 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { Clickable } from "../primitives/clickable.slint";
+import { MenuItem } from "../primitives/menu-item.slint";
+import { PopupPanel } from "../primitives/popup-panel.slint";
+
+export component AccountButton inherits Clickable {
+    in property <bool> is-logged-in: false;
+    in property <string> icon-commands: Icons.account;
+
+    callback open-login;
+    callback open-profile;
+    callback logout;
+
+    width: Theme.control-xl;
+    height: Theme.control-xl;
+    background: root.has-hover || menu.is-open ? Theme.title-bar-hover : transparent;
+    animate background { duration: Theme.duration-fast; }
+
+    accessible-role: button;
+    accessible-label: root.is-logged-in ? "Account menu" : "Sign in";
+    accessible-action-default => { root.activate(); }
+
+    clicked => { root.activate(); }
+
+    Path {
+        width: Theme.icon-sm;
+        height: Theme.icon-sm;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: root.icon-commands;
+        fill: root.has-hover || menu.is-open ? Theme.text-primary : Theme.text-secondary;
+    }
+
+    menu := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: root.width - self.width;
+        y: root.height + Theme.spacing-xs;
+        width: Theme.menu-width;
+        height: menu-layout.preferred-height;
+        forward-focus: profile-item;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            menu-layout := VerticalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-sm;
+
+                profile-item := MenuItem {
+                    text: "Profile";
+                    icon-commands: Icons.user-circle;
+                    icon-viewbox: 512;
+                    clicked => {
+                        menu.close();
+                        root.open-profile();
+                    }
+                }
+
+                MenuItem {
+                    text: "Log out";
+                    icon-commands: Icons.sign-out;
+                    icon-viewbox: 512;
+                    danger: true;
+                    clicked => {
+                        menu.close();
+                        root.logout();
+                    }
+                }
+            }
+        }
+    }
+
+    function activate() {
+        if (root.is-logged-in) {
+            menu.show();
+        } else {
+            root.open-login();
+        }
+    }
+}

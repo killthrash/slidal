@@ -1,0 +1,4 @@
+Checks: '-*,clang-analyzer-*,-clang-analyzer-optin.*,bugprone-use-after-move,bugprone-dangling-handle,bugprone-infinite-loop,bugprone-undefined-memory-manipulation'
+HeaderFilterRegex: '(^|[/\\])src[/\\]'
+SystemHeaders: false
+FormatStyle: file

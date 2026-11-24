@@ -1,0 +1,53 @@
+import { PlaylistView } from "./playlist-view.slint";
+
+export global PlaylistEditor {
+    in-out property <bool> visible: false;
+    in-out property <bool> is-edit: false;
+    in-out property <string> target-id;
+    in-out property <bool> was-public: false;
+    in-out property <bool> busy: false;
+    in-out property <string> name;
+    in-out property <string> description;
+    in-out property <string> folder-id: "";
+    in-out property <bool> is-public: false;
+    in-out property <image> cover;
+    in-out property <string> cover-path;
+    in-out property <string> error;
+    callback confirmed();
+    callback choose-cover();
+    callback edit-opened();
+
+    public function start-create() {
+        is-edit = false;
+        folder-id = "";
+        name = "";
+        description = "";
+        is-public = false;
+        cover = @image-url("");
+        cover-path = "";
+        error = "";
+        busy = false;
+        visible = true;
+    }
+
+    public function start-create-in-folder(id: string) {
+        start-create();
+        folder-id = id;
+    }
+
+    public function start-edit() {
+        is-edit = true;
+        target-id = PlaylistView.playlist-id;
+        was-public = PlaylistView.is-public;
+        folder-id = "";
+        name = PlaylistView.title;
+        description = PlaylistView.description;
+        is-public = PlaylistView.is-public;
+        cover = @image-url("");
+        cover-path = "";
+        error = "";
+        busy = false;
+        visible = true;
+        edit-opened();
+    }
+}

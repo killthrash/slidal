@@ -1,0 +1,204 @@
+name: Windows build and release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.event.deleted != true
+    runs-on: windows-2025
+    timeout-minutes: 120
+    env:
+      CARGO_HOME: 'C:\cargo'
+      LLVM_HOME: 'C:\llvm-ci'
+      LLVM_VERSION: '22.1.8'
+      SCCACHE_DIR: 'C:\sccache'
+      SCCACHE_CACHE_SIZE: '2G'
+      SCCACHE_IDLE_TIMEOUT: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure Git for Skia dependency paths
+        shell: pwsh
+        run: git config --global core.longpaths true
+      - name: Identify the build toolchain
+        id: toolchain
+        shell: pwsh
+        run: |
+          $rust = rustc --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "version=$env:ImageVersion-$($rust -replace ' ', '-')" >> $env:GITHUB_OUTPUT
+      - name: Restore compiler cache
+        id: sccache-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: windows-x64-sccache-v2-${{ steps.toolchain.outputs.version }}
+          restore-keys: windows-x64-sccache-v2-
+      - name: Restore LLVM
+        id: llvm-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.LLVM_HOME }}
+          key: windows-x64-llvm-${{ env.LLVM_VERSION }}
+      - name: Restore Cargo registry
+        id: registry-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.CARGO_HOME }}/registry
+          key: windows-x64-registry-${{ hashFiles('third_party/CMakeLists.txt') }}
+          restore-keys: windows-x64-registry-
+      - name: Restore Slint source checkout
+        id: slint-src-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: build-Release/_deps/slint-src
+          key: windows-x64-slint-src-v1-${{ hashFiles('third_party/CMakeLists.txt') }}
+      - name: Restore compiled Cargo dependencies
+        id: cargo-cache
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: build-Release/cargo
+          key: windows-x64-cargo-v1-${{ steps.toolchain.outputs.version }}-llvm${{ env.LLVM_VERSION }}-${{ hashFiles('CMakeLists.txt', 'third_party/CMakeLists.txt') }}
+          restore-keys: |
+            windows-x64-cargo-v1-${{ steps.toolchain.outputs.version }}-llvm${{ env.LLVM_VERSION }}-
+            windows-x64-cargo-v1-
+      - name: Set up LLVM for Skia
+        shell: pwsh
+        run: |
+          $llvmBin = Join-Path $env:LLVM_HOME bin
+          $clang = Join-Path $llvmBin clang-cl.exe
+          if (!(Test-Path -LiteralPath $clang)) {
+            $version = $env:LLVM_VERSION
+            $installer = Join-Path $env:RUNNER_TEMP "LLVM-$version-win64.exe"
+            Invoke-WebRequest "https://github.com/llvm/llvm-project/releases/download/llvmorg-$version/LLVM-$version-win64.exe" -OutFile $installer
+            if ((Get-FileHash -LiteralPath $installer).Hash -ne '16e5709785fef73c854646241c4a92c5cd574318d1b33c63330dd7721903e55c') {
+              throw 'LLVM installer checksum mismatch.'
+            }
+            $process = Start-Process -FilePath $installer -ArgumentList '/S', "/D=$env:LLVM_HOME" -WindowStyle Hidden -Wait -PassThru
+            if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          }
+          $clangVersion = & $clang --version
+          if ($LASTEXITCODE -ne 0 -or $clangVersion[0] -notlike "*clang version ${env:LLVM_VERSION}*") {
+            throw "Expected LLVM $env:LLVM_VERSION, found $clangVersion"
+          }
+          $llvmBin >> $env:GITHUB_PATH
+          "LIBCLANG_PATH=$llvmBin" >> $env:GITHUB_ENV
+      - name: Install pinned sccache
+        shell: pwsh
+        run: |
+          $tarball = Join-Path $env:RUNNER_TEMP sccache.tar.gz
+          Invoke-WebRequest 'https://github.com/mozilla/sccache/releases/download/v0.19.0/sccache-v0.19.0-x86_64-pc-windows-msvc.tar.gz' -OutFile $tarball
+          if ((Get-FileHash -LiteralPath $tarball -Algorithm SHA256).Hash -ne '130e4f8eb672e76590e9993c2ab890c4763b88238577bb11d8062158c7698353') {
+            throw 'sccache checksum mismatch.'
+          }
+          tar -xzf $tarball -C $env:RUNNER_TEMP
+          $sccache = Join-Path $env:RUNNER_TEMP 'sccache-v0.19.0-x86_64-pc-windows-msvc\sccache.exe'
+          "SCCACHE_EXE=$sccache" >> $env:GITHUB_ENV
+          & $sccache --version
+      - name: Build x64 Release
+        shell: pwsh
+        env:
+          BUILD_TYPE: Release
+          BUILD_VERIFY_SCCACHE: '1'
+        run: |
+          $sccache = $env:SCCACHE_EXE.Replace('\', '/')
+          $env:BUILD_CMAKE_ARGS = "-DCMAKE_C_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_CXX_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_POLICY_DEFAULT_CMP0141=NEW"
+          & platform\windows\build.bat --parallel 4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compiler cache stats
+        if: always()
+        shell: pwsh
+        run: |
+          $stats = & $env:SCCACHE_EXE --show-stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $stats
+          $requests = $stats | Select-String '^Compile requests\s+(\d+)$'
+          if (!$requests -or [int]$requests.Matches[0].Groups[1].Value -eq 0) {
+            throw 'sccache received no compile requests.'
+          }
+      - name: Save compiler cache
+        if: steps.sccache-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.SCCACHE_DIR }}
+          key: ${{ steps.sccache-cache.outputs.cache-primary-key }}
+      - name: Save LLVM
+        if: steps.llvm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.LLVM_HOME }}
+          key: ${{ steps.llvm-cache.outputs.cache-primary-key }}
+      - name: Save Cargo registry
+        if: steps.registry-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.CARGO_HOME }}/registry
+          key: ${{ steps.registry-cache.outputs.cache-primary-key }}
+      - name: Save Slint source checkout
+        if: steps.slint-src-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: build-Release/_deps/slint-src
+          key: ${{ steps.slint-src-cache.outputs.cache-primary-key }}
+      - name: Save compiled Cargo dependencies
+        if: steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: build-Release/cargo
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+      - name: Install pinned Inno Setup compiler
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP innosetup.exe
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_5_4/innosetup-6.5.4.exe' -OutFile $installer
+          if ((Get-FileHash -LiteralPath $installer).Hash -ne 'fa73bf47a4da250d185d07561c2bfda387e5e20db77e4570004cf6a133cc10b1') {
+            throw 'Inno Setup checksum mismatch.'
+          }
+          $process = Start-Process $installer -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+      - name: Package Windows downloads
+        shell: pwsh
+        run: |
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { "0.0.0-dev.$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT" }
+          platform/windows/package-windows.ps1 -BuildDirectory build-Release -Archive dist/Slidal-windows-x64.zip -InstallerVersion $version
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-x64
+          path: dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash platform/windows/publish-windows.sh

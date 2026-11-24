@@ -1,0 +1,15 @@
+export global Notifier {
+    out property <string> message;
+    out property <bool> visible: false;
+    out property <int> trigger;
+
+    public function show(msg: string) {
+        message = msg;
+        visible = true;
+        trigger += 1;
+    }
+
+    public function dismiss() {
+        visible = false;
+    }
+}

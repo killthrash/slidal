@@ -1,47 +1,71 @@
 import "../resources/fonts/Quicksand-Medium.ttf";
 import "../resources/fonts/Quicksand-SemiBold.ttf";
 import "../resources/fonts/Quicksand-Bold.ttf";
-import "../resources/fonts/JetbrainsMono-SemiBold.ttf";
+import "../resources/fonts/JetBrainsMono-SemiBold.ttf";
+
+import { ThemeColors, ThemeKind } from "./themes/types.slint";
+import { PlumDark } from "./themes/plum-dark.slint";
+import { OliveDark } from "./themes/olive-dark.slint";
+import { ForestDark } from "./themes/forest-dark.slint";
+import { EspressoDark } from "./themes/espresso-dark.slint";
+import { GraphiteDark } from "./themes/graphite-dark.slint";
+import { CobaltDark } from "./themes/cobalt-dark.slint";
+import { HoneyDark } from "./themes/honey-dark.slint";
+import { LinenLight } from "./themes/linen-light.slint";
+import { LinenDark } from "./themes/linen-dark.slint";
+import { CobaltLight } from "./themes/cobalt-light.slint";
 
 export global Theme {
-    out property <color> app-bg:        #080605;
-    out property <color> page-bg:       #0F0A08;
-    out property <color> page-bg-raised: #140D0A;
-    out property <color> panel-bg:      #17100C;
-    out property <color> card-bg:       #1F1510;
+    in-out property <ThemeKind> kind: cobalt-dark;
+    callback theme-changed(ThemeKind);
 
-    out property <color> hover-bg:      #2E1D14;
-    out property <color> selected-bg:   #4A2814;
-    out property <color> selected-bg-dim: selected-bg.with-alpha(0.45);
-    out property <color> row-alt-bg:    #ffffff05;
-    out property <color> on-accent:     #080605;
-    out property <color> title-bar-hover: #ffffff26;
-    out property <color> title-bar-close-hover: #e81123;
+    changed kind => { root.theme-changed(root.kind); }
 
-    out property <color> border:        #382015;
-    out property <color> border-subtle: #24140D;
+    private property <ThemeColors> current:
+         root.kind == plum-dark ? PlumDark.palette
+        : root.kind == olive-dark ? OliveDark.palette
+        : root.kind == forest-dark ? ForestDark.palette
+        : root.kind == espresso-dark ? EspressoDark.palette
+        : root.kind == graphite-dark ? GraphiteDark.palette
+        : root.kind == honey-dark ? HoneyDark.palette
+        : root.kind == linen-light ? LinenLight.palette
+        : root.kind == linen-dark ? LinenDark.palette
+        : root.kind == cobalt-light ? CobaltLight.palette
+        : CobaltDark.palette;
 
-    out property <color> text-primary:  #F7EBE1;
-    out property <color> text-secondary:#A69385;
-    out property <color> text-tertiary: #91806F;
+    out property <color> app-bg:               root.current.app-bg;
+    out property <color> page-bg:              root.current.page-bg;
+    out property <color> page-bg-raised:       root.current.page-bg-raised;
+    out property <color> panel-bg:             root.current.panel-bg;
+    out property <color> dialog-footer-bg:     root.current.page-bg-raised;
+    out property <color> card-bg:              root.current.card-bg;
+    out property <color> hover-bg:             root.current.hover-bg;
+    out property <color> selected-bg:          root.current.selected-bg;
+    out property <color> selected-bg-dim:      root.current.selected-bg.with-alpha(0.45);
+    out property <color> row-alt-bg:            root.current.row-alt-bg;
+    out property <color> on-accent:            root.current.on-accent;
+    out property <color> title-bar-hover:      root.current.title-bar-hover;
+    out property <color> title-bar-close-hover: root.current.title-bar-close-hover;
+    out property <color> border:               root.current.border;
+    out property <color> border-subtle:        root.current.border-subtle;
+    out property <color> text-primary:         root.current.text-primary;
+    out property <color> text-secondary:       root.current.text-secondary;
+    out property <color> text-tertiary:         root.current.text-tertiary;
+    out property <color> accent:                root.current.accent;
+    out property <color> accent-bright:         root.current.accent-bright;
+    out property <color> accent-dim:            root.current.accent-dim;
+    out property <color> danger:                root.current.danger;
+    out property <color> danger-bright:         root.current.danger-bright;
 
-    out property <color> accent:        #FF7518;
-    out property <color> accent-bright: #FFA347;
-    out property <color> accent-dim:    #993D00;
-
-    out property <color> danger:        #D62222;
-    out property <color> danger-bright: #F06060;
-
-    out property <color> scrim:         app-bg.with-alpha(0.72);
-    out property <color> shadow-color:  app-bg.with-alpha(0.55);
+    out property <color> scrim:                 root.current.scrim;
+    out property <color> video-bg:              root.current.video-bg;
+    out property <color> shadow-color:          root.current.shadow-color;
 
     out property <length> spacing-xs: 4px;
     out property <length> spacing-sm: 8px;
     out property <length> spacing-md: 16px;
     out property <length> spacing-lg: 24px;
     out property <length> spacing-xl: 32px;
-
-    out property <length> scrollbar-rail-width: 12px;
 
     out property <length> radius-s: 4px;
     out property <length> radius-m: 6px;
@@ -72,19 +96,51 @@ export global Theme {
     out property <length> icon-lg: 32px;
     out property <length> icon-xl: 64px;
 
+    out property <length> cover-xs: 28px;
     out property <length> cover-sm: 32px;
     out property <length> cover-md: 40px;
     out property <length> cover-lg: 96px;
     out property <length> cover-xl: 160px;
+    out property <length> cover-2xl: 196px;
 
     out property <length> card-width: 144px;
+    out property <length> theme-card-width: 240px;
 
     out property <length> sidebar-width: 232px;
     out property <length> sidebar-compact-width: 64px;
+    out property <length> sidebar-compact-row: 36px;
 
     out property <length> menu-width: 200px;
     out property <length> popup-width: 320px;
+    out property <length> lyrics-panel-width: 360px;
+    out property <length> dialog-wide-width: 672px;
 
     out property <string> font-primary: "Quicksand";
     out property <string> font-mono: "JetBrains Mono";
+
+    out property <length> elevation-sm-blur: 4px;
+    out property <length> elevation-sm-offset-y: 1px;
+    out property <length> elevation-md-blur: 16px;
+    out property <length> elevation-md-offset-y: 4px;
+    out property <length> elevation-lg-blur: 18px;
+    out property <length> elevation-lg-offset-y: 6px;
+
+    out property <float> opacity-disabled: 0.45;
+    out property <float> opacity-dim: 0.55;
+    out property <float> opacity-panel: 0.94;
+    out property <float> opacity-tint: 0.5;
+    out property <float> opacity-tint-hover: 0.30;
+    out property <float> opacity-tint-rest: 0.14;
+
+    out property <duration> duration-fast: 120ms;
+    out property <duration> duration-normal: 240ms;
+    out property <duration> duration-slow: 1000ms;
+
+    out property <duration> duration-dialog-fade: 83ms;
+    out property <duration> duration-dialog-exit: 167ms;
+    out property <duration> duration-dialog-enter: 250ms;
+
+    out property <length> page-enter-offset: 24px;
+    out property <float> page-drill-scale: 0.94;
+    in-out property <bool> reduce-motion: false;
 }

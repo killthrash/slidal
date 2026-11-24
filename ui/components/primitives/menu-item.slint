@@ -1,0 +1,64 @@
+import { Theme } from "../../theme.slint";
+import { Clickable } from "clickable.slint";
+
+export component MenuItem inherits Clickable {
+    in property <string> text;
+    in property <string> icon-commands: "";
+    in property <int> icon-viewbox: 16;
+    in property <string> trailing-icon-commands: "";
+    in property <int> trailing-icon-viewbox: 16;
+    in property <string> announce-label: "";
+    in property <bool> danger: false;
+
+    height: Theme.control-md;
+    border-radius: Theme.radius-s;
+    border-width: 1px;
+    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    background: root.has-focus || root.has-hover ? Theme.hover-bg : transparent;
+    animate background { duration: Theme.duration-fast; }
+
+    accessible-role: button;
+    accessible-label: root.announce-label != "" ? root.announce-label : root.text;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        spacing: Theme.spacing-md;
+
+        if root.icon-commands != "" : Path {
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: root.icon-viewbox;
+            viewbox-height: root.icon-viewbox;
+            commands: root.icon-commands;
+            fill: root.danger
+                ? Theme.danger-bright
+                : (root.has-hover || root.has-focus ? Theme.text-primary : Theme.text-secondary);
+        }
+
+        Text {
+            text: root.text;
+            font-size: Theme.body-size;
+            font-weight: Theme.font-weight-medium;
+            color: root.danger ? Theme.danger-bright : Theme.text-primary;
+            overflow: elide;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+
+        if root.trailing-icon-commands != "" : Path {
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            y: (parent.height - self.height) / 2;
+            viewbox-width: root.trailing-icon-viewbox;
+            viewbox-height: root.trailing-icon-viewbox;
+            commands: root.trailing-icon-commands;
+            fill: root.danger
+                ? Theme.danger-bright
+                : (root.has-hover || root.has-focus ? Theme.text-primary : Theme.text-secondary);
+        }
+    }
+}

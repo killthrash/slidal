@@ -1,0 +1,20 @@
+import { MediaCardRef } from "../models/index.slint";
+import { CollectionSort } from "../enums/index.slint";
+
+export global LibraryAlbumsView {
+    in-out property <[MediaCardRef]> cards;
+    in-out property <string> filter;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+    in-out property <CollectionSort> sort-field: CollectionSort.date-added;
+    in-out property <bool> sort-ascending: false;
+    callback filter-changed(string);
+    callback sort-requested(CollectionSort);
+
+    public function clear() {
+        cards = [];
+        filter = "";
+        loading = false;
+        error = "";
+    }
+}

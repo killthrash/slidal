@@ -1,0 +1,361 @@
+import { Theme } from "../theme.slint";
+import { PlumDark } from "../themes/plum-dark.slint";
+import { OliveDark } from "../themes/olive-dark.slint";
+import { ForestDark } from "../themes/forest-dark.slint";
+import { EspressoDark } from "../themes/espresso-dark.slint";
+import { GraphiteDark } from "../themes/graphite-dark.slint";
+import { CobaltDark } from "../themes/cobalt-dark.slint";
+import { HoneyDark } from "../themes/honey-dark.slint";
+import { LinenLight } from "../themes/linen-light.slint";
+import { LinenDark } from "../themes/linen-dark.slint";
+import { CobaltLight } from "../themes/cobalt-light.slint";
+import { Icons } from "../icons.slint";
+import {
+    StreamingQuality,
+    VideoQuality,
+    ConfirmAction,
+    NormalizationMode,
+} from "../enums/index.slint";
+import { Layout, SettingsView, ConfirmDialog } from "../states/index.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { ScrollPage } from "../components/primitives/scroll-page.slint";
+import { SectionHeader } from "../components/primitives/section-header.slint";
+import { SettingsAction } from "../components/settings/settings-action.slint";
+import { SettingsToggle } from "../components/settings/settings-toggle.slint";
+import { SettingsOption } from "../components/settings/settings-option.slint";
+import { SettingsSlider } from "../components/settings/settings-slider.slint";
+import { ThemeGrid } from "../components/settings/theme-grid.slint";
+
+export component SettingsPage inherits PageSurface {
+    ScrollPage {
+        width: 100%;
+        height: 100%;
+        bottom-inset: Layout.page-bottom-inset;
+
+        VerticalLayout {
+            Text {
+                text: "Settings";
+                font-size: Theme.title-size;
+                font-weight: Theme.font-weight-bold;
+                color: Theme.text-primary;
+                overflow: elide;
+            }
+
+            Rectangle {
+                height: Theme.spacing-xl;
+            }
+
+            SectionHeader {
+                title: "General";
+            }
+
+            Rectangle {
+                height: Theme.spacing-md;
+            }
+
+            SettingsToggle {
+                title: "Open at login";
+                description: SettingsView.launch-at-login-pending ? "Waiting for the desktop..."
+                    : SettingsView.launch-at-login-failed ? "Could not change the login setting"
+                    : "Start slidal automatically when you sign in";
+                icon: Icons.power;
+                icon-viewbox: 640;
+                checked: SettingsView.launch-at-login;
+                is-disabled: SettingsView.launch-at-login-pending;
+                toggled(enabled) => { SettingsView.launch-at-login-changed(enabled); }
+            }
+
+            Rectangle {
+                height: Theme.spacing-sm;
+            }
+
+            SettingsToggle {
+                title: "Hardware acceleration";
+                description: "Use GPU rendering. Restart to apply.";
+                icon: Icons.settings;
+                icon-viewbox: 640;
+                checked: SettingsView.hardware-acceleration;
+                toggled(enabled) => { SettingsView.hardware-acceleration-changed(enabled); }
+            }
+
+            Rectangle {
+                height: Theme.spacing-xl;
+            }
+
+            SectionHeader {
+                title: "Playback";
+            }
+
+            Rectangle {
+                height: Theme.spacing-md;
+            }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsOption {
+                    title: "Hi-Res Lossless";
+                    description: "FLAC up to 24-bit / 192 kHz";
+                    icon: Icons.quality-hires;
+                    selected: SettingsView.quality == StreamingQuality.hi-res-lossless;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.hi-res-lossless); }
+                }
+
+                SettingsOption {
+                    title: "Lossless";
+                    description: "FLAC 16-bit / 44.1 kHz";
+                    icon: Icons.quality-lossless;
+                    selected: SettingsView.quality == StreamingQuality.lossless;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.lossless); }
+                }
+
+                SettingsOption {
+                    title: "High";
+                    description: "AAC 320 kbps";
+                    icon: Icons.quality-high;
+                    selected: SettingsView.quality == StreamingQuality.high;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.high); }
+                }
+
+                SettingsOption {
+                    title: "Low";
+                    description: "AAC 96 kbps";
+                    icon: Icons.quality-low;
+                    selected: SettingsView.quality == StreamingQuality.low;
+                    chosen => { SettingsView.quality-changed(StreamingQuality.low); }
+                }
+            }
+
+            Rectangle {
+                height: Theme.spacing-md;
+            }
+
+            Text {
+                text: "Quality changes apply from the next track.";
+                font-size: Theme.small-size;
+                color: Theme.text-tertiary;
+                overflow: elide;
+            }
+
+            Rectangle {
+                height: Theme.spacing-sm;
+            }
+
+            SettingsToggle {
+                title: "Autoplay";
+                description: "Keep playing similar tracks when the queue ends";
+                icon: Icons.mixes-radio;
+                icon-viewbox: 640;
+                checked: SettingsView.autoplay;
+                toggled(enabled) => { SettingsView.autoplay-changed(enabled); }
+            }
+
+            Rectangle {
+                height: Theme.spacing-lg;
+            }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsOption {
+                    title: "Normalization off";
+                    description: "Play tracks at their original loudness";
+                    icon: Icons.volume-muted;
+                    icon-viewbox: 16;
+                    selected: SettingsView.normalization-mode == NormalizationMode.off;
+                    chosen => { SettingsView.normalization-mode-changed(NormalizationMode.off); }
+                }
+
+                SettingsOption {
+                    title: "Normalize per track";
+                    description: "Each track hits the target loudness";
+                    icon: Icons.music-note;
+                    icon-viewbox: 16;
+                    selected: SettingsView.normalization-mode == NormalizationMode.track;
+                    chosen => { SettingsView.normalization-mode-changed(NormalizationMode.track); }
+                }
+
+                SettingsOption {
+                    title: "Normalize per album";
+                    description: "Albums keep their internal loudness balance";
+                    icon: Icons.albums;
+                    selected: SettingsView.normalization-mode == NormalizationMode.album;
+                    chosen => { SettingsView.normalization-mode-changed(NormalizationMode.album); }
+                }
+
+                if SettingsView.normalization-mode != NormalizationMode.off: SettingsSlider {
+                    title: "Target loudness";
+                    description: "Recommended: -16 LUFS";
+                    icon: Icons.volume;
+                    value: (SettingsView.normalization-target + 24) / 14;
+                    value-text: Math.round(SettingsView.normalization-target) + " LUFS";
+                    changed(value) => {
+                        SettingsView.normalization-target = -24 + value * 14;
+                        SettingsView.normalization-target-changed(SettingsView.normalization-target);
+                    }
+                }
+            }
+
+            Rectangle {
+                height: Theme.spacing-xl;
+            }
+
+            SectionHeader {
+                title: "Video";
+            }
+
+            Rectangle {
+                height: Theme.spacing-md;
+            }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsOption {
+                    title: "Best quality";
+                    description: "Up to 1080p · uses the most data";
+                    icon: Icons.quality-video-best;
+                    selected: SettingsView.video-quality == VideoQuality.best;
+                    chosen => { SettingsView.video-quality-changed(VideoQuality.best); }
+                }
+
+                SettingsOption {
+                    title: "Medium";
+                    description: "Around 720p";
+                    icon: Icons.quality-video-hd;
+                    icon-viewbox: 24;
+                    selected: SettingsView.video-quality == VideoQuality.medium;
+                    chosen => { SettingsView.video-quality-changed(VideoQuality.medium); }
+                }
+
+                SettingsOption {
+                    title: "Data saver";
+                    description: "Around 480p · uses the least data";
+                    icon: Icons.quality-video-sd;
+                    icon-viewbox: 24;
+                    selected: SettingsView.video-quality == VideoQuality.data-saver;
+                    chosen => { SettingsView.video-quality-changed(VideoQuality.data-saver); }
+                }
+            }
+
+            Rectangle {
+                height: Theme.spacing-md;
+            }
+
+            Text {
+                text: "Videos play at the closest available quality to your choice, from the next video.";
+                font-size: Theme.small-size;
+                color: Theme.text-tertiary;
+                overflow: elide;
+            }
+
+            Rectangle {
+                height: Theme.spacing-xl;
+            }
+
+            SectionHeader {
+                title: "Theme";
+            }
+
+            Rectangle {
+                height: Theme.spacing-md;
+            }
+
+            ThemeGrid {
+                items: [
+                    {
+                        title: "Cobalt Dark",
+                        description: "Near-black and electric blue",
+                        preview: CobaltDark.palette,
+                        kind: cobalt-dark
+                    },
+                    {
+                        title: "Cobalt Light",
+                        description: "Soft gray and electric blue",
+                        preview: CobaltLight.palette,
+                        kind: cobalt-light
+                    },
+                    {
+                        title: "Plum Dark",
+                        description: "Plum and blush ivory",
+                        preview: PlumDark.palette,
+                        kind: plum-dark
+                    },
+                    {
+                        title: "Olive Dark",
+                        description: "Olive and linen",
+                        preview: OliveDark.palette,
+                        kind: olive-dark
+                    },
+                    {
+                        title: "Forest Dark",
+                        description: "Deep green and mint",
+                        preview: ForestDark.palette,
+                        kind: forest-dark
+                    },
+                    {
+                        title: "Espresso Dark",
+                        description: "Espresso and parchment",
+                        preview: EspressoDark.palette,
+                        kind: espresso-dark
+                    },
+                    {
+                        title: "Graphite Dark",
+                        description: "Graphite and pale blue",
+                        preview: GraphiteDark.palette,
+                        kind: graphite-dark
+                    },
+                    {
+                        title: "Honey Dark",
+                        description: "Warm brown and amber",
+                        preview: HoneyDark.palette,
+                        kind: honey-dark
+                    },
+                    {
+                        title: "Linen Light",
+                        description: "Warm sand and ink",
+                        preview: LinenLight.palette,
+                        kind: linen-light
+                    },
+                    {
+                        title: "Linen Dark",
+                        description: "Warm ink and flax",
+                        preview: LinenDark.palette,
+                        kind: linen-dark
+                    },
+                ];
+                chosen(kind) => { Theme.kind = kind; }
+            }
+
+            Rectangle {
+                height: Theme.spacing-xl;
+            }
+
+            SectionHeader {
+                title: "Help";
+            }
+
+            Rectangle {
+                height: Theme.spacing-md;
+            }
+
+            VerticalLayout {
+                spacing: Theme.spacing-sm;
+
+                SettingsAction {
+                    title: "Clear cover cache";
+                    description: "Removes downloaded album art · re-downloads as needed";
+                    icon: Icons.trash;
+                    chosen => {
+                        ConfirmDialog.action = ConfirmAction.clear-cover-cache;
+                        ConfirmDialog.title = "Clear cover cache";
+                        ConfirmDialog.message = "Remove all downloaded album art from this device? Covers re-download as you browse.";
+                        ConfirmDialog.confirm-label = "Clear";
+                        ConfirmDialog.destructive = true;
+                        ConfirmDialog.visible = true;
+                    }
+                }
+            }
+        }
+    }
+}

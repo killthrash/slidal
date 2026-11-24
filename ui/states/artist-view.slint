@@ -1,0 +1,37 @@
+import { DiscographyShelfRef, MediaCardRef, Song } from "../models/index.slint";
+
+export global ArtistView {
+    in-out property <string> artist-id;
+    in-out property <string> name;
+    in-out property <string> fan-count-text;
+    in-out property <styled-text> biography;
+    in-out property <string> biography-short;
+    in-out property <bool> biography-expandable: false;
+    in-out property <bool> bio-dialog-visible: false;
+    in-out property <image> portrait;
+    in-out property <string> share-url;
+    in-out property <[Song]> top-tracks;
+    in-out property <[DiscographyShelfRef]> discography;
+    in-out property <bool> is-following: false;
+    in-out property <bool> has-radio: false;
+    in-out property <bool> loading: false;
+    in-out property <string> error;
+
+    public function clear() {
+        artist-id = "";
+        name = "";
+        fan-count-text = "";
+        biography = @markdown("");
+        biography-short = "";
+        biography-expandable = false;
+        bio-dialog-visible = false;
+        portrait = @image-url("");
+        share-url = "";
+        top-tracks = [];
+        discography = [];
+        is-following = false;
+        has-radio = false;
+        loading = false;
+        error = "";
+    }
+}

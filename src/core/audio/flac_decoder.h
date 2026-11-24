@@ -7,10 +7,12 @@
 
 #include <memory>
 
-namespace slidal::audio {
+namespace slidal::audio
+{
 
-class FlacDecoder final : public AudioDecoder {
-public:
+class FlacDecoder final : public AudioDecoder
+{
+  public:
     explicit FlacDecoder(std::shared_ptr<HttpStream> stream);
     ~FlacDecoder() override;
 
@@ -23,7 +25,7 @@ public:
     void cancel() override;
     [[nodiscard]] bool failed() const override;
 
-private:
+  private:
     static std::size_t read_proc(void *user, void *destination, std::size_t bytes);
     static drflac_bool32 seek_proc(void *user, int offset, drflac_seek_origin origin);
     static drflac_bool32 tell_proc(void *user, drflac_int64 *cursor);

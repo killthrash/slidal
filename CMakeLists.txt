@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
-project(slidal LANGUAGES CXX)
+project(slidal LANGUAGES C CXX)
+
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,156 +12,58 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(BUILD_TESTING OFF CACHE INTERNAL "" FORCE)
 
-set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
-set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+include(third_party/CMakeLists.txt)
 
-include(FetchContent)
-
-find_package(Slint QUIET)
-if (NOT Slint_FOUND)
-  message("Slint could not be located in the CMake module search path. Downloading it from Git and building it locally")
-  FetchContent_Declare(
-    Slint
-    GIT_REPOSITORY https://github.com/slint-ui/slint.git
-    # `release/1` will auto-upgrade to the latest Slint >= 1.0.0 and < 2.0.0
-    # `release/1.0` will auto-upgrade to the latest Slint >= 1.0.0 and < 1.1.0
-    GIT_TAG release/1
-    SOURCE_SUBDIR api/cpp
-    GIT_SHALLOW    TRUE
-  )
-  FetchContent_MakeAvailable(Slint)
-endif (NOT Slint_FOUND)
-
-set(SAUCER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(SAUCER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(NUGET NUGET-NOTFOUND CACHE FILEPATH "" FORCE)
-
-FetchContent_Declare(
-    saucer
-    GIT_REPOSITORY https://github.com/saucer/saucer.git
-    GIT_TAG master
-    GIT_SHALLOW    TRUE
-)
-
-FetchContent_MakeAvailable(saucer)
-
-set(CPR_CURL_USE_LIBPSL OFF CACHE BOOL "" FORCE)
-set(CPR_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-set(CPR_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
-set(CURL_ZLIB ON CACHE STRING "" FORCE)
-set(CURL_ENABLE_EXPORT_TARGET OFF CACHE BOOL "" FORCE)
-
-set(ZLIB_COMPAT ON CACHE INTERNAL "" FORCE)
-set(ZLIBNG_ENABLE_TESTS OFF CACHE INTERNAL "" FORCE)
-set(ZLIB_ENABLE_TESTS OFF CACHE INTERNAL "" FORCE)
-FetchContent_Declare(
-    zlib
-    GIT_REPOSITORY https://github.com/zlib-ng/zlib-ng.git
-    GIT_TAG        2.1.3
-    GIT_SHALLOW    TRUE
-)
-FetchContent_MakeAvailable(zlib)
-set(ZLIB_INCLUDE_DIR "${zlib_BINARY_DIR}" CACHE PATH "" FORCE)
-set(ZLIB_LIBRARY zlib CACHE FILEPATH "" FORCE)
-add_library(ZLIB::ZLIB ALIAS zlib)
-
-FetchContent_Declare(
-    cpr
-    GIT_REPOSITORY https://github.com/libcpr/cpr.git
-    GIT_TAG master
-    GIT_SHALLOW    TRUE
-)
-
-FetchContent_MakeAvailable(cpr)
-
-if (TARGET libcurl_static)
-    add_dependencies(libcurl_static zlib)
-endif()
-target_compile_definitions(cpr PUBLIC CURL_STATICLIB)
-
-FetchContent_Declare(
-    ada
-    GIT_REPOSITORY https://github.com/ada-url/ada.git
-    GIT_TAG main
-    GIT_SHALLOW    TRUE
-)
-
-FetchContent_MakeAvailable(ada)
-
-set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
-
-FetchContent_Declare(
-    keychain
-    GIT_REPOSITORY https://github.com/hrantzsch/keychain.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE
-)
-
-FetchContent_MakeAvailable(keychain)
-
-FetchContent_Declare(
-    simdjson
-    GIT_REPOSITORY https://github.com/simdjson/simdjson.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE
-)
-
-set(SIMDJSON_DEVELOPER_MODE OFF CACHE INTERNAL "")
-FetchContent_MakeAvailable(simdjson)
-
-set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
-
-FetchContent_Declare(
-    mbedtls
-    URL https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-4.2.0/mbedtls-4.2.0.tar.bz2
-)
-
-FetchContent_MakeAvailable(mbedtls)
-
-FetchContent_Declare(
-    pugixml
-    GIT_REPOSITORY https://github.com/zeux/pugixml.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE
-)
-
-FetchContent_MakeAvailable(pugixml)
-
-add_executable(slidal
+add_executable(slidal WIN32
     src/main.cpp
-    src/main-window-logic.cpp
-    src/core/clipboard.cpp
+    src/controllers/app-window-controller.cpp
     src/core/tidal/auth.cpp
     src/core/tidal/token_store.cpp
+    src/core/tidal/url_policy.cpp
     src/core/tidal/json_api.cpp
     src/core/tidal/models.cpp
+    src/core/tidal/credits.cpp
     src/core/tidal/client.cpp
     src/core/tidal/favorites.cpp
+    src/core/tidal/collaboration.cpp
     src/core/tidal/lyrics.cpp
     src/core/tidal/playback.cpp
+    src/core/tidal/radio.cpp
     src/core/audio/stream_source.cpp
     src/core/audio/dash_stream.cpp
     src/core/audio/flac_decoder.cpp
     src/core/audio/audio_engine.cpp
     src/core/image/image_store.cpp
     src/controllers/cover_loader.cpp
+    src/controllers/card_rows.cpp
     src/controllers/dynamic_feed_loader.cpp
-    src/controllers/home_controller.cpp
-    src/controllers/explore_controller.cpp
-    src/controllers/uploads_controller.cpp
+    src/controllers/personal_mixes_loader.cpp
     src/controllers/library_controller.cpp
     src/controllers/library_pages_controller.cpp
     src/controllers/album_controller.cpp
     src/controllers/artist_controller.cpp
     src/controllers/search_controller.cpp
     src/controllers/player_controller.cpp
+    src/controllers/radio_controller.cpp
+    src/controllers/credits_controller.cpp
     src/controllers/lyrics_controller.cpp
     src/controllers/playlist_controller.cpp
-    src/core/audio/aac_mft.cpp
+    src/controllers/settings_controller.cpp
+    src/core/audio/aac_decoder.cpp
     src/core/audio/fmp4_demux.cpp
-    src/core/audio/fmp4_decoder.cpp)
+    src/core/audio/fmp4_decoder.cpp
+    src/core/settings/settings_store.cpp
+    src/core/recents_store.cpp)
 
-slint_target_sources(slidal ui/app-window.slint)
+cmake_host_system_information(RESULT HOST_LOGICAL_CORES QUERY NUMBER_OF_LOGICAL_CORES)
+
+if(NOT HOST_LOGICAL_CORES OR HOST_LOGICAL_CORES LESS 1)
+    set(HOST_LOGICAL_CORES 4)
+endif()
+
+set(SLIDAL_UI_COMPILATION_UNITS "${HOST_LOGICAL_CORES}" CACHE STRING "Number of generated Slint C++ compilation units")
+slint_target_sources(slidal slint-project.json COMPILATION_UNITS ${SLIDAL_UI_COMPILATION_UNITS})
+set_property(TARGET slidal PROPERTY SLINT_EMBED_RESOURCES embed-files)
 
 target_precompile_headers(slidal PRIVATE
     <algorithm>
@@ -172,19 +76,35 @@ target_precompile_headers(slidal PRIVATE
     <cpr/cpr.h>
     <simdjson.h>)
 
-target_compile_definitions(slidal PRIVATE NOMINMAX)
-target_compile_options(slidal PRIVATE /utf-8 /permissive-)
-target_include_directories(slidal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer cpr::cpr ada simdjson::simdjson keychain mbedtls pugixml::pugixml ole32 mfplat mfuuid)
+if (MSVC)
+    target_compile_definitions(slidal PRIVATE NOMINMAX)
+    target_compile_options(slidal PRIVATE /utf-8 /permissive- /MP)
+endif()
+target_include_directories(slidal PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party ${CMAKE_CURRENT_SOURCE_DIR}/resources)
+
+target_link_libraries(slidal PRIVATE Slint::Slint saucer::saucer ap4 cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml faad)
 
 # On Windows, copy the Slint DLL next to the application binary so that it's found.
 if (WIN32)
-    target_link_libraries(slidal PRIVATE comctl32 shell32 bcrypt rpcrt4)
-    add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_RUNTIME_DLLS:slidal> $<TARGET_FILE_DIR:slidal> COMMAND_EXPAND_LISTS)
-endif()
+    add_custom_command(TARGET slidal POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "$<TARGET_FILE:slint_cpp-shared>" "$<TARGET_FILE_DIR:slidal>")
+    target_include_directories(slidal PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/platform/windows")
+    target_sources(slidal PRIVATE platform/windows/slidal.rc src/core/autostart_win.cpp src/core/clipboard_win.cpp src/core/app_paths_win.cpp src/core/text_collation_win.cpp src/core/file_picker_win.cpp src/core/webview_runtime_win.cpp src/core/media/media_controls_win.cpp src/core/power/power_monitor_win.cpp src/core/audio/default_device_monitor_win.cpp src/core/video/video_engine_win.cpp src/core/video/frame_swizzle.cpp src/core/single_instance_win.cpp)
+    target_link_libraries(slidal PRIVATE comctl32 dwmapi shell32 advapi32 windowsapp powrprof gdi32 user32 ole32 mfplat mfuuid d3d11 dxgi)
+elseif (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    corrosion_import_crate(MANIFEST_PATH "${CMAKE_CURRENT_SOURCE_DIR}/crates/clipboard_bridge/Cargo.toml" LOCKED)
+    target_sources(slidal PRIVATE src/core/autostart_linux.cpp src/core/clipboard_linux.cpp src/core/app_paths_linux.cpp src/core/text_collation_linux.cpp src/core/webview_runtime_linux.cpp src/core/single_instance_linux.cpp
+        src/core/power/power_monitor_linux.cpp src/core/audio/default_device_monitor_linux.cpp
+        src/core/video/video_engine_linux.cpp src/core/file_picker_linux.cpp src/core/portal_request.cpp
+        src/core/media/media_controls_linux.cpp)
+    target_link_libraries(slidal PRIVATE slidal_clipboard_bridge PkgConfig::SLIDAL_GLIB PkgConfig::SLIDAL_GIO PkgConfig::SLIDAL_WEBVIEW)
+    if (SLIDAL_PULSE_FOUND)
+        target_compile_definitions(slidal PRIVATE SLIDAL_HAVE_PULSE)
+        target_link_libraries(slidal PRIVATE PkgConfig::SLIDAL_PULSE)
+    endif()
+    if (SLIDAL_GSTREAMER_FOUND)
+        target_compile_definitions(slidal PRIVATE SLIDAL_HAVE_GSTREAMER)
+        target_link_libraries(slidal PRIVATE PkgConfig::SLIDAL_GSTREAMER)
+    endif()
 
-add_executable(api_probe src/tools/api_probe.cpp src/core/tidal/models.cpp src/core/tidal/lyrics.cpp src/core/tidal/token_store.cpp src/core/tidal/auth.cpp src/core/tidal/json_api.cpp src/core/tidal/playback.cpp src/core/image/image_store.cpp)
-target_compile_definitions(api_probe PRIVATE NOMINMAX)
-target_compile_options(api_probe PRIVATE /utf-8 /permissive-)
-target_include_directories(api_probe PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/third_party)
-target_link_libraries(api_probe PRIVATE cpr::cpr ada::ada simdjson::simdjson keychain mbedtls pugixml::pugixml rpcrt4)
+    include(platform/linux/install.cmake)
+endif()

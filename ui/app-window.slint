@@ -1,43 +1,206 @@
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
-import { SearchBar } from "components/search-bar.slint";
-import { SearchPopup } from "components/search-popup.slint";
-import { TitleBarButton } from "components/title-bar-button.slint";
-import { Sidebar } from "components/sidebar.slint";
-import { LibraryMenu } from "components/library-menu.slint";
-import { RailTooltip } from "components/rail-tooltip.slint";
-import { PlayerDock } from "components/player-dock.slint";
-import { LyricsPanel } from "components/lyrics-panel.slint";
-import { AccountButton } from "components/account-button.slint";
-import { PlaylistEditorDialog } from "components/playlist-editor-dialog.slint";
-import { ConfirmDialogView } from "components/confirm-dialog.slint";
+import { SearchHost } from "components/search/search-host.slint";
+import { Sidebar } from "components/sidebar/sidebar.slint";
+import { LibraryMenu } from "components/sidebar/library-menu.slint";
+import { CreateMenu } from "components/sidebar/create-menu.slint";
+import { RailTooltip } from "components/sidebar/rail-tooltip.slint";
+import { PlayerDock } from "components/player/player-dock.slint";
+import { LyricsPanel } from "components/player/lyrics-panel.slint";
+import { TitleBar } from "components/title-bar/title-bar.slint";
+import {
+    PlaylistEditorDialog,
+} from "components/overlays/playlist-editor-dialog.slint";
+import {
+    FolderEditorDialog,
+} from "components/overlays/folder-editor-dialog.slint";
+import {
+    PlaylistPickerDialog,
+} from "components/overlays/playlist-picker-dialog.slint";
+import {
+    FolderPickerDialog,
+} from "components/overlays/folder-picker-dialog.slint";
+import {
+    CollaboratorsDialogView,
+} from "components/overlays/collaborators-dialog.slint";
+import { InviteDialogView } from "components/overlays/invite-dialog.slint";
+import {
+    JoinPlaylistDialogView,
+} from "components/overlays/join-playlist-dialog.slint";
+import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
+import {
+    ArtistBioDialogView,
+} from "components/overlays/artist-bio-dialog.slint";
+import {
+    NotificationToast,
+} from "components/overlays/notification-toast.slint";
+import { LoginOverlay } from "components/overlays/login-overlay.slint";
 import { PlaylistPage } from "pages/playlist-page.slint";
-import { HomePage } from "pages/home-page.slint";
-import { ExplorePage } from "pages/explore-page.slint";
-import { UploadsPage } from "pages/uploads-page.slint";
+import { MusicPage } from "pages/music-page.slint";
 import { AlbumPage } from "pages/album-page.slint";
 import { ArtistPage } from "pages/artist-page.slint";
+import { RadioPage } from "pages/radio-page.slint";
+import { CreditsPage } from "pages/credits-page.slint";
+import { CreditsView, CreditPerson, CreditRole, CreditSection } from "states/credits-view.slint";
 import { ArtistTopTracksPage } from "pages/artist-top-tracks-page.slint";
-import { SearchResultsPage } from "pages/search-page.slint";
+import { SearchResultsPage } from "pages/search-results-page.slint";
 import { LibraryTracksPage } from "pages/library-tracks-page.slint";
 import { LibraryCollectionPage } from "pages/library-collection-page.slint";
+import { SettingsPage } from "pages/settings-page.slint";
+import { VideoPage } from "pages/video-page.slint";
 
-import { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef } from "state.slint";
-export { Library, PlaylistRef, FolderRef, LyricRow, Lyrics, PlaylistView, AlbumView, ArtistView, ArtistTopTracksView, Navigation, SearchView, SearchResultsView, Player, LibraryTracksView, LibraryAlbumsView, LibraryProfilesView, LibraryPlaylistsView, LibraryGridRow, Notifier, PlaylistEditor, ConfirmDialog, HomeView, ExploreView, UploadsView, HomeModuleRef, HomeRowRef }
+import {
+    FolderRef,
+    HomeModuleRef,
+    HomeRowRef,
+    LyricRow,
+    PlaylistRef,
+    SortOption,
+    ThemeItem,
+} from "models/index.slint";
+import {
+    CollectionSort,
+    LibrarySection,
+    MediaKind,
+    MusicTab,
+    NavPage,
+    NavTransition,
+    PlaybackContext,
+    SidebarSection,
+} from "enums/index.slint";
+import {
+    Layout,
+    Library,
+    Lyrics,
+    LyricsMode,
+    PlaylistView,
+    AlbumView,
+    ArtistView,
+    ArtistTopTracksView,
+    RadioView,
+    Navigation,
+    SearchView,
+    SearchResultsView,
+    Player,
+    LibraryTracksView,
+    LibraryAlbumsView,
+    LibraryProfilesView,
+    LibraryPlaylistsView,
+    LibraryMixesView,
+    LibraryFolderView,
+    LibraryVideosView,
+    Notifier,
+    PlaylistEditor,
+    FolderEditor,
+    PlaylistPicker,
+    FolderPicker,
+    CollaboratorsDialog,
+    InviteDialog,
+    JoinPlaylistDialog,
+    ConfirmDialog,
+    HomeView,
+    ExploreView,
+    UploadsView,
+    MusicView,
+    SidebarState,
+    SettingsView,
+} from "states/index.slint";
+import { ThemeKind, ThemeColors } from "themes/types.slint";
+export {
+    CreditsView,
+    CreditPerson,
+    CreditRole,
+    CreditSection,
+    Library,
+    PlaylistRef,
+    FolderRef,
+    LyricRow,
+    Lyrics,
+    LyricsMode,
+    PlaylistView,
+    PlaylistPicker,
+    CollaboratorsDialog,
+    InviteDialog,
+    JoinPlaylistDialog,
+    AlbumView,
+    ArtistView,
+    ArtistTopTracksView,
+    RadioView,
+    Navigation,
+    NavPage,
+    NavTransition,
+    LibrarySection,
+    MusicTab,
+    SidebarSection,
+    SearchView,
+    SearchResultsView,
+    Player,
+    LibraryTracksView,
+    LibraryAlbumsView,
+    LibraryProfilesView,
+    LibraryPlaylistsView,
+    LibraryMixesView,
+    LibraryFolderView,
+    LibraryVideosView,
+    Notifier,
+    PlaylistEditor,
+    FolderEditor,
+    ConfirmDialog,
+    HomeView,
+    ExploreView,
+    UploadsView,
+    MusicView,
+    HomeModuleRef,
+    HomeRowRef,
+    MediaKind,
+    PlaybackContext,
+    SidebarState,
+    SettingsView,
+    Theme,
+    ThemeKind,
+    ThemeColors,
+    ThemeItem,
+    CollectionSort,
+}
+export { LinkClipboard } from "components/primitives/copy-link-button.slint";
+export { SongFilter } from "components/song-list/song-list-view.slint";
 
-export component MainWindow inherits Window {
+export component AppWindow inherits Window {
     no-frame: true;
     title: "Slidal";
+    icon: @image-url("../resources/slidal.png");
     background: transparent;
+
+    in property <bool> rounded-corners: false;
 
     default-font-size: Theme.body-size;
     default-font-family: Theme.font-primary;
     default-font-weight: Theme.font-weight-body;
 
-    preferred-width: 1000px;
-    preferred-height: 600px;
+    preferred-width: 800px;
+    preferred-height: 800px;
     min-width: 760px;
     min-height: 300px;
+
+    private property <[SortOption]> album-sort-options: [
+        { field: CollectionSort.date-added, label: "Date added" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+        { field: CollectionSort.artist, label: "Artist" },
+        { field: CollectionSort.release-date, label: "Release date" },
+    ];
+    private property <[SortOption]> profile-sort-options: [
+        { field: CollectionSort.date-added, label: "Date added" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+    ];
+    private property <[SortOption]> videos-sort-options: [
+        { field: CollectionSort.date-added, label: "Date added" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+    ];
+    private property <[SortOption]> playlist-sort-options: [
+        { field: CollectionSort.date-added, label: "Date created" },
+        { field: CollectionSort.updated, label: "Date updated" },
+        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+    ];
 
     resize-border-width: root.maximized ? 0px : 6px;
 
@@ -45,725 +208,560 @@ export component MainWindow inherits Window {
     in-out property <bool> is-logged-in: false;
     in-out property <bool> login-result-visible: false;
 
-    private property <bool> login-active: root.login-busy || root.login-result-visible;
-
     callback open-login();
     callback open-profile();
     callback logout();
-    callback share-url(string);
-    callback activate(string);
-    callback open-album(int, string);
-    callback open-artist(int, string);
-    callback open-artist-top-tracks();
-    callback open-playlist(string, string);
-    callback open-card(int, string);
+    callback activate-section(SidebarSection);
+    callback music-tab-selected(MusicTab);
     callback search-requested(string);
     callback search-cleared();
-    callback search-hit(int, string);
-    callback open-search-results(string);
-    callback open-library(string);
-    callback toggle-track-favorite(int);
-    callback toggle-album-favorite();
-    callback toggle-artist-follow();
-    callback toggle-playlist-favorite();
-    callback toggle-playlist-visibility();
+    callback search-hit(MediaKind, string);
+    callback search-history-deleted(string, string);
+    callback search-recent-deleted(string);
+    callback search-recents-cleared();
+    callback search-recents-requested();
+    callback move-playlist-to-folder(string, string);
+    callback remove-playlist-from-folder(string, string);
+    callback delete-folder(string);
+    callback play-playlist-card(string, string, bool);
+    callback queue-playlist-card(string, string);
+    callback edit-playlist-card(string);
+    callback remove-track-from-playlist(int, string);
+    callback reload-playlist();
+    callback open-bio-link(string);
+    callback sidebar-toggle-requested();
+    callback minimize-requested();
 
     private property <length> dock-margin: Theme.spacing-lg;
-    private property <bool> search-keynav: false;
+    private property <bool> video-mode: Navigation.page == NavPage.video;
+    private property <length> page-bottom-inset: root.video-mode
+        ? 0px
+        : dock.height + 2 * root.dock-margin;
+    private property <bool> lyrics-shown: Lyrics.visible && !Player.is-video;
+    private property <length> sidebar-eff: SidebarState.user-collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
+    // Resize-driven lyrics mode flips must land at their final geometry on the
+    // same frame; the spring transition is for discrete open/close only.
+    private property <bool> live-resize: false;
+    private property <duration> lyrics-anim-duration: root.live-resize ? 0ms : Theme.duration-normal;
 
-    function move-search-selection(delta: int) {
-        let count = SearchView.suggestions.length + SearchView.hits.length;
-        if count == 0 {
-            SearchView.active-index = -1;
-            return;
-        }
-        search-keynav = true;
-        if SearchView.active-index < 0 {
-            SearchView.active-index = 0;
-            return;
-        }
-        SearchView.active-index = Math.mod(SearchView.active-index + delta + count, count);
+    init => { Layout.page-bottom-inset = root.page-bottom-inset; }
+    changed page-bottom-inset => { Layout.page-bottom-inset = root.page-bottom-inset; }
+
+    // Disarm parks the incoming page active-but-hidden for this dwell so the
+    // renderer stores its pose built from the NEW Navigation.transition; the
+    // entered-state animation then starts from that stored pose. Restarts are
+    // driven by Navigation.tick, not the armed edge, so a second navigation
+    // mid-dwell still gets a full dwell instead of a stale-pose animation.
+    private property <int> nav-tick: Navigation.tick;
+    changed nav-tick => {
+        page-arm-timer.stop();
+        page-arm-timer.start();
     }
 
-    function activate-search() {
-        if search-keynav
-                && SearchView.suggestions.length > 0
-                && SearchView.active-index >= 0
-                && SearchView.active-index < SearchView.suggestions.length {
-            let chosen = SearchView.suggestions[SearchView.active-index];
-            top-search.text = chosen;
-            SearchView.query = chosen;
-            search-keynav = false;
-            root.arm-search-debounce();
-            return;
-        }
-
-        let hit-index = SearchView.active-index - SearchView.suggestions.length;
-        if search-keynav && hit-index >= 0 && hit-index < SearchView.hits.length {
-            let kind = SearchView.hits[hit-index].kind;
-            let id = SearchView.hits[hit-index].id;
-            search-keynav = false;
-            root.dismiss-search();
-            root.search-hit(kind, id);
-            return;
-        }
-
-        if top-search.text != "" {
-            search-keynav = false;
-            root.dismiss-search();
-            root.open-search-results(top-search.text);
+    page-arm-timer := Timer {
+        interval: 32ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            Navigation.armed = true;
         }
     }
 
-    function arm-search-debounce() {
-        search-debounce.stop();
-        search-debounce.start();
+    function update-lyrics-mode(continuous: bool) {
+        LyricsMode.update(root.width, root.sidebar-eff, root.lyrics-shown, continuous);
     }
 
-    function dismiss-search() {
-        search-debounce.stop();
-        SearchView.visible = false;
-        SearchView.active-index = -1;
-        search-keynav = false;
-        top-search.blur();
-    }
-
-    function clear-search() {
-        search-debounce.stop();
-        SearchView.visible = false;
-        SearchView.active-index = -1;
-        root.search-cleared();
-    }
-
-    function reopen-search() {
-        if top-search.text == "" {
+    function toggle-lyrics() {
+        if (Player.is-video) {
             return;
         }
-        search-keynav = false;
-        SearchView.query = top-search.text;
-        SearchView.visible = true;
-        if SearchView.hits.length == 0 && SearchView.suggestions.length == 0 {
-            root.arm-search-debounce();
-        }
+        Lyrics.visible = !Lyrics.visible;
+        Lyrics.toggled();
+        self.update-lyrics-mode(false);
+    }
+
+    changed width => {
+        root.live-resize = true;
+        // restart() from a changed-callback is dropped by the runtime; stop+start re-arms
+        resize-settle.stop();
+        resize-settle.start();
+        root.update-lyrics-mode(true);
     }
 
     Rectangle {
         background: Theme.app-bg;
-        
+
         border-width: 1px;
         border-color: Theme.border-subtle;
-        border-radius: root.maximized ? 0px : Theme.radius-l;
+        border-radius: (root.maximized || !root.rounded-corners) ? 0px : Theme.radius-l;
         clip: true;
 
         search-backdrop := TouchArea {
-            width: 100%;
-            height: 100%;
             visible: SearchView.visible;
-            clicked => { root.dismiss-search(); }
+            clicked => { search-host.dismiss(); }
         }
 
         VerticalLayout {
-            Rectangle {
+            title-bar-host := Rectangle {
                 height: Theme.control-xl;
-                background: Theme.app-bg;
-                accessible-role: window-title-bar;
-                accessible-label: root.title;
 
-                WindowMoveArea {
-                    TouchArea {
-                        double-clicked => { root.maximized = !root.maximized; }
-                    }
-                    HorizontalLayout {
-                        padding-left: Theme.spacing-md;
-                        Text {
-                            text: root.title;
-                            font-size: Theme.small-size;
-                            font-weight: Theme.font-weight-bold;
-                            color: Theme.text-tertiary;
-                            vertical-alignment: center;
-                        }
-                        Rectangle { horizontal-stretch: 1; }
-                        AccountButton {
-                            is-logged-in: root.is-logged-in;
-                            open-login => { root.dismiss-search(); root.open-login(); }
-                            open-profile => { root.dismiss-search(); root.open-profile(); }
-                            logout => { root.dismiss-search(); root.logout(); }
-                        }
-                        TitleBarButton {
-                            label: "Minimize";
-                            icon-commands: Icons.window-minimize;
-                            clicked => { root.minimized = true; }
-                        }
-                        TitleBarButton {
-                            label: root.maximized ? "Restore" : "Maximize";
-                            icon-commands: root.maximized ? Icons.window-restore : Icons.window-maximize;
-                            clicked => { root.maximized = !root.maximized; }
-                        }
-                        TitleBarButton {
-                            label: "Close";
-                            hover-background: Theme.title-bar-close-hover;
-                            icon-commands: Icons.window-close;
-                            clicked => { root.close(); }
-                        }
-                    }
-                    
-                    top-search := SearchBar {
-                        y: (parent.height - self.height) / 2;
-                        x: (parent.width - self.width) / 2;
-                        width: parent.width / 2;
+                title-bar := TitleBar {
+                    width: 100%;
+                    height: 100%;
+                    title: root.title;
+                    maximized: root.maximized;
+                    can-go-back: Navigation.can-go-back;
+                    can-go-forward: Navigation.can-go-forward;
+                    is-logged-in: root.is-logged-in;
 
-                        edited(text) => {
-                            search-keynav = false;
-                            SearchView.query = text;
-                            if text == "" {
-                                root.clear-search();
-                            } else {
-                                SearchView.visible = true;
-                                root.arm-search-debounce();
-                            }
-                        }
-                        accepted(text) => { root.activate-search(); }
-                        move-selection(delta) => { root.move-search-selection(delta); }
-                        dismissed() => { root.dismiss-search(); }
-                        focused() => { root.reopen-search(); }
-                        blurred() => { root.dismiss-search(); }
-                        interacted() => { root.reopen-search(); }
+                    sidebar-toggled => {
+                        root.sidebar-toggle-requested();
+                        root.update-lyrics-mode(false);
                     }
+
+                    back => { Navigation.back(); }
+                    forward => { Navigation.forward(); }
+                    minimize => { root.minimize-requested(); }
+                    maximize-toggled => { root.maximized = !root.maximized; }
+                    close => { root.close(); }
+                    open-login => { search-host.dismiss(); root.open-login(); }
+                    open-profile => { search-host.dismiss(); root.open-profile(); }
+                    logout => { search-host.dismiss(); root.logout(); }
                 }
             }
 
-            HorizontalLayout {
+            shell-row := Rectangle {
                 vertical-stretch: 1;
 
                 sidebar := Sidebar {
-                    activate(id) => {
+                    x: 0;
+                    y: 0;
+                    height: 100%;
+
+                    activate-section(section) => {
                         library-menu.dismiss();
-                        root.activate(id);
+                        create-menu.dismiss();
+                        root.activate-section(section);
                     }
-                    create-playlist => { PlaylistEditor.start-create(); }
-                    library-menu-toggled => { library-menu.toggle(); }
+                    activate-playlist(id) => {
+                        library-menu.dismiss();
+                        create-menu.dismiss();
+                        Navigation.open-playlist-from-sidebar(id);
+                    }
+                    activate-folder(id) => {
+                        library-menu.dismiss();
+                        create-menu.dismiss();
+                        Navigation.open-folder-from-sidebar(id);
+                    }
+                    create-menu-toggled => {
+                        library-menu.dismiss();
+                        create-menu.toggle();
+                    }
+                    library-menu-toggled => {
+                        create-menu.dismiss();
+                        library-menu.toggle();
+                    }
+                    delete-folder(id) => { root.delete-folder(id); }
+                    play-playlist(id, title, shuffled) => { root.play-playlist-card(id, title, shuffled); }
+                    queue-playlist(id, title) => { root.queue-playlist-card(id, title); }
+                    edit-playlist(id) => { root.edit-playlist-card(id); }
                 }
 
-                content-panel := Rectangle {
+                pages-host := Rectangle {
+                    x: sidebar.width;
+                    y: 0;
+                    height: 100%;
+                    width: shell-row.width - sidebar.width;
+                    visible: !root.lyrics-shown || lyrics-panel.x > sidebar.width;
                     background: Theme.page-bg;
-                    horizontal-stretch: 1;
                     border-top-left-radius: Theme.radius-xl;
                     clip: true;
                     accessible-role: main;
 
-                    home-page := HomePage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "home";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                    states [
+                        docked-lyrics when root.lyrics-shown && LyricsMode.docked: {
+                            width: shell-row.width - sidebar.width - Theme.lyrics-panel-width;
+                            in-out {
+                                animate width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: root.live-resize ? ease : spring(0.3);
+                                }
+                            }
+                        }
+                    ]
 
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                    }
-
-                    explore-page := ExplorePage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "explore";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                    }
-
-                    uploads-page := UploadsPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "uploads";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
+                    music-page := MusicPage {
+                        tab-selected(tab) => { root.music-tab-selected(tab); }
                     }
 
                     playlist-page := PlaylistPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "playlist";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-                        playlist-title: PlaylistView.title;
-                        playlist-description: PlaylistView.description;
-                        owner-name: PlaylistView.owner-name;
-                        owner-artist-id: PlaylistView.owner-artist-id;
-                        cover: PlaylistView.cover;
-                        duration-seconds: PlaylistView.duration-seconds;
-                        is-owned: PlaylistView.is-owned;
-                        is-public <=> PlaylistView.is-public;
-                        is-favorite <=> PlaylistView.is-favorite;
-                        share-url: PlaylistView.share-url;
-                        songs <=> PlaylistView.songs;
-                        is-loading: PlaylistView.loading;
-                        load-error: PlaylistView.error;
+                        page: NavPage.playlist;
 
-                        play-playlist => { Player.play-context(playlist-page.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
-                        shuffle-playlist => { Player.play-context-shuffled(playlist-page.songs, 0, { kind: "playlist", id: PlaylistView.playlist-id, title: PlaylistView.title }); }
+                        play-playlist => { Player.play-context(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
+                        shuffle-playlist => { Player.play-context-shuffled(PlaylistView.songs, 0, { kind: PlaybackContext.playlist, id: PlaylistView.playlist-id, title: PlaylistView.title }); }
                         edit-playlist => { PlaylistEditor.start-edit(); }
-                        visibility-changed(is-public) => {
-                            root.toggle-playlist-visibility();
+                        add-to-queue => { Player.add-songs-to-queue(PlaylistView.songs); }
+                        retry => { root.reload-playlist(); }
+                        remove-track(track-id, item-id) => {
+                            root.remove-track-from-playlist(track-id, item-id);
                         }
-                        favorite-changed(is-favorite) => {
-                            root.toggle-playlist-favorite();
-                        }
-                        share(url) => { root.share-url(url); }
-                        add-to-queue => { Player.add-songs-to-queue(playlist-page.songs); }
-                        delete-playlist => {
-                            ConfirmDialog.title = "Delete playlist";
-                            ConfirmDialog.message = "Delete this playlist? This cannot be undone.";
-                            ConfirmDialog.confirm-label = "Delete";
-                            ConfirmDialog.destructive = true;
-                            ConfirmDialog.visible = true;
-                        }
-                        open-owner(artist-id, name) => { root.open-artist(artist-id, name); }
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
+                        delete-playlist => { ConfirmDialog.delete-playlist(PlaylistView.playlist-id); }
                     }
 
                     album-page := AlbumPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "album";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page: NavPage.album;
 
-                        album-title: AlbumView.title;
-                        album-version: AlbumView.version;
-                        album-type: AlbumView.album-type;
-                        artists: AlbumView.artists;
-                        cover: AlbumView.cover;
-                        track-count: AlbumView.track-count;
-                        duration-seconds: AlbumView.duration-seconds;
-                        disc-count: AlbumView.disc-count;
-                        release-date: AlbumView.release-date;
-                        copyright: AlbumView.copyright;
-                        label: AlbumView.label;
-                        is-favorite <=> AlbumView.is-favorite;
-                        share-url: AlbumView.share-url;
-                        songs <=> AlbumView.songs;
-                        other-versions: AlbumView.other-versions;
-                        more-albums: AlbumView.more-albums;
-                        related-artists: AlbumView.related-artists;
-                        related-albums: AlbumView.related-albums;
-                        versions-loading: AlbumView.versions-loading;
-                        more-albums-loading: AlbumView.more-albums-loading;
-                        related-artists-loading: AlbumView.related-artists-loading;
-                        related-albums-loading: AlbumView.related-albums-loading;
-                        is-loading: AlbumView.loading;
-                        load-error: AlbumView.error;
-
-                        play-album => { Player.play-context(album-page.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
-                        shuffle-album => { Player.play-context-shuffled(album-page.songs, 0, { kind: "album", id: AlbumView.album-id, title: AlbumView.title }); }
-                        favorite-changed(is-favorite) => {
-                            root.toggle-album-favorite();
-                        }
-                        share(url) => { root.share-url(url); }
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
+                        play-album => { Player.play-context(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
+                        shuffle-album => { Player.play-context-shuffled(AlbumView.songs, 0, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title }); }
                     }
 
                     artist-page := ArtistPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "artist";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page: NavPage.artist;
 
-                        artist-name: ArtistView.name;
-                        fan-count-text: ArtistView.fan-count-text;
-                        biography: ArtistView.biography;
-                        biography-short: ArtistView.biography-short;
-                        biography-expandable: ArtistView.biography-expandable;
-                        portrait: ArtistView.portrait;
-                        share-url: ArtistView.share-url;
-                        top-tracks <=> ArtistView.top-tracks;
-                        albums: ArtistView.albums;
-                        eps-singles: ArtistView.eps-singles;
-                        similar-artists: ArtistView.similar-artists;
-                        is-loading: ArtistView.loading;
-                        load-error: ArtistView.error;
-                        is-following <=> ArtistView.is-following;
-
-                        play-artist => { Player.play-context(artist-page.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
-                        shuffle-artist => { Player.play-context-shuffled(artist-page.top-tracks, 0, { kind: "artist", id: ArtistView.artist-id, title: ArtistView.name }); }
-                        follow-changed(is-following) => {
-                            root.toggle-artist-follow();
-                        }
-                        share(url) => { root.share-url(url); }
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
-                        view-all(section) => {
-                            if (section == "top-tracks") {
-                                root.open-artist-top-tracks();
-                            }
-                        }
+                        play-artist => { Player.play-context(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
+                        shuffle-artist => { Player.play-context-shuffled(ArtistView.top-tracks, 0, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name }); }
+                        radio-artist => { Navigation.open-artist-radio(ArtistView.artist-id, ArtistView.name); }
                     }
 
                     artist-top-tracks-page := ArtistTopTracksPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "artist-top-tracks";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-                        songs <=> ArtistTopTracksView.songs;
-                        artist-name: ArtistTopTracksView.artist-name;
-                        artist-id: ArtistTopTracksView.artist-id;
-                        is-loading: ArtistTopTracksView.loading;
-                        load-error: ArtistTopTracksView.error;
+                        page: NavPage.artist-top-tracks;
+                    }
 
-                        back-to-artist => { Navigation.page = "artist"; }
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
+                    radio-page := RadioPage {
+                        page: NavPage.radio;
+
+                        retry => { Navigation.retry-radio(); }
+                    }
+
+                    credits-page := CreditsPage {
+                        page: NavPage.credits;
                     }
 
                     search-page := SearchResultsPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "search";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-
-                        query: SearchResultsView.query;
-                        did-you-mean: SearchResultsView.did-you-mean;
-                        top-result: SearchResultsView.top-result;
-                        tracks <=> SearchResultsView.tracks;
-                        albums: SearchResultsView.albums;
-                        artists: SearchResultsView.artists;
-                        playlists: SearchResultsView.playlists;
-                        is-loading: SearchResultsView.loading;
-                        load-error: SearchResultsView.error;
+                        page: NavPage.search;
 
                         search-again(text) => {
-                            top-search.text = text;
-                            root.open-search-results(text);
-                        }
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        open-card(kind, id) => { root.open-card(kind, id); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
+                            search-host.set-query(text);
+                            Navigation.open-search-results(text);
                         }
                     }
 
                     library-tracks-page := LibraryTracksPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "library-tracks";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
-                        songs <=> LibraryTracksView.songs;
-                        is-loading: LibraryTracksView.loading;
-                        load-error: LibraryTracksView.error;
-
-                        open-artist(artist) => { root.open-artist(artist.id, artist.name); }
-                        open-album(album-id, album) => { root.open-album(album-id, album); }
-                        track-favorite-changed(track-id, is-favorite) => {
-                            root.toggle-track-favorite(track-id);
-                        }
+                        page: NavPage.library-tracks;
                     }
 
                     library-albums-page := LibraryCollectionPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "library-albums";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page: NavPage.library-albums;
                         page-title: "Albums";
                         empty-text: "No albums saved yet.";
                         filter-placeholder: "Search in albums…";
                         cards: LibraryAlbumsView.cards;
-                        rows: LibraryAlbumsView.rows;
-                        columns <=> LibraryAlbumsView.columns;
                         filter-text <=> LibraryAlbumsView.filter;
                         is-loading: LibraryAlbumsView.loading;
                         load-error: LibraryAlbumsView.error;
+                        sort-options: root.album-sort-options;
+                        sort-field: LibraryAlbumsView.sort-field;
+                        sort-ascending: LibraryAlbumsView.sort-ascending;
+                        sort-disabled: LibraryAlbumsView.loading;
 
-                        activated(index) => {
-                            root.open-card(LibraryAlbumsView.cards[index].kind, LibraryAlbumsView.cards[index].id);
-                        }
-                        columns-changed(count) => { LibraryAlbumsView.columns-changed(count); }
                         filter-changed(text) => { LibraryAlbumsView.filter-changed(text); }
+                        sort-requested(field) => { LibraryAlbumsView.sort-requested(field); }
                     }
 
                     library-profiles-page := LibraryCollectionPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "library-profiles";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page: NavPage.library-profiles;
                         page-title: "Profiles";
                         empty-text: "No profiles saved yet.";
                         filter-placeholder: "Search in profiles…";
                         cards: LibraryProfilesView.cards;
-                        rows: LibraryProfilesView.rows;
-                        columns <=> LibraryProfilesView.columns;
                         filter-text <=> LibraryProfilesView.filter;
                         is-loading: LibraryProfilesView.loading;
                         load-error: LibraryProfilesView.error;
+                        sort-options: root.profile-sort-options;
+                        sort-field: LibraryProfilesView.sort-field;
+                        sort-ascending: LibraryProfilesView.sort-ascending;
+                        sort-disabled: LibraryProfilesView.loading;
 
-                        activated(index) => {
-                            root.open-card(LibraryProfilesView.cards[index].kind, LibraryProfilesView.cards[index].id);
-                        }
-                        columns-changed(count) => { LibraryProfilesView.columns-changed(count); }
                         filter-changed(text) => { LibraryProfilesView.filter-changed(text); }
+                        sort-requested(field) => { LibraryProfilesView.sort-requested(field); }
+                    }
+
+                    library-videos-page := LibraryCollectionPage {
+                        page: NavPage.library-videos;
+                        page-title: "Videos";
+                        empty-text: "No videos saved yet.";
+                        filter-placeholder: "Search in videos…";
+                        cards: LibraryVideosView.cards;
+                        filter-text <=> LibraryVideosView.filter;
+                        is-loading: LibraryVideosView.loading;
+                        load-error: LibraryVideosView.error;
+                        sort-options: root.videos-sort-options;
+                        sort-field: LibraryVideosView.sort-field;
+                        sort-ascending: LibraryVideosView.sort-ascending;
+                        sort-disabled: LibraryVideosView.loading;
+
+                        filter-changed(text) => { LibraryVideosView.filter-changed(text); }
+                        sort-requested(field) => { LibraryVideosView.sort-requested(field); }
                     }
 
                     library-playlists-page := LibraryCollectionPage {
-                        x: 0;
-                        y: 0;
-                        width: 100%;
-                        height: 100%;
-                        visible: Navigation.page == "library-playlists";
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        page: NavPage.library-playlists;
                         page-title: "Playlists";
                         empty-text: "No playlists saved yet.";
                         filter-placeholder: "Search in playlists…";
                         cards: LibraryPlaylistsView.cards;
-                        rows: LibraryPlaylistsView.rows;
-                        columns <=> LibraryPlaylistsView.columns;
                         filter-text <=> LibraryPlaylistsView.filter;
                         is-loading: LibraryPlaylistsView.loading;
                         load-error: LibraryPlaylistsView.error;
+                        sort-options: root.playlist-sort-options;
+                        sort-field: LibraryPlaylistsView.sort-field;
+                        sort-ascending: LibraryPlaylistsView.sort-ascending;
+                        sort-disabled: LibraryPlaylistsView.loading;
+                        show-create-playlist: true;
+                        show-create-folder: true;
+                        show-join: true;
+                        card-menu-enabled: true;
 
-                        activated(index) => {
-                            root.open-card(LibraryPlaylistsView.cards[index].kind, LibraryPlaylistsView.cards[index].id);
-                        }
-                        columns-changed(count) => { LibraryPlaylistsView.columns-changed(count); }
                         filter-changed(text) => { LibraryPlaylistsView.filter-changed(text); }
+                        sort-requested(field) => { LibraryPlaylistsView.sort-requested(field); }
+                        create-playlist => { PlaylistEditor.start-create(); }
+                        create-folder => { FolderEditor.start-create(); }
+                        join-requested => { JoinPlaylistDialog.open(); }
+                        delete-folder(id) => { root.delete-folder(id); }
+                        play-card(id, title, shuffled) => {
+                            root.play-playlist-card(id, title, shuffled);
+                        }
+                        queue-card(id, title) => { root.queue-playlist-card(id, title); }
+                        edit-card(id) => { root.edit-playlist-card(id); }
                     }
 
-                    dock := PlayerDock {
-                        x: (content-panel.width - self.width) / 2;
-                        y: content-panel.height - self.height - root.dock-margin;
-                        available-width: content-panel.width;
+                    library-mixes-page := LibraryCollectionPage {
+                        page: NavPage.library-mixes;
+                        page-title: "Mixes & Radio";
+                        empty-text: "No mixes saved yet.";
+                        filter-placeholder: "Search in mixes…";
+                        cards: LibraryMixesView.cards;
+                        filter-text <=> LibraryMixesView.filter;
+                        is-loading: LibraryMixesView.loading;
+                        load-error: LibraryMixesView.error;
+                        sort-options: root.playlist-sort-options;
+                        sort-field: LibraryMixesView.sort-field;
+                        sort-ascending: LibraryMixesView.sort-ascending;
+                        sort-disabled: LibraryMixesView.loading;
 
-                        open-artist(id, name) => { root.open-artist(id, name); }
-                        open-album(id, title) => { root.open-album(id, title); }
-                        open-playlist(id, title) => { root.open-playlist(id, title); }
+                        filter-changed(text) => { LibraryMixesView.filter-changed(text); }
+                        sort-requested(field) => { LibraryMixesView.sort-requested(field); }
+                    }
+
+                    folder-page := LibraryCollectionPage {
+                        page: NavPage.folder;
+                        page-title: LibraryFolderView.title;
+                        empty-text: "No playlists in this folder.";
+                        filter-placeholder: "Search in folder…";
+                        cards: LibraryFolderView.cards;
+                        filter-text <=> LibraryFolderView.filter;
+                        is-loading: LibraryFolderView.loading;
+                        load-error: LibraryFolderView.error;
+                        sort-options: root.playlist-sort-options;
+                        sort-field: LibraryFolderView.sort-field;
+                        sort-ascending: LibraryFolderView.sort-ascending;
+                        sort-disabled: LibraryFolderView.loading;
+                        show-create-playlist: true;
+                        card-menu-enabled: true;
+                        in-folder: true;
+                        page-folder-id: LibraryFolderView.folder-id;
+
+                        filter-changed(text) => { LibraryFolderView.filter-changed(text); }
+                        sort-requested(field) => { LibraryFolderView.sort-requested(field); }
+                        create-playlist => { PlaylistEditor.start-create-in-folder(LibraryFolderView.folder-id); }
+                        create-folder => { FolderEditor.start-create(); }
+                        rename-folder(id, name) => { FolderEditor.start-rename(id, name); }
+                        delete-folder(id) => { root.delete-folder(id); }
+                        play-card(id, title, shuffled) => {
+                            root.play-playlist-card(id, title, shuffled);
+                        }
+                        queue-card(id, title) => { root.queue-playlist-card(id, title); }
+                        edit-card(id) => { root.edit-playlist-card(id); }
+                    }
+
+                    settings-page := SettingsPage {
+                        page: NavPage.settings;
+                    }
+
+                    video-page := VideoPage {
+                        page: NavPage.video;
                     }
                 }
 
-                Rectangle {
-                    background: Theme.page-bg;
+                lyrics-panel-backing := Rectangle {
+                    y: 0;
+                    height: 100%;
+                    x: lyrics-panel.x;
                     width: lyrics-panel.width;
-                    clip: true;
+                    background: Theme.page-bg;
+                    visible: root.lyrics-shown && LyricsMode.docked;
+                }
 
-                    lyrics-panel := LyricsPanel {
-                        y: 0;
+                lyrics-panel := Rectangle {
+                    y: 0;
+                    height: 100%;
+                    x: shell-row.width;
+                    width: 0px;
+
+                    states [
+                        docked-open when root.lyrics-shown && LyricsMode.docked: {
+                            x: shell-row.width - Theme.lyrics-panel-width;
+                            width: Theme.lyrics-panel-width;
+                            in {
+                                animate x, width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: root.live-resize ? ease : spring(0.3);
+                                }
+                            }
+                        }
+                        floating-open when root.lyrics-shown: {
+                            x: sidebar.width;
+                            width: shell-row.width - sidebar.width;
+                            in {
+                                animate x, width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: root.live-resize ? ease : spring(0.3);
+                                }
+                            }
+                        }
+                        hidden when !root.lyrics-shown: {
+                            x: shell-row.width;
+                            width: 0px;
+                            in {
+                                animate x, width {
+                                    duration: root.lyrics-anim-duration;
+                                    easing: ease-out;
+                                }
+                            }
+                        }
+                    ]
+
+                    if lyrics-panel.width > 0px: LyricsPanel {
+                        width: 100%;
                         height: 100%;
-                        width: Lyrics.visible ? 360px : 0px;
-                        animate width { duration: 250ms; easing: spring(0.3); }
-                        bottom-inset: dock.height + 2 * root.dock-margin;
+                        docked: LyricsMode.docked;
+                        bottom-inset: root.page-bottom-inset;
+                        lyrics-dismissed => { root.toggle-lyrics(); }
                     }
                 }
-            }
-            }
 
-            search-debounce := Timer {
-                interval: 220ms;
-                running: false;
-                triggered => {
-                    self.running = false;
-                    root.search-requested(top-search.text);
+                dock := PlayerDock {
+                    x: pages-host.x + (pages-host.width - self.width) / 2;
+                    y: root.video-mode && Player.video-chrome-hidden
+                        ? shell-row.height + 40px
+                        : shell-row.height - self.height - root.dock-margin;
+                    opacity: root.video-mode && Player.video-chrome-hidden ? 0.0 : 1.0;
+                    animate y {
+                        duration: Theme.duration-normal;
+                        enabled: root.video-mode && !root.live-resize;
+                    }
+                    animate opacity {
+                        duration: Theme.duration-fast;
+                        enabled: !root.live-resize;
+                    }
+                    available-width: pages-host.width;
+
+                    open-artist(artist) => { Navigation.open-artist(artist.id); }
+                    open-album(id) => { Navigation.open-album(id); }
+                    open-playlist(id) => { Navigation.open-playlist(id); }
+                    open-card(kind, id) => { Navigation.open-card(kind, id); }
+                    lyrics-toggled => { root.toggle-lyrics(); }
                 }
-            }
-
-            search-popup := SearchPopup {
-                anchor-x: top-search.anchor-x;
-                anchor-y: top-search.anchor-y + Theme.spacing-xs;
-                popup-width: top-search.width;
-                available-height: Math.max(Theme.control-xl, parent.height - (top-search.anchor-y + Theme.spacing-xs) - Theme.spacing-md);
-                suggestions: SearchView.suggestions;
-                hits: SearchView.hits;
-                active-index: SearchView.active-index;
-                loading: SearchView.loading;
-                error: SearchView.error;
-                query: SearchView.query;
-                visible: SearchView.visible && SearchView.query != "";
-
-                suggestion-activated(text) => {
-                    top-search.text = text;
-                    SearchView.query = text;
-                    SearchView.visible = true;
-                    root.arm-search-debounce();
-                }
-                hit-activated(kind, id) => {
-                    root.dismiss-search();
-                    root.search-hit(kind, id);
-                }
-                see-all-activated => {
-                    root.dismiss-search();
-                    root.open-search-results(top-search.text);
-                }
-            }
-
-            library-menu-backdrop := TouchArea {
-                x: sidebar.width;
-                y: Theme.control-xl;
-                width: parent.width - sidebar.width;
-                height: parent.height - Theme.control-xl;
-                visible: library-menu.open;
-                clicked => { library-menu.dismiss(); }
-            }
-
-            library-menu := LibraryMenu {
-                anchor-x: sidebar.library-anchor-x + sidebar.library-anchor-width + Theme.spacing-xs;
-                anchor-y: sidebar.library-anchor-y;
-                max-y: parent.height - Theme.spacing-sm;
-                activator-hovered: sidebar.library-hovered;
-                selected(id) => { root.open-library(id); }
             }
         }
+
+        resize-settle := Timer {
+            interval: 180ms;
+            running: false;
+            triggered => { root.live-resize = false; }
+        }
+
+        search-host := SearchHost {
+            search-requested(query) => { root.search-requested(query); }
+            search-cleared => { root.search-cleared(); }
+            search-hit(kind, id) => { root.search-hit(kind, id); }
+            search-history-deleted(id, query) => { root.search-history-deleted(id, query); }
+            search-recent-deleted(query) => { root.search-recent-deleted(query); }
+            search-recents-cleared => { root.search-recents-cleared(); }
+            recents-requested => { root.search-recents-requested(); }
+        }
+
+        menu-backdrop := TouchArea {
+            x: sidebar.width;
+            y: Theme.control-xl;
+            width: parent.width - sidebar.width;
+            height: parent.height - Theme.control-xl;
+            visible: library-menu.open || create-menu.open;
+            clicked => {
+                library-menu.dismiss();
+                create-menu.dismiss();
+            }
+        }
+
+        library-menu := LibraryMenu {
+            anchor-x: sidebar.library-anchor-x + sidebar.library-anchor-width + Theme.spacing-xs;
+            anchor-y: sidebar.library-anchor-y;
+            max-y: parent.height - Theme.spacing-sm;
+            activator-hovered: sidebar.library-hovered;
+            selected(id) => { Navigation.open-library(id); }
+        }
+
+        create-menu := CreateMenu {
+            anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
+            anchor-y: sidebar.create-anchor-y;
+            max-y: parent.height - Theme.spacing-sm;
+            playlist-requested => { PlaylistEditor.start-create(); }
+            folder-requested => { FolderEditor.start-create(); }
+        }
+    }
 
     rail-tooltip := RailTooltip {
         anchor-x: sidebar.rail-edge-x + Theme.spacing-xs;
         max-y: parent.height - Theme.spacing-sm;
     }
 
-    notification-toast := Rectangle {
+    notification-toast := NotificationToast {
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - 104px;
-        width: toast-text.preferred-width + 2 * Theme.spacing-lg;
-        height: Theme.control-xl;
-        border-radius: Theme.radius-xl;
-        background: Theme.panel-bg;
-        border-width: 1px;
-        border-color: Theme.border;
-        visible: Notifier.visible;
+    }
 
-        toast-text := Text {
-            text: Notifier.message;
-            font-size: Theme.small-size;
-            color: Theme.text-primary;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            accessible-role: none;
+    playlist-editor-dialog := PlaylistEditorDialog { }
+
+    folder-editor-dialog := FolderEditorDialog { }
+
+    playlist-picker-dialog := PlaylistPickerDialog { }
+
+    folder-picker-dialog := FolderPickerDialog {
+        choose(folder-id) => {
+            FolderPicker.visible = false;
+            root.move-playlist-to-folder(FolderPicker.playlist-id, folder-id);
+        }
+        remove => {
+            FolderPicker.visible = false;
+            root.remove-playlist-from-folder(FolderPicker.playlist-id, FolderPicker.parent-folder-id);
         }
     }
 
-    notifier-timer := Timer {
-        interval: 2600ms;
-        running: Notifier.visible;
-        triggered => { Notifier.visible = false; }
+    collaborators-dialog := CollaboratorsDialogView { }
+
+    invite-dialog := InviteDialogView { }
+
+    join-playlist-dialog := JoinPlaylistDialogView { }
+
+    confirm-dialog-view := ConfirmDialogView { }
+
+    artist-bio-dialog := ArtistBioDialogView {
+        bio-link(url) => { root.open-bio-link(url); }
     }
 
-    playlist-editor-dialog := PlaylistEditorDialog {}
-
-    confirm-dialog-view := ConfirmDialogView {}
-
-    login-result-timer := Timer {
-        interval: 1000ms;
-        running: root.login-result-visible;
-        triggered => { debug("hidden"); root.login-result-visible = false; }
-    }
-
-    login-overlay := Rectangle {
-        width: 100%;
-        height: 100%;
-        background: Theme.scrim;
-        opacity: root.login-active ? 1 : 0;
-        visible: root.login-active || self.opacity > 0;
-        animate opacity { duration: 1000ms; }
-
-        TouchArea {
-            width: 100%;
-            height: 100%;
-        }
-
-        VerticalLayout {
-            width: 100%;
-            height: 100%;
-            alignment: center;
-            spacing: Theme.spacing-md;
-
-            if root.login-busy : Text {
-                text: "Login in progress…";
-                font-size: Theme.body-size;
-                color: Theme.text-secondary;
-                horizontal-alignment: center;
-            }
-
-            if root.login-busy : HorizontalLayout {
-                alignment: center;
-
-                Rectangle {
-                    width: 176px;
-                    height: 4px;
-                    border-radius: 2px;
-                    background: Theme.border;
-                    clip: true;
-
-                    Rectangle {
-                        width: 64px;
-                        height: 100%;
-                        border-radius: 2px;
-                        background: Theme.accent;
-                        x: (parent.width - self.width) * abs(sin(180deg * animation-tick() / 900ms));
-                    }
-                }
-            }
-
-            if !root.login-busy && root.login-result-visible : HorizontalLayout {
-                alignment: center;
-
-                Rectangle {
-                    width: Theme.cover-xl;
-                    height: Theme.cover-xl;
-                    border-radius: self.width / 2;
-                    background: root.is-logged-in ? Theme.accent.with-alpha(0.5) : Theme.danger.with-alpha(0.5);
-
-                    Path {
-                        width: 128px;
-                        height: 128px;
-                        viewbox-width: 16;
-                        viewbox-height: 16;
-                        commands: root.is-logged-in ? Icons.success : Icons.cancel;
-                        fill: Theme.on-accent;
-                    }
-                }
-            }
-
-            if !root.login-busy && root.login-result-visible : Text {
-                text: root.is-logged-in ? "Signed in" : "Sign in failed";
-                font-size: Theme.body-size;
-                color: root.is-logged-in ? Theme.text-primary : Theme.danger;
-                horizontal-alignment: center;
-            }
-        }
+    login-overlay := LoginOverlay {
+        login-busy: root.login-busy;
+        is-logged-in: root.is-logged-in;
+        login-result-visible <=> root.login-result-visible;
     }
 }

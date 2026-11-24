@@ -1,0 +1,13 @@
+export global JoinPlaylistDialog {
+    in-out property <bool> visible: false;
+    in-out property <string> code: "";
+    in-out property <bool> busy: false;
+    in-out property <string> error: "";
+
+    callback open-requested();
+    callback submit-requested(string);
+
+    public function open() {
+        self.open-requested();
+    }
+}
