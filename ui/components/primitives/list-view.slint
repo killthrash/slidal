@@ -6,8 +6,6 @@ import { ScrollBar } from "scroll-bar.slint";
 // TouchArea (its filter phase is what tracks the pointer over rows), so any
 // specialization must route its `@children` into the Flickable below.
 component HoverScrollBase inherits Rectangle {
-    in property <bool> hover-scrollbar: true;
-
     in-out property <length> content-y <=> flick.content-y;
     in-out property <length> content-x <=> flick.content-x;
     in-out property <length> content-height <=> flick.content-height;
@@ -30,7 +28,7 @@ component HoverScrollBase inherits Rectangle {
     // offsets instead.
 
     hover-capture := TouchArea {
-        scroll-event(event) => { root.hover-scrollbar ? accept : reject }
+        scroll-event(event) => { accept }
 
         flick := Flickable {
             width: 100%;
@@ -40,7 +38,7 @@ component HoverScrollBase inherits Rectangle {
             @children
         }
 
-        if root.hover-scrollbar: ScrollBar {
+        ScrollBar {
             x: parent.width - self.width;
             y: 0;
             height: 100%;
