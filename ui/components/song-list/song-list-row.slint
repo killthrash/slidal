@@ -16,7 +16,7 @@ export component SongListRow inherits VerticalLayout {
     in property <bool> shows-date-added: false;
     in property <bool> shows-disc-header: false;
     in property <bool> removable: false;
-    in property <string> remove-label: "Remove";
+    in property <string> remove-label: @tr("Remove");
     in property <length> bottom-inset: 0px;
 
     callback play;
@@ -35,7 +35,7 @@ export component SongListRow inherits VerticalLayout {
         alignment: start;
 
         Text {
-            text: "Disc " + root.song.track.disc-number;
+            text: @tr("Disc {0}", root.song.track.disc-number);
             font-size: Theme.small-size;
             font-weight: Theme.font-weight-semibold;
             color: Theme.text-tertiary;

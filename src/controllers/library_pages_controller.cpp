@@ -1,5 +1,7 @@
 #include "library_pages_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/library_controller.h"
 #include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
@@ -214,8 +216,8 @@ void LibraryPagesController::fetch_tracks_page(std::uint64_t generation, std::st
             if (tracks_model_->row_count() > 0)
                 return;
 
-            view.set_error(error.message.empty() ? slint::SharedString{"Could not load tracks"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_tracks()));
         });
 }
 
@@ -312,8 +314,8 @@ void LibraryPagesController::fetch_cards_page(ViewKind kind, std::string cursor)
                 finish_cards(kind);
             } }, [this, kind, generation](tidal::Error error) {
             if (generation == view_for(kind).generation)
-                finish_cards(kind, error.message.empty() ? slint::SharedString{"Could not load collection"}
-                                                          : slint::SharedString{error.message}); });
+                finish_cards(kind, ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_collection())); });
 }
 
 void LibraryPagesController::open_collection(ViewKind kind, NavPage page)
@@ -404,8 +406,8 @@ void LibraryPagesController::fetch_folder_page(std::uint64_t generation, std::st
         },
         [this, generation](tidal::Error error) {
             if (generation == view_for(kind).generation)
-                finish_cards(kind, error.message.empty() ? slint::SharedString{"Could not load folder"}
-                                                         : slint::SharedString{error.message});
+                finish_cards(kind, ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_folder()));
         });
 }
 

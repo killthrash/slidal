@@ -26,7 +26,7 @@ export component RadioPage inherits PageSurface {
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-count-text:
-        RadioView.songs.length == 1 ? "1 track" : RadioView.songs.length + " tracks";
+        @tr("{n} track" | "{n} tracks" % RadioView.songs.length);
 
     page := VerticalLayout {
         x: 0;
@@ -64,7 +64,7 @@ export component RadioPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if RadioView.songs.length > 0: Text {
+                if RadioView.songs.length > 0 && RadioView.duration-seconds > 0: Text {
                     text: "·";
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
@@ -91,7 +91,7 @@ export component RadioPage inherits PageSurface {
             spacing: Theme.spacing-xs;
 
             ActionButton {
-                label: "Play";
+                label: @tr("Play");
                 icon-commands: Icons.play;
                 primary: true;
                 icon-only: root.compact-mode;
@@ -102,7 +102,7 @@ export component RadioPage inherits PageSurface {
             }
 
             ActionButton {
-                label: "Shuffle";
+                label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;
                 is-disabled: RadioView.songs.length == 0;
@@ -118,7 +118,7 @@ export component RadioPage inherits PageSurface {
             if RadioView.mix-id != "": ActionButton {
                 icon-only: true;
                 icon-commands: RadioView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
-                label: RadioView.is-favorite ? "Remove from favorites" : "Add to favorites";
+                label: RadioView.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                 is-active: RadioView.is-favorite;
                 clicked => {
                     Library.toggle-radio-favorite();
@@ -126,7 +126,7 @@ export component RadioPage inherits PageSurface {
             }
 
             if RadioView.mix-id != "": CopyLinkButton {
-                copy-label: "Copy mix link";
+                copy-label: @tr("Copy mix link");
                 share-url: "https://tidal.com/mix/" + RadioView.mix-id;
             }
 
@@ -137,7 +137,7 @@ export component RadioPage inherits PageSurface {
                 more-menu := ActionButton {
                     icon-only: true;
                     icon-commands: Icons.more-horizontal;
-                    label: "More actions";
+                    label: @tr("More actions");
                     is-disabled: !RadioView.complete;
                     is-active: more-popup.is-open;
                     clicked => { more-popup.show(); }
@@ -159,7 +159,7 @@ export component RadioPage inherits PageSurface {
                             spacing: Theme.spacing-xs;
 
                             MenuItem {
-                                text: "Add to playlist…";
+                                text: @tr("Add to playlist...");
                                 icon-commands: Icons.plus;
                                 clicked => {
                                     more-popup.close();
@@ -183,7 +183,7 @@ export component RadioPage inherits PageSurface {
 
             LoadState {
                 loading: RadioView.loading;
-                loading-text: "Loading radio…";
+                loading-text: @tr("Loading radio...");
                 error: RadioView.error;
             }
 
@@ -191,7 +191,7 @@ export component RadioPage inherits PageSurface {
                 alignment: center;
 
                 ActionButton {
-                    label: "Try again";
+                    label: @tr("Try again");
                     icon-commands: Icons.repeat;
                     clicked => { root.retry(); }
                 }

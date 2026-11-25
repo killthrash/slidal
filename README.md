@@ -39,6 +39,12 @@ If **Open at login** is unavailable in the Flatpak, check whether your desktop p
 
 Slidal has nearly full feature parity with the official TIDAL desktop client. Stream in HiRes Lossless, watch music videos, and follow along with lyrics. Browse your saved music, start radio from a track or artist, or put on one of your mixes.
 
+## Privacy
+
+Slidal connects directly to TIDAL for sign-in and playback. It keeps you signed in with a refresh token in your system keychain. Signing out clears that token. Slidal also stores recent searches and caches cover art on your device.
+
+Slidal doesn't send telemetry to the project maintainers. See the [TIDAL Privacy Notice](https://tidal.com/privacy) for how TIDAL handles your account and activity.
+
 ## Performance
 
 | App                   | Idle memory (Private bytes) | Startup Time    | Avg. CPU% (visible) | Avg. CPU% (minimized) | Avg. GPU (fullscreen video) |
@@ -106,3 +112,7 @@ Most of the code was written with AI. I used AI to draft implementations and the
 - [Font Awesome Free v7.3.1](https://fontawesome.com) - icon path data, copyright 2026 Fonticons, Inc. ([CC BY 4.0](LICENSES/CC-BY-4.0.txt))
 - [Tabler Icons](https://tabler.io) - HD and SD badge icon path data (MIT)
 - [Dolby](https://www.dolby.com) - Dolby and Dolby Atmos are trademarks of Dolby Laboratories; the Dolby double-D mark path data in `ui/icons.slint` is used to indicate Dolby Atmos content per TIDAL metadata.
+
+## Notice
+
+Slidal is an unofficial desktop client for TIDAL. It connects to TIDAL for sign-in and playback. Slidal is developed independently and is not affiliated with, endorsed by, or supported by TIDAL.

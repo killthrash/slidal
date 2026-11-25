@@ -59,7 +59,7 @@ export component ArtistPage inherits PageSurface {
                 alignment: start;
 
                 LinkText {
-                    text: "Read more…";
+                    text: @tr("Read more...");
                     font-weight: Theme.font-weight-semibold;
                     clicked => { ArtistView.bio-dialog-visible = true; }
                 }
@@ -75,7 +75,7 @@ export component ArtistPage inherits PageSurface {
             spacing: Theme.spacing-xs;
 
             ActionButton {
-                label: "Play";
+                label: @tr("Play");
                 icon-commands: Icons.play;
                 primary: true;
                 icon-only: root.compact-mode;
@@ -84,7 +84,7 @@ export component ArtistPage inherits PageSurface {
             }
 
             artist-shuffle := ActionButton {
-                label: "Shuffle";
+                label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;
                 is-disabled: ArtistView.top-tracks.length == 0;
@@ -92,7 +92,7 @@ export component ArtistPage inherits PageSurface {
             }
 
             if ArtistView.has-radio: ActionButton {
-                label: "Radio";
+                label: @tr("Radio");
                 icon-commands: Icons.mixes-radio;
                 icon-viewbox: 640;
                 icon-only: root.compact-mode;
@@ -101,7 +101,7 @@ export component ArtistPage inherits PageSurface {
             }
 
             ActionButton {
-                label: ArtistView.is-following ? "Following" : "Follow";
+                label: ArtistView.is-following ? @tr("Following") : @tr("Follow");
                 icon-commands: Icons.account;
                 icon-only: root.compact-mode;
                 is-active: ArtistView.is-following;
@@ -115,7 +115,7 @@ export component ArtistPage inherits PageSurface {
             }
 
             CopyLinkButton {
-                copy-label: "Copy artist link";
+                copy-label: @tr("Copy artist link");
                 share-url: ArtistView.share-url;
             }
         }
@@ -129,13 +129,13 @@ export component ArtistPage inherits PageSurface {
             vertical-stretch: 1;
             height: 96px;
             loading: ArtistView.loading;
-            loading-text: "Loading artist…";
+            loading-text: @tr("Loading artist...");
             error: ArtistView.error;
         }
 
         if !ArtistView.loading && ArtistView.error == "" && ArtistView.top-tracks.length > 0: SectionHeader {
-            title: "Top tracks";
-            action-label: "View all";
+            title: @tr("Top tracks");
+            action-label: @tr("View all");
             action => { Navigation.open-artist-top-tracks(); }
         }
 
@@ -144,7 +144,7 @@ export component ArtistPage inherits PageSurface {
             songs: ArtistView.top-tracks;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            empty-text: "No top tracks.";
+            empty-text: @tr("No top tracks");
 
             play(index) => {
                 Player.play-context(ArtistView.top-tracks, index, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name });

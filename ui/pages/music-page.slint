@@ -73,21 +73,21 @@ export component MusicPage inherits PageSurface {
         music-tab-home := MusicTabButton {
             icon: Icons.home;
             icon-viewbox: 640;
-            label: "Home";
+            label: @tr("Home");
             selected(tab) => { root.tab-selected(tab); }
         }
 
         music-tab-explore := MusicTabButton {
             tab: MusicTab.explore;
             icon: Icons.explore;
-            label: "Explore";
+            label: @tr("Explore");
             selected(tab) => { root.tab-selected(tab); }
         }
 
         music-tab-uploads := MusicTabButton {
             tab: MusicTab.uploads;
             icon: Icons.uploads;
-            label: "Uploads";
+            label: @tr("Uploads");
             selected(tab) => { root.tab-selected(tab); }
         }
     }

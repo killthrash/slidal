@@ -98,7 +98,7 @@ export component LibraryMenu inherits PopupPanel {
             spacing: Theme.spacing-xs;
 
             mixes-item := MenuItem {
-                text: "Mixes & Radio";
+                text: @tr("Mixes & Radio");
                 icon-commands: Icons.mixes-radio;
                 icon-viewbox: 640;
                 clicked => {
@@ -108,7 +108,7 @@ export component LibraryMenu inherits PopupPanel {
             }
 
             playlists-item := MenuItem {
-                text: "Playlists";
+                text: @tr("Playlists");
                 icon-commands: Icons.playlists;
                 icon-viewbox: 640;
                 clicked => {
@@ -118,7 +118,7 @@ export component LibraryMenu inherits PopupPanel {
             }
 
             albums-item := MenuItem {
-                text: "Albums";
+                text: @tr("Albums");
                 icon-commands: Icons.albums;
                 icon-viewbox: 640;
                 clicked => {
@@ -128,7 +128,7 @@ export component LibraryMenu inherits PopupPanel {
             }
 
             tracks-item := MenuItem {
-                text: "Tracks";
+                text: @tr("Tracks");
                 icon-commands: Icons.music-note;
                 clicked => {
                     root.dismiss();
@@ -137,7 +137,7 @@ export component LibraryMenu inherits PopupPanel {
             }
 
             profiles-item := MenuItem {
-                text: "Profiles";
+                text: @tr("Profiles");
                 icon-commands: Icons.account;
                 clicked => {
                     root.dismiss();
@@ -146,7 +146,7 @@ export component LibraryMenu inherits PopupPanel {
             }
 
             videos-item := MenuItem {
-                text: "Videos";
+                text: @tr("Videos");
                 icon-commands: Icons.video;
                 icon-viewbox: 640;
                 clicked => {

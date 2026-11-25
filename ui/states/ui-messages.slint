@@ -1,0 +1,93 @@
+export global UiMessages {
+    public function add-anyway() -> string { return @tr("Add anyway"); }
+    public function added-to-playlist() -> string { return @tr("Added to playlist"); }
+    public function already-in-playlist() -> string { return @tr("Already in playlist"); }
+    public function audio-conversion-failed() -> string { return @tr("Couldn't set up audio conversion"); }
+    public function audio-decode-failed() -> string { return @tr("Could not decode this track"); }
+    public function audio-seek-failed() -> string { return @tr("Couldn't jump to that point"); }
+    public function audio-stream-failed() -> string { return @tr("The audio stream stopped"); }
+    public function cannot-delete-playlists-inside() -> string { return @tr("Folder contains playlists"); }
+    public function collaborator() -> string { return @tr("Collaborator"); }
+    public function could-not-add-to-playlist() -> string { return @tr("Could not add to playlist"); }
+    public function could-not-copy-tracks() -> string { return @tr("Could not copy tracks"); }
+    public function could-not-create-folder() -> string { return @tr("Could not create folder"); }
+    public function could-not-create-invite() -> string { return @tr("Could not create invite"); }
+    public function could-not-create-playlist() -> string { return @tr("Could not create playlist"); }
+    public function could-not-delete-folder() -> string { return @tr("Could not delete folder"); }
+    public function could-not-delete-playlist() -> string { return @tr("Could not delete playlist"); }
+    public function could-not-join-playlist() -> string { return @tr("Could not join playlist"); }
+    public function could-not-load-album() -> string { return @tr("Could not load album"); }
+    public function could-not-load-artist() -> string { return @tr("Could not load artist"); }
+    public function could-not-load-collection() -> string { return @tr("Could not load collection"); }
+    public function could-not-load-explore() -> string { return @tr("Could not load Explore"); }
+    public function could-not-load-folder() -> string { return @tr("Could not load folder"); }
+    public function could-not-load-home() -> string { return @tr("Could not load home"); }
+    public function could-not-load-playlist() -> string { return @tr("Could not load playlist"); }
+    public function could-not-load-playlists() -> string { return @tr("Could not load playlists"); }
+    public function could-not-load-radio() -> string { return @tr("Could not load radio"); }
+    public function could-not-load-the-selected-image() -> string { return @tr("Could not load the selected image."); }
+    public function could-not-load-top-tracks() -> string { return @tr("Could not load top tracks"); }
+    public function could-not-load-track() -> string { return @tr("Could not load track"); }
+    public function could-not-load-tracks() -> string { return @tr("Could not load tracks"); }
+    public function could-not-move-playlist() -> string { return @tr("Could not move playlist"); }
+    public function could-not-open-artist-profile() -> string { return @tr("Could not open artist profile"); }
+    public function could-not-open-image-picker() -> string { return @tr("Could not open the image picker"); }
+    public function could-not-open-playlist() -> string { return @tr("Could not open playlist"); }
+    public function could-not-read-playlist() -> string { return @tr("Could not read playlist"); }
+    public function could-not-read-the-selected-image() -> string { return @tr("Could not read the selected image."); }
+    public function could-not-read-the-track-stream() -> string { return @tr("Couldn't read the audio stream"); }
+    public function could-not-remove-playlist() -> string { return @tr("Could not remove playlist"); }
+    public function could-not-remove-track() -> string { return @tr("Could not remove track"); }
+    public function could-not-rename-folder() -> string { return @tr("Could not rename folder"); }
+    public function could-not-resolve-invite() -> string { return @tr("Could not check invite link"); }
+    public function could-not-revoke-invite() -> string { return @tr("Could not revoke invite"); }
+    public function could-not-save-playlist() -> string { return @tr("Could not save playlist"); }
+    public function could-not-update-favorites() -> string { return @tr("Could not update favorites"); }
+    public function could-not-upload-cover() -> string { return @tr("Could not upload cover"); }
+    public function couldnt-load-lyrics() -> string { return @tr("Couldn't load lyrics"); }
+    public function couldnt-load-this-video() -> string { return @tr("Couldn't load this video"); }
+    public function couldnt-reach-the-video-stream() -> string { return @tr("Couldn't reach the video stream"); }
+    public function credits-incomplete() -> string { return @tr("Some credits could not be loaded."); }
+    public function delete() -> string { return @tr("Delete"); }
+    public function delete-folder() -> string { return @tr("Delete folder"); }
+    public function delete-folder-message() -> string { return @tr("Move the playlists out before deleting this folder."); }
+    public function duplicate-track-message() -> string { return @tr("This track is already in the playlist. Add it again?"); }
+    public function duplicate-tracks-message(duplicates: int, total: int) -> string { return @tr("{0} of {1} tracks are already in this playlist.", duplicates, total); }
+    public function enter-an-invite-link() -> string { return @tr("Enter an invite link"); }
+    public function folder-deleted() -> string { return @tr("Folder deleted"); }
+    public function image-must-be-20-mb-or-smaller() -> string { return @tr("Image must be 20 MB or smaller."); }
+    public function invite-link-revoked() -> string { return @tr("Invite link revoked"); }
+    public function invite-not-found-or-expired() -> string { return @tr("This invite link is invalid or has expired"); }
+    public function joined-playlist() -> string { return @tr("Joined playlist"); }
+    public function keychain-read-failed() -> string { return @tr("Couldn't read your saved session"); }
+    public function keychain-remove-failed() -> string { return @tr("Couldn't remove your saved session"); }
+    public function keychain-write-failed() -> string { return @tr("Couldn't keep you signed in. You may need to sign in again."); }
+    public function login() -> string { return @tr("Sign in"); }
+    public function no-audio-output-device-available() -> string { return @tr("No audio output device found"); }
+    public function no-radio-available() -> string { return @tr("No radio available"); }
+    public function nothing-to-copy() -> string { return @tr("Nothing to copy"); }
+    public function pick-a-different-playlist() -> string { return @tr("Pick a different playlist"); }
+    public function playback-failed() -> string { return @tr("Playback error"); }
+    public function playlist-created-but-the-cover-could-not-be-uploaded() -> string { return @tr("Playlist created. Couldn't upload the cover."); }
+    public function playlist-is-now-public() -> string { return @tr("Playlist is now public"); }
+    public function playlist-is-now-unlisted() -> string { return @tr("Playlist is now unlisted"); }
+    public function playlist-tracks-copied() -> string { return @tr("Playlist tracks copied"); }
+    public function search-unavailable() -> string { return @tr("Search unavailable"); }
+    public function session-expired() -> string { return @tr("Your session expired. Sign in again."); }
+    public function sign-in-expired() -> string { return @tr("Sign-in expired"); }
+    public function sign-in-failed() -> string { return @tr("Couldn't sign in"); }
+    public function this-account-has-no-artist-profile() -> string { return @tr("This account has no artist profile"); }
+    public function this-invite-is-not-for-collaborators() -> string { return @tr("This link doesn't grant editing access"); }
+    public function tidal-unreachable() -> string { return @tr("Couldn't connect to TIDAL. Check your connection and reopen Slidal."); }
+    public function track-playback-failed(title: string, reason: string) -> string { return @tr("Couldn't play {0} ({1})", title, reason); }
+    public function track-unavailable() -> string { return @tr("Track unavailable"); }
+    public function track-unavailable-on-tidal() -> string { return @tr("Track unavailable on TIDAL"); }
+    public function tracks-already-in-playlist() -> string { return @tr("Tracks already in playlist"); }
+    public function video-protected() -> string { return @tr("This video is protected and can't be played"); }
+    public function video-unavailable() -> string { return @tr("This video can't be played right now"); }
+    public function webview-runtime-missing(url: string) -> string { return @tr("Install WebView2 from {0}, then try signing in again.", url); }
+
+    public function consecutive-playback-failures(count: int) -> string {
+        return @tr("{n} track in a row failed to play" | "{n} tracks in a row failed to play" % count);
+    }
+}

@@ -52,7 +52,7 @@ export component SongTableHeader inherits Rectangle {
             horizontal-stretch: SongColumns.title-stretch;
             preferred-width: 0px;
             min-width: 0px;
-            text: "Title";
+            text: @tr("Title");
             sortable: root.sortable;
             active: root.sort-column == SongSort.title;
             ascending: root.sort-ascending;
@@ -63,7 +63,7 @@ export component SongTableHeader inherits Rectangle {
             horizontal-stretch: SongColumns.artist-stretch;
             preferred-width: 0px;
             min-width: 0px;
-            text: "Artist";
+            text: @tr("Artist");
             sortable: root.sortable;
             active: root.sort-column == SongSort.artist;
             ascending: root.sort-ascending;
@@ -74,7 +74,7 @@ export component SongTableHeader inherits Rectangle {
             horizontal-stretch: SongColumns.album-stretch;
             preferred-width: 0px;
             min-width: 0px;
-            text: "Album";
+            text: @tr("Album");
             sortable: root.sortable;
             active: root.sort-column == SongSort.album;
             ascending: root.sort-ascending;
@@ -83,7 +83,7 @@ export component SongTableHeader inherits Rectangle {
 
         if root.show-date-added: SongHeaderCell {
             width: SongColumns.date-added;
-            text: "Date added";
+            text: @tr("Date added");
             sortable: root.sortable;
             active: root.sort-column == SongSort.date-added;
             ascending: root.sort-ascending;
@@ -94,7 +94,7 @@ export component SongTableHeader inherits Rectangle {
             width: SongColumns.duration;
             icon-commands: Icons.clock;
             right-aligned: true;
-            announce-label: "Duration";
+            announce-label: @tr("Duration");
             sortable: root.sortable;
             active: root.sort-column == SongSort.duration;
             ascending: root.sort-ascending;

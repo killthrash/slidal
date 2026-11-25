@@ -33,8 +33,8 @@ std::int64_t retry_after_seconds(const cpr::Header &headers)
 
 } // namespace
 
-TidalClient::TidalClient(TokenStore &tokens, Dispatcher dispatch)
-    : tokens_(tokens), dispatch_(std::move(dispatch))
+TidalClient::TidalClient(TokenStore &tokens, Dispatcher dispatch, std::string_view locale)
+    : tokens_(tokens), dispatch_(std::move(dispatch)), locale_(locale)
 {
     workers_.reserve(k_client_workers);
     for (unsigned index = 0; index < k_client_workers; ++index)
@@ -51,6 +51,21 @@ TidalClient::~TidalClient()
     for (auto &worker : workers_)
         if (worker.joinable())
             worker.join();
+}
+
+void TidalClient::set_locale(std::string_view locale)
+{
+    locale_ = locale;
+}
+
+Params TidalClient::desktop_params() const
+{
+    return {
+        {"deviceType", "DESKTOP"},
+        {"systemType", "DESKTOP"},
+        {"clientVersion", std::string{config::client_version}},
+        {"locale", locale_},
+    };
 }
 
 void TidalClient::submit(std::function<void(cpr::Session &)> task)
@@ -88,29 +103,28 @@ void TidalClient::post(std::function<void()> fn)
     dispatch_(std::move(fn));
 }
 
-void TidalClient::authenticate(std::function<void(bool, std::string)> on_done)
+void TidalClient::authenticate(std::function<void(SessionRestore)> on_done)
 {
     submit(
         [this, on_done = std::move(on_done)](cpr::Session &) {
-            bool ok = false;
-            std::string error;
+            auto result = SessionRestore::missing;
             const KeychainResult loaded = tokens_.load();
             if (loaded == KeychainResult::error) {
-                error = "Could not read the saved sign-in";
+                result = SessionRestore::keychain_failed;
             } else if (loaded == KeychainResult::loaded) {
                 switch (tokens_.refresh(tokens_.session())) {
                 case RefreshResult::ok:
-                    ok = true;
+                    result = SessionRestore::restored;
                     break;
                 case RefreshResult::revoked:
-                    error = "Your session expired. Sign in again.";
+                    result = SessionRestore::expired;
                     break;
                 case RefreshResult::failed:
-                    error = "Could not reach TIDAL. Check your connection and restart.";
+                    result = SessionRestore::unreachable;
                     break;
                 }
             }
-            post([on_done, ok, error] { on_done(ok, std::move(error)); });
+            post([on_done, result] { on_done(result); });
         });
 }
 

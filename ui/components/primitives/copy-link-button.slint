@@ -12,19 +12,19 @@ export global LinkClipboard {
         if root.write(url) {
             return true;
         }
-        Notifier.show("Could not copy link");
+        Notifier.show(@tr("Could not copy link"));
         return false;
     }
 
     public function copy-with-toast(url: string) {
         if root.copy(url) {
-            Notifier.show("Link copied");
+            Notifier.show(@tr("Link copied"));
         }
     }
 }
 
 export component CopyLinkButton inherits ActionButton {
-    in property <string> copy-label: "Copy link";
+    in property <string> copy-label: @tr("Copy link");
     in property <string> share-url;
 
     private property <bool> copied: false;
@@ -32,7 +32,7 @@ export component CopyLinkButton inherits ActionButton {
 
     icon-only: true;
     icon-commands: root.copied ? Icons.check : Icons.share;
-    label: root.copied ? "Link copied" : root.copy-label;
+    label: root.copied ? @tr("Link copied") : root.copy-label;
     is-active: root.copied;
     is-disabled: root.share-url == "";
 

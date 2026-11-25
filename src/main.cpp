@@ -19,6 +19,8 @@ int run_app(std::vector<std::string> args)
 #endif
 
     auto ui = AppWindow::create();
+    ui->set_build_version(SLIDAL_BUILD_VERSION);
+    ui->set_release_build(SLIDAL_RELEASE_BUILD);
     slidal::AppWindowController logic(ui, std::move(args), std::move(settings));
     if (logic.is_primary()) {
 #ifdef __linux__

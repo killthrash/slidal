@@ -28,6 +28,7 @@ import {
     JoinPlaylistDialogView,
 } from "components/overlays/join-playlist-dialog.slint";
 import { ConfirmDialogView } from "components/overlays/confirm-dialog.slint";
+import { AboutDialog } from "components/overlays/about-dialog.slint";
 import {
     ArtistBioDialogView,
 } from "components/overlays/artist-bio-dialog.slint";
@@ -162,6 +163,7 @@ export {
     ThemeItem,
     CollectionSort,
 }
+export { UiMessages } from "states/ui-messages.slint";
 export { LinkClipboard } from "components/primitives/copy-link-button.slint";
 export { SongFilter } from "components/song-list/song-list-view.slint";
 
@@ -170,6 +172,8 @@ export component AppWindow inherits Window {
     title: "Slidal";
     icon: @image-url("../resources/slidal.png");
     background: transparent;
+    in property <string> build-version;
+    in property <bool> release-build;
 
     in property <bool> rounded-corners: false;
 
@@ -183,23 +187,23 @@ export component AppWindow inherits Window {
     min-height: 300px;
 
     private property <[SortOption]> album-sort-options: [
-        { field: CollectionSort.date-added, label: "Date added" },
-        { field: CollectionSort.alphabetical, label: "Alphabetical" },
-        { field: CollectionSort.artist, label: "Artist" },
-        { field: CollectionSort.release-date, label: "Release date" },
+        { field: CollectionSort.date-added, label: @tr("Date added") },
+        { field: CollectionSort.alphabetical, label: @tr("Alphabetical") },
+        { field: CollectionSort.artist, label: @tr("Artist") },
+        { field: CollectionSort.release-date, label: @tr("Release date") },
     ];
     private property <[SortOption]> profile-sort-options: [
-        { field: CollectionSort.date-added, label: "Date added" },
-        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+        { field: CollectionSort.date-added, label: @tr("Date added") },
+        { field: CollectionSort.alphabetical, label: @tr("Alphabetical") },
     ];
     private property <[SortOption]> videos-sort-options: [
-        { field: CollectionSort.date-added, label: "Date added" },
-        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+        { field: CollectionSort.date-added, label: @tr("Date added") },
+        { field: CollectionSort.alphabetical, label: @tr("Alphabetical") },
     ];
     private property <[SortOption]> playlist-sort-options: [
-        { field: CollectionSort.date-added, label: "Date created" },
-        { field: CollectionSort.updated, label: "Date updated" },
-        { field: CollectionSort.alphabetical, label: "Alphabetical" },
+        { field: CollectionSort.date-added, label: @tr("Date created") },
+        { field: CollectionSort.updated, label: @tr("Date updated") },
+        { field: CollectionSort.alphabetical, label: @tr("Alphabetical") },
     ];
 
     resize-border-width: root.maximized ? 0px : 6px;
@@ -452,9 +456,9 @@ export component AppWindow inherits Window {
 
                     library-albums-page := LibraryCollectionPage {
                         page: NavPage.library-albums;
-                        page-title: "Albums";
-                        empty-text: "No albums saved yet.";
-                        filter-placeholder: "Search in albums…";
+                        page-title: @tr("Albums");
+                        empty-text: @tr("No albums saved yet");
+                        filter-placeholder: @tr("Search in albums...");
                         cards: LibraryAlbumsView.cards;
                         filter-text <=> LibraryAlbumsView.filter;
                         is-loading: LibraryAlbumsView.loading;
@@ -470,9 +474,9 @@ export component AppWindow inherits Window {
 
                     library-profiles-page := LibraryCollectionPage {
                         page: NavPage.library-profiles;
-                        page-title: "Profiles";
-                        empty-text: "No profiles saved yet.";
-                        filter-placeholder: "Search in profiles…";
+                        page-title: @tr("Profiles");
+                        empty-text: @tr("No profiles saved yet");
+                        filter-placeholder: @tr("Search in profiles...");
                         cards: LibraryProfilesView.cards;
                         filter-text <=> LibraryProfilesView.filter;
                         is-loading: LibraryProfilesView.loading;
@@ -488,9 +492,9 @@ export component AppWindow inherits Window {
 
                     library-videos-page := LibraryCollectionPage {
                         page: NavPage.library-videos;
-                        page-title: "Videos";
-                        empty-text: "No videos saved yet.";
-                        filter-placeholder: "Search in videos…";
+                        page-title: @tr("Videos");
+                        empty-text: @tr("No videos saved yet");
+                        filter-placeholder: @tr("Search in videos...");
                         cards: LibraryVideosView.cards;
                         filter-text <=> LibraryVideosView.filter;
                         is-loading: LibraryVideosView.loading;
@@ -506,9 +510,9 @@ export component AppWindow inherits Window {
 
                     library-playlists-page := LibraryCollectionPage {
                         page: NavPage.library-playlists;
-                        page-title: "Playlists";
-                        empty-text: "No playlists saved yet.";
-                        filter-placeholder: "Search in playlists…";
+                        page-title: @tr("Playlists");
+                        empty-text: @tr("No playlists saved yet");
+                        filter-placeholder: @tr("Search in playlists...");
                         cards: LibraryPlaylistsView.cards;
                         filter-text <=> LibraryPlaylistsView.filter;
                         is-loading: LibraryPlaylistsView.loading;
@@ -537,9 +541,9 @@ export component AppWindow inherits Window {
 
                     library-mixes-page := LibraryCollectionPage {
                         page: NavPage.library-mixes;
-                        page-title: "Mixes & Radio";
-                        empty-text: "No mixes saved yet.";
-                        filter-placeholder: "Search in mixes…";
+                        page-title: @tr("Mixes & Radio");
+                        empty-text: @tr("No mixes saved yet");
+                        filter-placeholder: @tr("Search in mixes...");
                         cards: LibraryMixesView.cards;
                         filter-text <=> LibraryMixesView.filter;
                         is-loading: LibraryMixesView.loading;
@@ -556,8 +560,8 @@ export component AppWindow inherits Window {
                     folder-page := LibraryCollectionPage {
                         page: NavPage.folder;
                         page-title: LibraryFolderView.title;
-                        empty-text: "No playlists in this folder.";
-                        filter-placeholder: "Search in folder…";
+                        empty-text: @tr("No playlists in this folder");
+                        filter-placeholder: @tr("Search in folder...");
                         cards: LibraryFolderView.cards;
                         filter-text <=> LibraryFolderView.filter;
                         is-loading: LibraryFolderView.loading;
@@ -586,6 +590,7 @@ export component AppWindow inherits Window {
 
                     settings-page := SettingsPage {
                         page: NavPage.settings;
+                        open-about => { about-dialog.open = true; }
                     }
 
                     video-page := VideoPage {
@@ -754,6 +759,12 @@ export component AppWindow inherits Window {
     join-playlist-dialog := JoinPlaylistDialogView { }
 
     confirm-dialog-view := ConfirmDialogView { }
+
+    about-dialog := AboutDialog {
+        build-version: root.build-version;
+        release-build: root.release-build;
+        dismissed => { self.open = false; }
+    }
 
     artist-bio-dialog := ArtistBioDialogView {
         bio-link(url) => { root.open-bio-link(url); }

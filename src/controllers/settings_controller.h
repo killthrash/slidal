@@ -11,11 +11,15 @@ namespace slidal
 {
 
 class PlayerController;
+namespace tidal
+{
+class TidalClient;
+}
 
 class SettingsController
 {
   public:
-    SettingsController(SettingsStore &settings, PlayerController &player,
+    SettingsController(SettingsStore &settings, PlayerController &player, tidal::TidalClient &client,
                        slint::ComponentHandle<AppWindow> window);
 
     void open();
@@ -27,6 +31,7 @@ class SettingsController
     void set_hardware_acceleration(bool enabled);
     void set_launch_at_login(bool enabled);
     void set_theme_kind(ThemeKind kind);
+    bool set_language(int index);
     void restore_theme();
     void clear_cover_cache();
 
@@ -35,6 +40,7 @@ class SettingsController
 
     SettingsStore &settings_;
     PlayerController &player_;
+    tidal::TidalClient &client_;
     slint::ComponentHandle<AppWindow> window_;
 };
 

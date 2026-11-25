@@ -115,8 +115,17 @@ jobs:
           BUILD_VERIFY_SCCACHE: '1'
         run: |
           $sccache = $env:SCCACHE_EXE.Replace('\', '/')
-          $env:BUILD_CMAKE_ARGS = "-DCMAKE_C_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_CXX_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_POLICY_DEFAULT_CMP0141=NEW"
-          & platform\windows\build.bat --parallel 4
+          $buildVersion = "$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
+          $releaseBuild = 'OFF'
+          $packageVersion = "0.0.0-dev.$buildVersion"
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $buildVersion = $env:GITHUB_REF_NAME.Substring(1)
+            $releaseBuild = 'ON'
+            $packageVersion = $buildVersion
+          }
+          "PACKAGE_VERSION=$packageVersion" >> $env:GITHUB_ENV
+          $env:BUILD_CMAKE_ARGS = "-DCMAKE_C_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_CXX_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DSLIDAL_BUILD_VERSION=$buildVersion -DSLIDAL_RELEASE_BUILD=$releaseBuild"
+          & platform\windows\build.bat -j 1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compiler cache stats
         if: always()
@@ -172,8 +181,7 @@ jobs:
       - name: Package Windows downloads
         shell: pwsh
         run: |
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { "0.0.0-dev.$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT" }
-          platform/windows/package-windows.ps1 -BuildDirectory build-Release -Archive dist/Slidal-windows-x64.zip -InstallerVersion $version
+          platform/windows/package-windows.ps1 -BuildDirectory build-Release -Archive dist/Slidal-windows-x64.zip -InstallerVersion $env:PACKAGE_VERSION
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-x64

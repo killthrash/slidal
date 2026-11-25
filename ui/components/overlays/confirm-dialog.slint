@@ -35,7 +35,7 @@ export component ConfirmDialogView inherits DialogShell {
         DialogFooter {
             cancel := ActionButton {
 
-                label: "Cancel";
+                label: @tr("Cancel");
                 primary: ConfirmDialog.cancel-primary;
                 clicked => { root.request-dismiss(); }
             }

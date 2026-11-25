@@ -1,0 +1,1222 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Slidal\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 1 : 2);\n"
+
+msgid "AAC 320 kbps"
+msgstr "AAC 320 kb/s"
+
+msgid "AAC 96 kbps"
+msgstr "AAC 96 kb/s"
+
+msgid "About Slidal"
+msgstr "O aplikacji Slidal"
+
+msgid "Keep loudness differences between tracks on an album"
+msgstr "Zachowaj różnice głośności między utworami na albumie"
+
+msgid "Around 480p (least data)"
+msgstr "Około 480p (najmniejsze zużycie danych)"
+
+msgid "Around 720p"
+msgstr "Około 720p"
+
+msgid "Audio quality"
+msgstr "Jakość dźwięku"
+
+msgid "Autoplay"
+msgstr "Autoodtwarzanie"
+
+msgid "High quality"
+msgstr "Wysoka jakość"
+
+msgid "Cancel"
+msgstr "Anuluj"
+
+msgid "Clear cover cache"
+msgstr "Wyczyść pamięć podręczną okładek"
+
+msgid "Clear"
+msgstr "Wyczyść"
+
+msgid "Cobalt Dark"
+msgstr "Ciemny kobalt"
+
+msgid "Cobalt Light"
+msgstr "Jasny kobalt"
+
+msgid "Copyright (C) 2026 Slidal contributors"
+msgstr "Prawa autorskie (C) 2026 autorzy aplikacji Slidal"
+
+msgid "Could not update startup setting"
+msgstr "Nie udało się zmienić ustawienia uruchamiania"
+
+msgid "Could not open the TIDAL Privacy Notice"
+msgstr "Nie udało się otworzyć informacji o prywatności TIDAL"
+
+msgid "Could not open the TIDAL Terms & Conditions"
+msgstr "Nie udało się otworzyć regulaminu TIDAL"
+
+msgid "Could not open the link in your browser."
+msgstr "Nie udało się otworzyć linku w przeglądarce."
+
+msgid "Cover cache is already empty"
+msgstr "Pamięć podręczna okładek jest już pusta"
+
+msgid "Data saver"
+msgstr "Oszczędzanie danych"
+
+msgid "Deep green and mint"
+msgstr "Ciemna zieleń i mięta"
+
+msgid "Adjust each track to the target loudness"
+msgstr "Dostosuj głośność każdego utworu do poziomu docelowego"
+
+msgid "Espresso Dark"
+msgstr "Ciemne espresso"
+
+msgid "Espresso and parchment"
+msgstr "Espresso i pergamin"
+
+msgid "FLAC 16-bit / 44.1 kHz"
+msgstr "FLAC 16 bitów / 44,1 kHz"
+
+msgid "FLAC up to 24-bit / 192 kHz"
+msgstr "FLAC do 24 bitów / 192 kHz"
+
+msgid "Forest Dark"
+msgstr "Ciemna leśna zieleń"
+
+msgid "General"
+msgstr "Ogólne"
+
+msgid "Graphite Dark"
+msgstr "Ciemny grafit"
+
+msgid "Graphite and pale blue"
+msgstr "Grafit i jasny błękit"
+
+msgid "Hardware acceleration"
+msgstr "Przyspieszenie sprzętowe"
+
+msgid "Hi-Res Lossless"
+msgstr "Bezstratna Hi-Res"
+
+msgid "High"
+msgstr "Wysoka"
+
+msgid "Honey Dark"
+msgstr "Ciemny miód"
+
+msgid "Keep playing similar tracks when the queue ends"
+msgstr "Odtwarzaj podobne utwory po zakończeniu kolejki"
+
+msgid "Linen Dark"
+msgstr "Ciemny len"
+
+msgid "Linen Light"
+msgstr "Jasny len"
+
+msgid "Lossless"
+msgstr "Bezstratna"
+
+msgid "Low"
+msgstr "Niska"
+
+msgid "Medium"
+msgstr "Średnia"
+
+msgid "App info and storage"
+msgstr "Informacje o aplikacji i pamięć"
+
+msgid "Black and bright blue"
+msgstr "Czerń i jaskrawy niebieski"
+
+msgid "Normalization off"
+msgstr "Normalizacja wyłączona"
+
+msgid "Normalize per album"
+msgstr "Normalizuj według albumu"
+
+msgid "Normalize per track"
+msgstr "Normalizuj według utworu"
+
+msgid "Olive Dark"
+msgstr "Ciemna oliwka"
+
+msgid "Olive and linen"
+msgstr "Oliwka i len"
+
+msgid "Open at login"
+msgstr "Uruchamiaj przy logowaniu"
+
+msgid "Opens in your browser"
+msgstr "Otwiera się w przeglądarce"
+
+msgid "Play tracks at their original loudness"
+msgstr "Odtwarzaj utwory z oryginalną głośnością"
+
+msgid "Playback"
+msgstr "Odtwarzanie"
+
+msgid "Plum Dark"
+msgstr "Ciemna śliwka"
+
+msgid "Plum and pale pink"
+msgstr "Śliwkowy i jasny róż"
+
+msgid "Applies starting with the next track."
+msgstr "Zmiana obowiązuje od następnego utworu."
+
+msgid "GNU GPL v3 or later"
+msgstr "GNU GPL w wersji 3 lub nowszej"
+
+msgid "Recommended: -16 LUFS"
+msgstr "Zalecana wartość: -16 LUFS"
+
+msgid "Clear downloaded covers? Slidal will fetch them again as you browse."
+msgstr "Usunąć pobrane okładki? Slidal pobierze je ponownie podczas przeglądania."
+
+msgid "Free up space used by downloaded covers"
+msgstr "Zwolnij miejsce zajmowane przez pobrane okładki"
+
+msgid "Select an option"
+msgstr "Wybierz opcję"
+
+msgid "App language"
+msgstr "Język aplikacji"
+
+msgid "Sets the language for Slidal and supported TIDAL content"
+msgstr "Ustawia język aplikacji Slidal i treści TIDAL dostępnych w tym języku"
+
+msgid "Settings"
+msgstr "Ustawienia"
+
+msgid "Slidal license"
+msgstr "Licencja aplikacji Slidal"
+
+msgid "Light gray and bright blue"
+msgstr "Jasna szarość i jaskrawy niebieski"
+
+msgid "Source code"
+msgstr "Kod źródłowy"
+
+msgid "Start Slidal when you sign in to your computer"
+msgstr "Uruchamiaj Slidal po zalogowaniu do komputera"
+
+msgid "TIDAL Privacy Notice"
+msgstr "Informacja o prywatności TIDAL"
+
+msgid "TIDAL Terms & Conditions"
+msgstr "Regulamin TIDAL"
+
+msgid "Target loudness"
+msgstr "Docelowa głośność"
+
+msgid "Theme"
+msgstr "Motyw"
+
+msgid "Third-party licenses and acknowledgements"
+msgstr "Licencje zewnętrzne i podziękowania"
+
+msgid "Up to 1080p (most data)"
+msgstr "Do 1080p (największe zużycie danych)"
+
+msgid "Use GPU rendering (restart required)"
+msgstr "Używaj GPU do renderowania (wymagane ponowne uruchomienie)"
+
+msgid "Version, source code, and licenses"
+msgstr "Wersja, kod źródłowy i licencje"
+
+msgid "Video"
+msgstr "Wideo"
+
+msgid "The next video uses the closest available resolution."
+msgstr "Następny film użyje najbliższej dostępnej rozdzielczości."
+
+msgid "Credits and licenses on GitHub"
+msgstr "Autorzy i licencje na GitHubie"
+
+msgid "GitHub repository"
+msgstr "Repozytorium na GitHubie"
+
+msgid "Volume normalization"
+msgstr "Normalizacja głośności"
+
+msgid "Updating startup setting..."
+msgstr "Zapisywanie ustawienia uruchamiania..."
+
+msgid "Warm brown and amber"
+msgstr "Ciepły brąz i bursztyn"
+
+msgid "Dark brown and cream"
+msgstr "Ciemny brąz i krem"
+
+msgid "Beige and dark brown"
+msgstr "Beż i ciemny brąz"
+
+msgid "You may redistribute Slidal under the GNU General Public License, version 3 or later. Slidal comes with no warranty."
+msgstr "Możesz rozpowszechniać Slidal na warunkach Powszechnej Licencji Publicznej GNU w wersji 3 lub nowszej. Slidal jest dostarczany bez gwarancji."
+
+msgid "{} LUFS"
+msgstr "{} LUFS"
+
+msgid "Removed {n} cover ({0} MB)"
+msgid_plural "Removed {n} covers ({0} MB)"
+msgstr[0] "Usunięto {n} okładkę ({0} MB)"
+msgstr[1] "Usunięto {n} okładki ({0} MB)"
+msgstr[2] "Usunięto {n} okładek ({0} MB)"
+
+msgid ", owner"
+msgstr ", właściciel"
+
+msgid ", you"
+msgstr ", Ty"
+
+
+msgid "About {0}"
+msgstr "Informacje o wykonawcy {0}"
+
+msgid "Account menu"
+msgstr "Menu konta"
+
+msgid "Add playlist to queue"
+msgstr "Dodaj playlistę do kolejki"
+
+msgid "Add to favorites"
+msgstr "Dodaj do ulubionych"
+
+msgid "Add to playlist"
+msgstr "Dodaj do playlisty"
+
+msgid "Add to playlist..."
+msgstr "Dodaj do playlisty..."
+
+msgid "Add to queue"
+msgstr "Dodaj do kolejki"
+
+msgid "Album"
+msgstr "Album"
+
+msgid "Album credits"
+msgstr "Twórcy albumu"
+
+msgid "Albums"
+msgstr "Albumy"
+
+msgid "Alphabetical"
+msgstr "Alfabetycznie"
+
+msgid "Artist"
+msgstr "Wykonawca"
+
+msgid "Artists"
+msgstr "Wykonawcy"
+
+msgid "Back"
+msgstr "Wstecz"
+
+msgid "Change image"
+msgstr "Zmień obraz"
+
+msgid "Clear queue"
+msgstr "Wyczyść"
+
+msgid "Close"
+msgstr "Zamknij"
+
+msgid "Collaborators"
+msgstr "Współtwórcy"
+
+msgid "Collection"
+msgstr "Kolekcja"
+
+msgid "Confirm"
+msgstr "Potwierdź"
+
+msgid "Confirm clearing the queue"
+msgstr "Potwierdź wyczyszczenie kolejki"
+
+msgid "Copy album link"
+msgstr "Skopiuj link do albumu"
+
+msgid "Copy artist link"
+msgstr "Skopiuj link do wykonawcy"
+
+msgid "Copy invite link"
+msgstr "Skopiuj link z zaproszeniem"
+
+msgid "Copy link"
+msgstr "Skopiuj link"
+
+msgid "Copy link to track"
+msgstr "Skopiuj link do utworu"
+
+msgid "Copy mix link"
+msgstr "Skopiuj link do miksu"
+
+msgid "Copy playlist link"
+msgstr "Skopiuj link do playlisty"
+
+msgid "Could not copy link"
+msgstr "Nie udało się skopiować linku"
+
+msgid "Create"
+msgstr "Utwórz"
+
+msgid "Create folder"
+msgstr "Utwórz folder"
+
+msgid "Create invite link"
+msgstr "Utwórz link z zaproszeniem"
+
+msgid "Create playlist or folder"
+msgstr "Utwórz playlistę lub folder"
+
+msgid "Created by"
+msgstr "Autor:"
+
+msgid "Creating..."
+msgstr "Tworzenie..."
+
+msgid "Credits"
+msgstr "Twórcy"
+
+msgid "Some credits are missing."
+msgstr "Brakuje części informacji o twórcach."
+
+msgid "Now playing"
+msgstr "Teraz odtwarzane"
+
+msgid "Date added"
+msgstr "Data dodania"
+
+msgid "Date created"
+msgstr "Data utworzenia"
+
+msgid "Date updated"
+msgstr "Data aktualizacji"
+
+msgid "Delete"
+msgstr "Usuń"
+
+msgid "Delete playlist"
+msgstr "Usuń playlistę"
+
+msgid "Delete playlist..."
+msgstr "Usuń playlistę..."
+
+msgid "Delete this playlist? This cannot be undone."
+msgstr "Usunąć tę playlistę? Tej operacji nie można cofnąć."
+
+msgid "Description"
+msgstr "Opis"
+
+msgid "Did you mean \"{0}\"?"
+msgstr "Czy chodziło o \"{0}\"?"
+
+msgid "Disable shuffle"
+msgstr "Wyłącz odtwarzanie losowe"
+
+msgid "Disc {0}"
+msgstr "Płyta {0}"
+
+msgid "Done"
+msgstr "Gotowe"
+
+msgid "Duration"
+msgstr "Czas trwania"
+
+msgid "EP"
+msgstr "EP"
+
+msgid "Edit"
+msgstr "Edytuj"
+
+msgid "Edit playlist"
+msgstr "Edytuj playlistę"
+
+msgid "Edit..."
+msgstr "Edytuj..."
+
+msgid "Enable shuffle"
+msgstr "Włącz odtwarzanie losowe"
+
+msgid "Expires {0}"
+msgstr "Wygasa {0}"
+
+msgid "Explore"
+msgstr "Odkrywaj"
+
+msgid "Folder name"
+msgstr "Nazwa folderu"
+
+msgid "Follow"
+msgstr "Obserwuj"
+
+msgid "Following"
+msgstr "Obserwujesz"
+
+msgid "Forward"
+msgstr "Dalej"
+
+msgid "Go to album"
+msgstr "Przejdź do albumu"
+
+msgid "Go to artist"
+msgstr "Przejdź do wykonawcy"
+
+msgid "Track radio"
+msgstr "Radio utworu"
+
+msgid "Hide lyrics"
+msgstr "Ukryj tekst utworu"
+
+msgid "Home"
+msgstr "Strona główna"
+
+msgid "Invite collaborators"
+msgstr "Zaproś współtwórców"
+
+msgid "Invite link"
+msgstr "Link z zaproszeniem"
+
+msgid "Invite people"
+msgstr "Zaproś osoby"
+
+msgid "Join"
+msgstr "Dołącz"
+
+msgid "Join a playlist"
+msgstr "Dołącz do playlisty"
+
+msgid "Join playlist..."
+msgstr "Dołącz do playlisty..."
+
+msgid "Joining..."
+msgstr "Dołączanie..."
+
+msgid "Jump to current line"
+msgstr "Przejdź do bieżącego wiersza"
+
+msgid "Library"
+msgstr "Biblioteka"
+
+msgid "Link copied"
+msgstr "Skopiowano link"
+
+msgid "Loading album..."
+msgstr "Wczytywanie albumu..."
+
+msgid "Loading artist..."
+msgstr "Wczytywanie wykonawcy..."
+
+msgid "Loading credits..."
+msgstr "Wczytywanie listy twórców..."
+
+msgid "Loading playlists..."
+msgstr "Wczytywanie playlist..."
+
+msgid "Loading playlist..."
+msgstr "Wczytywanie playlisty..."
+
+msgid "Loading radio..."
+msgstr "Wczytywanie radia..."
+
+msgid "Loading tracks..."
+msgstr "Wczytywanie utworów..."
+
+msgid "Loading..."
+msgstr "Wczytywanie..."
+
+msgid "Sign out"
+msgstr "Wyloguj się"
+
+msgid "Signing in..."
+msgstr "Logowanie..."
+
+msgid "Public playlist"
+msgstr "Publiczna playlista"
+
+msgid "Public playlist. Anyone can find this playlist on your profile."
+msgstr "Publiczna playlista. Każdy może znaleźć tę playlistę na Twoim profilu."
+
+msgid "Maximize"
+msgstr "Maksymalizuj"
+
+msgid "Minimize"
+msgstr "Minimalizuj"
+
+msgid "Mixes & Radio"
+msgstr "Miksy i radio"
+
+msgid "More actions"
+msgstr "Więcej działań"
+
+msgid "More actions for {0}"
+msgstr "Więcej działań dla \"{0}\""
+
+msgid "Move to folder"
+msgstr "Przenieś do folderu"
+
+msgid "Move to folder..."
+msgstr "Przenieś do folderu..."
+
+msgid "Music"
+msgstr "Muzyka"
+
+msgid "Mute"
+msgstr "Wycisz"
+
+msgid "Name"
+msgstr "Nazwa"
+
+msgid "New folder"
+msgstr "Nowy folder"
+
+msgid "New folder..."
+msgstr "Nowy folder..."
+
+msgid "New playlist"
+msgstr "Nowa playlista"
+
+msgid "New playlist..."
+msgstr "Nowa playlista..."
+
+msgid "Next track"
+msgstr "Następny utwór"
+
+msgid "No albums saved yet"
+msgstr "Brak zapisanych albumów"
+
+msgid "No credits listed"
+msgstr "Nie podano informacji o twórcach"
+
+msgid "You have no playlists you can edit"
+msgstr "Nie masz playlist, które możesz edytować"
+
+msgid "No folders match your search"
+msgstr "Nie znaleziono pasujących folderów"
+
+msgid "Create a folder in your library first."
+msgstr "Najpierw utwórz folder w bibliotece."
+
+msgid "No lyrics available"
+msgstr "Brak tekstu utworu"
+
+msgid "No mixes saved yet"
+msgstr "Brak zapisanych miksów"
+
+msgid "No one else has joined yet"
+msgstr "Nikt inny jeszcze nie dołączył"
+
+msgid "No playlists in this folder"
+msgstr "W tym folderze nie ma playlist"
+
+msgid "No playlists match your search"
+msgstr "Nie znaleziono pasujących playlist"
+
+msgid "No playlists saved yet"
+msgstr "Brak zapisanych playlist"
+
+msgid "No playlists yet"
+msgstr "Brak playlist"
+
+msgid "No profiles saved yet"
+msgstr "Brak zapisanych profili"
+
+msgid "No results"
+msgstr "Brak wyników"
+
+msgid "No results for \"{0}\""
+msgstr "Brak wyników dla \"{0}\""
+
+msgid "No matches"
+msgstr "Brak wyników"
+
+msgid "No top tracks"
+msgstr "Brak najpopularniejszych utworów"
+
+msgid "No tracks found"
+msgstr "Nie znaleziono utworów"
+
+msgid "No tracks match your search"
+msgstr "Nie znaleziono pasujących utworów"
+
+msgid "No tracks saved yet"
+msgstr "Brak zapisanych utworów"
+
+msgid "No videos saved yet"
+msgstr "Brak zapisanych filmów"
+
+msgid "This collection is empty"
+msgstr "Ta kolekcja jest pusta"
+
+msgid "No items to display"
+msgstr "Brak elementów do wyświetlenia"
+
+msgid "Now playing: {0}"
+msgstr "Teraz odtwarzane: {0}"
+
+msgid "Optional description"
+msgstr "Opcjonalny opis"
+
+msgid "Owner"
+msgstr "Właściciel"
+
+msgid "Paste a playlist invite link"
+msgstr "Wklej link z zaproszeniem do playlisty"
+
+msgid "Pause"
+msgstr "Wstrzymaj"
+
+msgid "Play"
+msgstr "Odtwórz"
+
+msgid "Play next"
+msgstr "Odtwórz jako następny"
+
+msgid "Playback position"
+msgstr "Pozycja odtwarzania"
+
+msgid "Playlist name"
+msgstr "Nazwa playlisty"
+
+msgid "Playlists"
+msgstr "Playlisty"
+
+msgid "Previous track"
+msgstr "Poprzedni utwór"
+
+msgid "Profile"
+msgstr "Profil"
+
+msgid "Profiles"
+msgstr "Profile"
+
+msgid "Queue is empty"
+msgstr "Kolejka jest pusta"
+
+msgid "Radio"
+msgstr "Radio"
+
+msgid "Read more..."
+msgstr "Czytaj dalej..."
+
+msgid "Recent searches"
+msgstr "Ostatnie wyszukiwania"
+
+msgid "Recently played"
+msgstr "Ostatnio odtwarzane"
+
+msgid "Release date"
+msgstr "Data wydania"
+
+msgid "Remove"
+msgstr "Usuń"
+
+msgid "Remove from favorites"
+msgstr "Usuń z ulubionych"
+
+msgid "Remove from folder"
+msgstr "Usuń z folderu"
+
+msgid "Remove from history"
+msgstr "Usuń z historii"
+
+msgid "Remove from playlist"
+msgstr "Usuń z playlisty"
+
+msgid "Remove from queue"
+msgstr "Usuń z kolejki"
+
+msgid "Remove recent search"
+msgstr "Usuń ostatnie wyszukiwanie"
+
+msgid "Rename"
+msgstr "Zmień nazwę"
+
+msgid "Rename folder"
+msgstr "Zmień nazwę folderu"
+
+msgid "Rename..."
+msgstr "Zmień nazwę..."
+
+msgid "Renaming..."
+msgstr "Zmienianie nazwy..."
+
+msgid "Repeat all"
+msgstr "Powtarzaj wszystko"
+
+msgid "Repeat off"
+msgstr "Powtarzanie wyłączone"
+
+msgid "Repeat one track"
+msgstr "Powtarzaj jeden utwór"
+
+msgid "Restore"
+msgstr "Przywróć"
+
+msgid "Retry"
+msgstr "Ponów"
+
+msgid "Revoke link"
+msgstr "Unieważnij link"
+
+
+msgid "Save"
+msgstr "Zapisz"
+
+msgid "Saving..."
+msgstr "Zapisywanie..."
+
+msgid "Search TIDAL..."
+msgstr "Szukaj w TIDAL..."
+
+msgid "Search folders..."
+msgstr "Szukaj folderów..."
+
+msgid "Search in albums..."
+msgstr "Szukaj w albumach..."
+
+msgid "Search in folder..."
+msgstr "Szukaj w folderze..."
+
+msgid "Search in mixes..."
+msgstr "Szukaj w miksach..."
+
+msgid "Search in playlists..."
+msgstr "Szukaj na playlistach..."
+
+msgid "Search in playlist..."
+msgstr "Szukaj na playliście..."
+
+msgid "Search in profiles..."
+msgstr "Szukaj w profilach..."
+
+msgid "Search in tracks..."
+msgstr "Szukaj w utworach..."
+
+msgid "Search in videos..."
+msgstr "Szukaj w filmach..."
+
+msgid "Search playlists..."
+msgstr "Szukaj playlist..."
+
+msgid "Searching..."
+msgstr "Wyszukiwanie..."
+
+msgid "Search..."
+msgstr "Szukaj..."
+
+msgid "See all results for \"{0}\""
+msgstr "Zobacz wszystkie wyniki dla \"{0}\""
+
+msgid "Anyone with this link can join as a collaborator."
+msgstr "Każdy, kto ma ten link, może dołączyć jako współtwórca."
+
+msgid "Show lyrics"
+msgstr "Pokaż tekst utworu"
+
+msgid "Show queue"
+msgstr "Pokaż kolejkę"
+
+msgid "Show video"
+msgstr "Pokaż wideo"
+
+msgid "Show volume controls"
+msgstr "Pokaż regulację głośności"
+
+msgid "Shuffle"
+msgstr "Odtwarzaj losowo"
+
+msgid "Sign in"
+msgstr "Zaloguj się"
+
+msgid "Couldn't sign in"
+msgstr "Nie udało się zalogować"
+
+msgid "Signed in"
+msgstr "Zalogowano"
+
+msgid "Single"
+msgstr "Singiel"
+
+msgid "Skip duplicates"
+msgstr "Pomiń duplikaty"
+
+msgid "Sort"
+msgstr "Sortuj"
+
+msgid "No tracks on this album"
+msgstr "Na tym albumie nie ma utworów"
+
+msgid "This playlist is empty"
+msgstr "Ta playlista jest pusta"
+
+msgid "Title"
+msgstr "Tytuł"
+
+msgid "Toggle sidebar"
+msgstr "Przełącz pasek boczny"
+
+msgid "Top result"
+msgstr "Najlepszy wynik"
+
+msgid "Top result: {0}, {1}"
+msgstr "Najlepszy wynik: {0}, {1}"
+
+msgid "Top tracks"
+msgstr "Najpopularniejsze utwory"
+
+msgid "Top tracks for"
+msgstr "Najpopularniejsze utwory wykonawcy"
+
+msgid "Track actions"
+msgstr "Działania dotyczące utworu"
+
+msgid "Track credits"
+msgstr "Twórcy utworu"
+
+msgid "Tracks"
+msgstr "Utwory"
+
+msgid "Try again"
+msgstr "Spróbuj ponownie"
+
+msgid "Unmute"
+msgstr "Włącz dźwięk"
+
+msgid "Up next"
+msgstr "Następne utwory"
+
+msgid "Uploads"
+msgstr "Przesłane"
+
+msgid "Videos"
+msgstr "Filmy"
+
+msgid "View all"
+msgstr "Zobacz wszystkie"
+
+msgid "View credits"
+msgstr "Zobacz listę twórców"
+
+msgid "Volume"
+msgstr "Głośność"
+
+msgid "You"
+msgstr "Ty"
+
+msgid "Anyone can find this playlist on your profile."
+msgstr "Każdy może znaleźć tę playlistę na Twoim profilu."
+
+msgid "from"
+msgstr "z"
+
+msgid "you"
+msgstr "Ty"
+
+msgid "{0}, sort"
+msgstr "{0}, sortuj"
+
+msgid "{0}, sorted ascending"
+msgstr "{0}, sortowanie rosnąco"
+
+msgid "{0}, sorted descending"
+msgstr "{0}, sortowanie malejąco"
+
+msgid "{n} track"
+msgid_plural "{n} tracks"
+msgstr[0] "{n} utwór"
+msgstr[1] "{n} utwory"
+msgstr[2] "{n} utworów"
+
+msgid "{n} playlist"
+msgid_plural "{n} playlists"
+msgstr[0] "{n} playlista"
+msgstr[1] "{n} playlisty"
+msgstr[2] "{n} playlist"
+
+msgid "{n} collaborator"
+msgid_plural "{n} collaborators"
+msgstr[0] "{n} współtwórca"
+msgstr[1] "{n} współtwórców"
+msgstr[2] "{n} współtwórców"
+
+msgid "Add anyway"
+msgstr "Dodaj mimo to"
+
+msgid "Added to playlist"
+msgstr "Dodano do playlisty"
+
+msgid "Already in playlist"
+msgstr "Utwór jest już na playliście"
+
+msgid "Folder contains playlists"
+msgstr "Folder zawiera playlisty"
+
+msgid "Collaborator"
+msgstr "Współtwórca"
+
+msgid "Could not add to playlist"
+msgstr "Nie udało się dodać utworu do playlisty"
+
+msgid "Could not copy tracks"
+msgstr "Nie udało się skopiować utworów"
+
+msgid "Could not create folder"
+msgstr "Nie udało się utworzyć folderu"
+
+msgid "Could not create invite"
+msgstr "Nie udało się utworzyć zaproszenia"
+
+msgid "Could not create playlist"
+msgstr "Nie udało się utworzyć playlisty"
+
+msgid "Could not delete folder"
+msgstr "Nie udało się usunąć folderu"
+
+msgid "Could not delete playlist"
+msgstr "Nie udało się usunąć playlisty"
+
+msgid "Could not join playlist"
+msgstr "Nie udało się dołączyć do playlisty"
+
+msgid "Could not load album"
+msgstr "Nie udało się wczytać albumu"
+
+msgid "Could not load artist"
+msgstr "Nie udało się wczytać wykonawcy"
+
+msgid "Could not load collection"
+msgstr "Nie udało się wczytać kolekcji"
+
+msgid "Could not load folder"
+msgstr "Nie udało się wczytać folderu"
+
+msgid "Could not load playlist"
+msgstr "Nie udało się wczytać playlisty"
+
+msgid "Could not load playlists"
+msgstr "Nie udało się wczytać playlist"
+
+msgid "Could not load radio"
+msgstr "Nie udało się wczytać radia"
+
+msgid "Could not load the selected image."
+msgstr "Nie udało się wczytać wybranego obrazu."
+
+msgid "Could not load top tracks"
+msgstr "Nie udało się wczytać najpopularniejszych utworów"
+
+msgid "Could not load track"
+msgstr "Nie udało się wczytać utworu"
+
+msgid "Could not load tracks"
+msgstr "Nie udało się wczytać utworów"
+
+msgid "Could not move playlist"
+msgstr "Nie udało się przenieść playlisty"
+
+msgid "Could not open artist profile"
+msgstr "Nie udało się otworzyć profilu wykonawcy"
+
+msgid "Could not open playlist"
+msgstr "Nie udało się otworzyć playlisty"
+
+msgid "Could not read playlist"
+msgstr "Nie udało się odczytać playlisty"
+
+msgid "Could not read the selected image."
+msgstr "Nie udało się odczytać wybranego obrazu."
+
+msgid "Couldn't read the audio stream"
+msgstr "Nie udało się odczytać strumienia audio"
+
+msgid "Could not remove playlist"
+msgstr "Nie udało się usunąć playlisty"
+
+msgid "Could not remove track"
+msgstr "Nie udało się usunąć utworu"
+
+msgid "Could not rename folder"
+msgstr "Nie udało się zmienić nazwy folderu"
+
+msgid "Could not check invite link"
+msgstr "Nie udało się sprawdzić linku z zaproszeniem"
+
+msgid "Could not revoke invite"
+msgstr "Nie udało się unieważnić zaproszenia"
+
+msgid "Could not save playlist"
+msgstr "Nie udało się zapisać playlisty"
+
+msgid "Could not update favorites"
+msgstr "Nie udało się zaktualizować ulubionych"
+
+msgid "Could not upload cover"
+msgstr "Nie udało się przesłać okładki"
+
+msgid "Couldn't load lyrics"
+msgstr "Nie udało się wczytać tekstu utworu"
+
+msgid "Couldn't load this video"
+msgstr "Nie udało się wczytać tego filmu"
+
+msgid "Couldn't play {0} ({1})"
+msgstr "Nie udało się odtworzyć utworu {0} ({1})"
+
+msgid "Couldn't reach the video stream"
+msgstr "Nie udało się połączyć ze strumieniem wideo"
+
+msgid "Delete folder"
+msgstr "Usuń folder"
+
+msgid "Enter an invite link"
+msgstr "Wpisz link z zaproszeniem"
+
+msgid "Folder deleted"
+msgstr "Usunięto folder"
+
+msgid "Image must be 20 MB or smaller."
+msgstr "Obraz może mieć najwyżej 20 MB."
+
+msgid "Invite link revoked"
+msgstr "Unieważniono link z zaproszeniem"
+
+msgid "This invite link is invalid or has expired"
+msgstr "Link z zaproszeniem jest nieprawidłowy lub wygasł"
+
+msgid "Joined playlist"
+msgstr "Dołączono do playlisty"
+
+msgid "No audio output device found"
+msgstr "Nie znaleziono urządzenia wyjściowego audio"
+
+msgid "No radio available"
+msgstr "Radio jest niedostępne"
+
+msgid "Nothing to copy"
+msgstr "Brak utworów do skopiowania"
+
+msgid "Move the playlists out before deleting this folder."
+msgstr "Przenieś playlisty z tego folderu przed jego usunięciem."
+
+msgid "Out {0}"
+msgstr "Premiera {0}"
+
+msgid "Pick a different playlist"
+msgstr "Wybierz inną playlistę"
+
+msgid "Playback error"
+msgstr "Błąd odtwarzania"
+
+msgid "Playlist created. Couldn't upload the cover."
+msgstr "Utworzono playlistę. Nie udało się przesłać okładki."
+
+msgid "Playlist is now public"
+msgstr "Playlista jest teraz publiczna"
+
+msgid "Playlist is now unlisted"
+msgstr "Playlista jest teraz dostępna tylko przez link"
+
+msgid "Playlist tracks copied"
+msgstr "Skopiowano utwory z playlisty"
+
+msgid "Search unavailable"
+msgstr "Wyszukiwanie jest niedostępne"
+
+msgid "Sign-in expired"
+msgstr "Sesja logowania wygasła"
+
+msgid "Some credits could not be loaded."
+msgstr "Nie udało się wczytać części danych o twórcach."
+
+msgid "This account has no artist profile"
+msgstr "To konto nie ma profilu wykonawcy"
+
+msgid "This link doesn't grant editing access"
+msgstr "Ten link nie daje dostępu do edycji"
+
+msgid "This track is already in the playlist. Add it again?"
+msgstr "Ten utwór jest już na playliście. Dodać go ponownie?"
+
+msgid "This video can't be played right now"
+msgstr "Nie można teraz odtworzyć tego filmu"
+
+msgid "This video is protected and can't be played"
+msgstr "Ten film jest chroniony i nie można go odtworzyć"
+
+msgid "Track unavailable"
+msgstr "Utwór jest niedostępny"
+
+msgid "Track unavailable on TIDAL"
+msgstr "Utwór niedostępny w TIDAL"
+
+msgid "Tracks already in playlist"
+msgstr "Utwory są już na playliście"
+
+msgid "Install WebView2 from {0}, then try signing in again."
+msgstr "Zainstaluj WebView2 ze strony {0} i spróbuj zalogować się ponownie."
+
+msgid "{0} of {1} tracks are already in this playlist."
+msgstr "{0} z {1} utworów jest już na tej playliście."
+
+msgid "{n} track in a row failed to play"
+msgid_plural "{n} tracks in a row failed to play"
+msgstr[0] "Nie udało się odtworzyć {n} utworu z rzędu"
+msgstr[1] "Nie udało się odtworzyć {n} utworów z rzędu"
+msgstr[2] "Nie udało się odtworzyć {n} utworów z rzędu"
+
+msgid "Could not load home"
+msgstr "Nie udało się wczytać strony głównej"
+
+msgid "Could not load Explore"
+msgstr "Nie udało się wczytać sekcji Odkrywaj"
+
+msgid "Couldn't set up audio conversion"
+msgstr "Nie udało się skonfigurować konwersji dźwięku"
+
+msgid "The audio stream stopped"
+msgstr "Strumień audio został przerwany"
+
+msgid "Could not decode this track"
+msgstr "Nie udało się zdekodować tego utworu"
+
+msgid "Couldn't jump to that point"
+msgstr "Nie udało się przewinąć do tego miejsca"
+
+msgid "{n} track added to queue"
+msgid_plural "{n} tracks added to queue"
+msgstr[0] "Dodano {n} utwór do kolejki"
+msgstr[1] "Dodano {n} utwory do kolejki"
+msgstr[2] "Dodano {n} utworów do kolejki"
+
+msgid "Couldn't read your saved session"
+msgstr "Nie udało się odczytać zapisanej sesji"
+
+msgid "Couldn't keep you signed in. You may need to sign in again."
+msgstr "Nie udało się zapisać sesji. Może być konieczne ponowne zalogowanie."
+
+msgid "Couldn't remove your saved session"
+msgstr "Nie udało się usunąć zapisanej sesji"
+
+msgid "Could not open the image picker"
+msgstr "Nie udało się otworzyć okna wyboru obrazu"
+
+msgid "Version {0}"
+msgstr "Wersja {0}"
+
+msgid "Custom mixes"
+msgstr "Spersonalizowane miksy"
+
+msgid "Your session expired. Sign in again."
+msgstr "Sesja wygasła. Zaloguj się ponownie."
+
+msgid "Couldn't connect to TIDAL. Check your connection and reopen Slidal."
+msgstr "Nie udało się połączyć z TIDAL. Sprawdź połączenie i uruchom ponownie Slidal."

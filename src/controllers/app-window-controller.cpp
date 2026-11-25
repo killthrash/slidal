@@ -1,8 +1,11 @@
 #include "app-window-controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/song_rows.h"
 #include "controllers/ui_dispatch.h"
 #include "core/clipboard.h"
+#include "core/settings/languages.h"
 #include "core/tidal/auth.h"
 #include "core/tidal/config.h"
 #include "core/tidal/json.h"
@@ -54,7 +57,8 @@ class LoginService
         return service;
     }
 
-    void open(std::string url, std::shared_ptr<tidal::Session> session, std::function<void(bool, std::string)> done)
+    void open(std::string url, std::shared_ptr<tidal::Session> session,
+              std::string title, std::function<void(bool, std::string)> done)
     {
         if (!start()) {
             done(false, start_error_);
@@ -62,13 +66,14 @@ class LoginService
         }
 
         app_->post(
-            [this, url = std::move(url), session = std::move(session), done = std::move(done)] {
+            [this, url = std::move(url), session = std::move(session),
+             title = std::move(title), done = std::move(done)] {
                 auto window = saucer::window::create(app_);
                 if (!window) {
                     done(false, {});
                     return;
                 }
-                (*window)->set_title("Login");
+                (*window)->set_title(title);
 
                 auto webview = saucer::smartview::create({.window = *window});
                 if (!webview) {
@@ -253,7 +258,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       window_(std::move(window)),
       tokens_(),
       settings_store_(std::move(settings)),
-      client_(tokens_, dispatch_to_ui),
+      client_(tokens_, dispatch_to_ui, k_languages.front().tidal_locale),
       favorites_(client_),
       covers_(dispatch_to_ui),
       collator_(std::make_shared<TextCollator>("en-US")),
@@ -271,7 +276,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       home_(client_, covers_, window_, "HOME_STATIC", NavPage::Music),
       explore_(client_, covers_, window_, "HOME_FREE", NavPage::Music),
       uploads_(client_, covers_, window_, "HOME_UPLOADS", NavPage::Music),
-      settings_(settings_store_, player_, window_)
+      settings_(settings_store_, player_, client_, window_)
 {
     apply_window_chrome();
     restore_window_geometry();
@@ -296,10 +301,21 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         [this](const std::string &id) { open_entry({NavEntry::Video, id}, true); });
 
     tokens_.set_on_keychain_error(
-        [this](std::string message) {
-            dispatch_to_ui([this, message = std::move(message)] {
-                window_->global<Notifier>().invoke_show(
-                    slint::SharedString{message});
+        [this](tidal::KeychainError error) {
+            dispatch_to_ui([this, error] {
+                const auto &messages = window_->global<UiMessages>();
+                const auto message = [&] {
+                    switch (error) {
+                    case tidal::KeychainError::read_failed:
+                        return messages.invoke_keychain_read_failed();
+                    case tidal::KeychainError::write_failed:
+                        return messages.invoke_keychain_write_failed();
+                    case tidal::KeychainError::remove_failed:
+                        return messages.invoke_keychain_remove_failed();
+                    }
+                    return slint::SharedString{};
+                }();
+                window_->global<Notifier>().invoke_show(message);
             });
         });
 
@@ -458,7 +474,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                     tidal::parse_track,
                     [this](tidal::Track track) { player_.play_track(std::move(track)); },
                     [this](tidal::Error) {
-                        window_->global<Notifier>().invoke_show(slint::SharedString{"Could not load track"});
+                        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_could_not_load_track());
                     });
             }
             break;
@@ -630,6 +646,14 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
     bind_collection_controls(window_->global<LibraryFolderView>(), ViewKind::folder);
     bind_collection_controls(window_->global<LibraryVideosView>(), ViewKind::videos);
 
+    window_->global<SettingsView>().on_language_changed([this](int index) {
+        if (index == language_index(settings_store_.get().language) || !settings_.set_language(index))
+            return;
+        home_.clear();
+        explore_.clear();
+        uploads_.clear();
+    });
+
     window_->global<SettingsView>().on_video_quality_changed(
         [this](VideoQuality quality) { settings_.set_video_quality(quality); });
 
@@ -682,14 +706,27 @@ AppWindowController::~AppWindowController() = default;
 void AppWindowController::restore_session()
 {
     client_.authenticate(
-        [this](bool authenticated, std::string error) {
-            window_->set_is_logged_in(authenticated);
-            if (authenticated) {
+        [this](tidal::SessionRestore result) {
+            const auto &messages = window_->global<UiMessages>();
+            const auto &notifier = window_->global<Notifier>();
+            window_->set_is_logged_in(result == tidal::SessionRestore::restored);
+            switch (result) {
+            case tidal::SessionRestore::restored:
                 library_.refresh();
                 favorites_.hydrate();
                 open_music();
-            } else if (!error.empty()) {
-                window_->global<Notifier>().invoke_show(slint::SharedString{error});
+                break;
+            case tidal::SessionRestore::missing:
+                break;
+            case tidal::SessionRestore::keychain_failed:
+                notifier.invoke_show(messages.invoke_keychain_read_failed());
+                break;
+            case tidal::SessionRestore::expired:
+                notifier.invoke_show(messages.invoke_session_expired());
+                break;
+            case tidal::SessionRestore::unreachable:
+                notifier.invoke_show(messages.invoke_tidal_unreachable());
+                break;
             }
         });
 }
@@ -705,9 +742,7 @@ void AppWindowController::sign_in()
         return;
 
     if (!webview::runtime_version()) {
-        window_->global<Notifier>().invoke_show(slint::SharedString{
-            "WebView2 runtime not found. Install it from https://go.microsoft.com/fwlink/?LinkId=2124703 "
-            "and try again."});
+        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_webview_runtime_missing("https://go.microsoft.com/fwlink/?LinkId=2124703"));
         return;
     }
 
@@ -723,6 +758,7 @@ void AppWindowController::sign_in()
 
     auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
     LoginService::instance().open(std::move(url), session,
+        std::string{window_->global<UiMessages>().invoke_login().data()},
                                   [this, weak, session](bool succeeded, std::string error) {
                                       bool authenticated = false;
                                       if (succeeded) {
@@ -740,7 +776,8 @@ void AppWindowController::sign_in()
                                                   (*window)->set_login_busy(false);
                                                   (*window)->set_login_result_visible(true);
                                                   if (!authenticated && !error.empty())
-                                                      (*window)->global<Notifier>().invoke_show(slint::SharedString{error});
+                                                      (*window)->global<Notifier>().invoke_show(ui_error(
+                                                          *window, error, (*window)->global<UiMessages>().invoke_sign_in_failed()));
                                               }
                                               if (authenticated) {
                                                   library_.refresh();
@@ -772,13 +809,13 @@ void AppWindowController::open_profile()
         tidal::routes::me_user(), {{"include", "artist"}}, parse_artist_id,
         [this](std::string artist_id) {
             if (artist_id.empty()) {
-                window_->global<Notifier>().invoke_show(slint::SharedString{"This account has no artist profile"});
+                window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_this_account_has_no_artist_profile());
                 return;
             }
             open_entry({NavEntry::Artist, artist_id}, true);
         },
         [this](const tidal::Error &) {
-            window_->global<Notifier>().invoke_show(slint::SharedString{"Could not open artist profile"});
+            window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_could_not_open_artist_profile());
         });
 }
 
@@ -804,9 +841,8 @@ void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
 
 void AppWindowController::notify_favorite_error(const tidal::Error &error)
 {
-    window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
-                                                                    ? "Could not update favorites"
-                                                                    : error.message});
+    window_->global<Notifier>().invoke_show(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_update_favorites()));
 }
 
 void AppWindowController::dismiss_search()

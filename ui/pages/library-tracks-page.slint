@@ -29,7 +29,7 @@ export component LibraryTracksPage inherits PageSurface {
             spacing: Theme.spacing-md;
 
             Text {
-                text: "Tracks";
+                text: @tr("Tracks");
                 font-size: Theme.title-size;
                 font-weight: Theme.font-weight-bold;
                 color: Theme.text-primary;
@@ -44,7 +44,7 @@ export component LibraryTracksPage inherits PageSurface {
             SearchBar {
                 width: 224px;
                 horizontal-stretch: 0;
-                placeholder-text: "Search in tracks…";
+                placeholder-text: @tr("Search in tracks...");
                 text <=> root.filter-text;
             }
         }
@@ -57,18 +57,18 @@ export component LibraryTracksPage inherits PageSurface {
             spacing: Theme.spacing-xs;
 
             ActionButton {
-                label: "Play";
+                label: @tr("Play");
                 icon-commands: Icons.play;
                 primary: true;
                 is-disabled: LibraryTracksView.songs.length == 0;
-                clicked => { Player.play-context(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
+                clicked => { Player.play-context(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: @tr("Tracks") }); }
             }
 
             ActionButton {
-                label: "Shuffle";
+                label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
                 is-disabled: LibraryTracksView.songs.length == 0;
-                clicked => { Player.play-context-shuffled(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
+                clicked => { Player.play-context-shuffled(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: @tr("Tracks") }); }
             }
 
             Rectangle {
@@ -83,7 +83,7 @@ export component LibraryTracksPage inherits PageSurface {
         if LibraryTracksView.loading || LibraryTracksView.error != "": LoadState {
             height: 96px;
             loading: LibraryTracksView.loading;
-            loading-text: "Loading tracks…";
+            loading-text: @tr("Loading tracks...");
             error: LibraryTracksView.error;
         }
 
@@ -96,7 +96,7 @@ export component LibraryTracksPage inherits PageSurface {
             is-playing: Player.is-playing;
             bottom-inset: Layout.page-bottom-inset;
             show-date-added: true;
-            empty-text: "No tracks saved yet.";
+            empty-text: @tr("No tracks saved yet");
             sortable: LibraryTracksView.complete;
             sort-column: LibraryTracksView.sort-column;
             sort-ascending: LibraryTracksView.sort-ascending;
@@ -105,7 +105,7 @@ export component LibraryTracksPage inherits PageSurface {
                 LibraryTracksView.sort-tracks(column, ascending);
             }
 
-            play(index) => { Player.play-context(LibraryTracksView.songs, index, { kind: PlaybackContext.favorites, id: "", title: "Tracks" }); }
+            play(index) => { Player.play-context(LibraryTracksView.songs, index, { kind: PlaybackContext.favorites, id: "", title: @tr("Tracks") }); }
 
             toggle-favorite(index) => {
                 Library.toggle-track-favorite(LibraryTracksView.songs[index].track.id);

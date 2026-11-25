@@ -35,7 +35,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 spacing: Theme.spacing-xs;
 
                 MenuItem {
-                    text: "Play";
+                    text: @tr("Play");
                     icon-commands: Icons.play;
                     clicked => {
                         root.play(root.target.id, root.target.title, false);
@@ -43,7 +43,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 MenuItem {
-                    text: "Shuffle";
+                    text: @tr("Shuffle");
                     icon-commands: Icons.shuffle;
                     clicked => {
                         root.play(root.target.id, root.target.title, true);
@@ -51,7 +51,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 MenuItem {
-                    text: "Add to queue";
+                    text: @tr("Add to queue");
                     icon-commands: Icons.queue;
                     clicked => {
                         root.queue(root.target.id, root.target.title);
@@ -59,7 +59,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 MenuItem {
-                    text: "Copy link";
+                    text: @tr("Copy link");
                     icon-commands: Icons.share;
                     clicked => {
                         let item = root.target;
@@ -69,7 +69,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 MenuItem {
-                    text: "Add to playlist…";
+                    text: @tr("Add to playlist...");
                     icon-commands: Icons.plus;
                     clicked => {
                         let item = root.target;
@@ -79,7 +79,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 MenuItem {
-                    text: "Move to folder…";
+                    text: @tr("Move to folder...");
                     icon-commands: Icons.folder;
                     clicked => {
                         let item = root.target;
@@ -90,7 +90,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 if root.owns-playlist : MenuItem {
-                    text: "Edit…";
+                    text: @tr("Edit...");
                     icon-commands: Icons.edit;
                     clicked => {
                         root.edit-playlist(root.target.id);
@@ -98,7 +98,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 if root.owns-playlist : MenuItem {
-                    text: "Delete";
+                    text: @tr("Delete");
                     icon-commands: Icons.cancel;
                     danger: true;
                     clicked => {
@@ -113,7 +113,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 spacing: Theme.spacing-xs;
 
                 MenuItem {
-                    text: "Rename…";
+                    text: @tr("Rename...");
                     icon-commands: Icons.edit;
                     clicked => {
                         let item = root.target;
@@ -123,7 +123,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 }
 
                 MenuItem {
-                    text: "Delete";
+                    text: @tr("Delete");
                     icon-commands: Icons.cancel;
                     danger: true;
                     clicked => {

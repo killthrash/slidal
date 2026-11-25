@@ -1,5 +1,7 @@
 #include "playlist_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/cover_loader.h"
 #include "controllers/library_controller.h"
 #include "controllers/library_pages_controller.h"
@@ -218,12 +220,15 @@ void PlaylistController::confirm_folder_editor()
 namespace
 {
 
-void apply_cover_pick(const PlaylistEditor &editor, const FilePickResult &picked)
+void apply_cover_pick(const slint::ComponentHandle<AppWindow> &window,
+                      const FilePickResult &picked)
 {
+    const auto &editor = window->global<PlaylistEditor>();
+    const auto &messages = window->global<UiMessages>();
     if (picked.status == file_pick_status::cancelled)
         return;
     if (picked.status == file_pick_status::failed) {
-        editor.set_error(slint::SharedString{picked.error});
+        editor.set_error(ui_error(window, picked.error, messages.invoke_could_not_open_image_picker()));
         return;
     }
 
@@ -231,17 +236,17 @@ void apply_cover_pick(const PlaylistEditor &editor, const FilePickResult &picked
     const std::filesystem::path file_path = std::filesystem::u8path(picked.path);
     const std::uintmax_t size = std::filesystem::file_size(file_path, code);
     if (code || size == 0) {
-        editor.set_error(slint::SharedString{"Could not read the selected image."});
+        editor.set_error(messages.invoke_could_not_read_the_selected_image());
         return;
     }
     if (size > k_max_cover_bytes) {
-        editor.set_error(slint::SharedString{"Image must be 20 MB or smaller."});
+        editor.set_error(messages.invoke_image_must_be_20_mb_or_smaller());
         return;
     }
 
     slint::Image preview = slint::Image::load_from_path(slint::SharedString{picked.path});
     if (preview.size().width == 0) {
-        editor.set_error(slint::SharedString{"Could not load the selected image."});
+        editor.set_error(messages.invoke_could_not_load_the_selected_image());
         return;
     }
 
@@ -259,9 +264,9 @@ void PlaylistController::choose_cover()
         return;
 
 #ifdef _WIN32
-    apply_cover_pick(editor, pick_image_file(window_->window().win32_hwnd()));
+    apply_cover_pick(window_, pick_image_file(window_->window().win32_hwnd()));
 #elif defined(__linux__)
-    apply_cover_pick(editor, pick_image_file(nullptr));
+    apply_cover_pick(window_, pick_image_file(nullptr));
 #endif
 }
 
@@ -329,12 +334,11 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
                     finish_create(created_id, folder_id);
                 },
                 [this, created_id, folder_id](tidal::Error) {
-                    window_->global<Notifier>().invoke_show(slint::SharedString{
-                        "Playlist created, but the cover could not be uploaded"});
+                    window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_playlist_created_but_the_cover_could_not_be_uploaded());
                     finish_create(created_id, folder_id);
                 });
         },
-        [this](tidal::Error error) { fail_editor("Could not create playlist", error); });
+        [this](tidal::Error error) { fail_editor(window_->global<UiMessages>().invoke_could_not_create_playlist(), error); });
 }
 
 void PlaylistController::finish_create(std::string playlist_id, std::string folder_id)
@@ -391,9 +395,9 @@ void PlaylistController::create_folder(std::string name)
                     editor.set_visible(false);
                     refresh_views();
                 },
-                [this](tidal::Error error) { fail_folder_editor("Could not create folder", error); });
+                [this](tidal::Error error) { fail_folder_editor(window_->global<UiMessages>().invoke_could_not_create_folder(), error); });
         },
-        [this](tidal::Error error) { fail_folder_editor("Could not create folder", error); });
+        [this](tidal::Error error) { fail_folder_editor(window_->global<UiMessages>().invoke_could_not_create_folder(), error); });
 }
 
 void PlaylistController::with_collection_id(std::function<void(std::string)> on_ready,
@@ -442,7 +446,7 @@ void PlaylistController::rename_folder(std::string folder_id, std::string name)
 
             refresh_views();
         },
-        [this](tidal::Error error) { fail_folder_editor("Could not rename folder", error); });
+        [this](tidal::Error error) { fail_folder_editor(window_->global<UiMessages>().invoke_could_not_rename_folder(), error); });
 }
 
 void PlaylistController::request_delete_folder(std::string folder_id)
@@ -453,10 +457,10 @@ void PlaylistController::request_delete_folder(std::string folder_id)
     auto &confirm = window_->global<ConfirmDialog>();
     confirm.set_action(ConfirmAction::DeleteFolder);
     confirm.set_target_id(slint::SharedString{folder_id});
-    confirm.set_title("Delete folder");
+    confirm.set_title(window_->global<UiMessages>().invoke_delete_folder());
     confirm.set_message(
-        "Only empty folders can be deleted. Move any playlists out first.");
-    confirm.set_confirm_label("Delete");
+        window_->global<UiMessages>().invoke_delete_folder_message());
+    confirm.set_confirm_label(window_->global<UiMessages>().invoke_delete());
     confirm.set_destructive(true);
     confirm.set_visible(true);
 }
@@ -499,7 +503,7 @@ void PlaylistController::fetch_folder_items(const std::string &folder_id,
 
             delete_folder_now(folder_id, accumulated);
         },
-        [this](tidal::Error error) { notify_failure(error, "Could not delete folder"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_delete_folder()); });
 }
 
 void PlaylistController::delete_folder_now(const std::string &folder_id,
@@ -507,18 +511,18 @@ void PlaylistController::delete_folder_now(const std::string &folder_id,
 {
     const auto finish = [this, folder_id](tidal::Error error = {}) {
         if (!error.message.empty()) {
-            notify_failure(error, "Could not delete folder");
+            notify_failure(error, window_->global<UiMessages>().invoke_could_not_delete_folder());
             return;
         }
         refresh_views();
         if (std::string_view{window_->global<LibraryFolderView>().get_folder_id()} == folder_id)
             window_->global<Navigation>().invoke_open_library(LibrarySection::Playlists);
-        window_->global<Notifier>().invoke_show(slint::SharedString{"Folder deleted"});
+        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_folder_deleted());
     };
 
     if (!contents->playlists.empty()) {
         window_->global<Notifier>().invoke_show(
-            slint::SharedString{"Cannot delete, playlists inside"});
+            window_->global<UiMessages>().invoke_cannot_delete_playlists_inside());
         return;
     }
 
@@ -546,7 +550,7 @@ void PlaylistController::remove_from_folder(std::string playlist_id, std::string
     client_.mutate_json<bool>(
         tidal::http_method::del, tidal::routes::folder_items(folder_id), {}, body, parse_ok,
         [this](bool) { refresh_views(); },
-        [this](tidal::Error error) { notify_failure(error, "Could not remove playlist"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_remove_playlist()); });
 }
 
 void PlaylistController::add_to_folder(std::string playlist_id, std::string folder_id,
@@ -557,7 +561,7 @@ void PlaylistController::add_to_folder(std::string playlist_id, std::string fold
     client_.mutate_json<bool>(
         tidal::http_method::post, tidal::routes::folder_items(folder_id), {}, body, parse_ok,
         [on_done = std::move(on_done)](bool) { on_done(); },
-        [this](tidal::Error error) { notify_failure(error, "Could not move playlist"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_move_playlist()); });
 }
 
 void PlaylistController::open_playlist_picker(int track_id, std::string title, bool is_video)
@@ -658,9 +662,8 @@ void PlaylistController::fetch_picker_page(std::uint64_t generation, std::string
                 return;
             auto &picker = window_->global<PlaylistPicker>();
             picker.set_loading(false);
-            picker.set_error(error.message.empty()
-                                 ? slint::SharedString{"Could not load playlists"}
-                                 : slint::SharedString{error.message});
+            picker.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_playlists()));
         });
 }
 
@@ -692,24 +695,24 @@ void PlaylistController::add_track_to_playlist(std::string playlist_id, int trac
                 duplicate_is_video_ = is_video;
                 auto &confirm = window_->global<ConfirmDialog>();
                 confirm.set_action(ConfirmAction::AddDuplicate);
-                confirm.set_title("Already in playlist");
-                confirm.set_message("This track is already in the playlist. Add it again?");
-                confirm.set_confirm_label("Add anyway");
+                confirm.set_title(window_->global<UiMessages>().invoke_already_in_playlist());
+                confirm.set_message(window_->global<UiMessages>().invoke_duplicate_track_message());
+                confirm.set_confirm_label(window_->global<UiMessages>().invoke_add_anyway());
                 confirm.set_destructive(false);
                 confirm.set_visible(true);
                 return;
             }
 
             if (result.not_found) {
-                window_->global<Notifier>().invoke_show(slint::SharedString{"Track unavailable"});
+                window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_track_unavailable());
                 return;
             }
 
-            window_->global<Notifier>().invoke_show(slint::SharedString{"Added to playlist"});
+            window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_added_to_playlist());
             library_.reload_items(playlist_id);
             library_pages_.refresh_current();
         },
-        [this](tidal::Error error) { notify_failure(error, "Could not add to playlist"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_add_to_playlist()); });
 }
 
 void PlaylistController::choose_playlist(std::string playlist_id)
@@ -745,7 +748,7 @@ void PlaylistController::copy_playlist(std::string source_id, std::string target
 {
     if (source_id == target_id) {
         window_->global<Notifier>().invoke_show(
-            slint::SharedString{"Pick a different playlist"});
+            window_->global<UiMessages>().invoke_pick_a_different_playlist());
         return;
     }
 
@@ -761,7 +764,7 @@ void PlaylistController::prepare_playlist_copy(std::string target_id, std::uint6
                                                std::shared_ptr<ItemRefs> refs)
 {
     if (refs->empty()) {
-        window_->global<Notifier>().invoke_show(slint::SharedString{"Nothing to copy"});
+        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_nothing_to_copy());
         return;
     }
 
@@ -794,11 +797,9 @@ void PlaylistController::plan_playlist_copy(
 
     auto &confirm = window_->global<ConfirmDialog>();
     confirm.set_action(ConfirmAction::CopyAddAll);
-    confirm.set_title("Tracks already in playlist");
-    confirm.set_message(slint::SharedString{
-        std::to_string(duplicates) + " of " + std::to_string(total) + " tracks are already in this playlist. Add them anyway, skip the"
-                                                                      " duplicated tracks, or cancel?"});
-    confirm.set_confirm_label("Add anyway");
+    confirm.set_title(window_->global<UiMessages>().invoke_tracks_already_in_playlist());
+    confirm.set_message(window_->global<UiMessages>().invoke_duplicate_tracks_message(static_cast<int>(duplicates), static_cast<int>(total)));
+    confirm.set_confirm_label(window_->global<UiMessages>().invoke_add_anyway());
     confirm.set_destructive(false);
     confirm.set_visible(true);
 }
@@ -839,7 +840,7 @@ void PlaylistController::fetch_playlist_refs(
         },
         [this, generation](tidal::Error error) {
             if (generation == picker_generation_)
-                notify_failure(error, "Could not read playlist");
+                notify_failure(error, window_->global<UiMessages>().invoke_could_not_read_playlist());
         });
 }
 
@@ -875,10 +876,10 @@ void PlaylistController::post_playlist_copy_batch(
                 library_.reload_items(target_id);
                 library_pages_.refresh_current();
                 window_->global<Notifier>().invoke_show(
-                    slint::SharedString{"Playlist tracks copied"});
+                    window_->global<UiMessages>().invoke_playlist_tracks_copied());
             }
         },
-        [this](tidal::Error error) { notify_failure(error, "Could not copy tracks"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_copy_tracks()); });
 }
 
 void PlaylistController::edit_playlist_from_card(std::string playlist_id)
@@ -900,7 +901,7 @@ void PlaylistController::edit_playlist_from_card(std::string playlist_id)
             editor.set_busy(false);
             editor.set_visible(true);
         },
-        [this](tidal::Error error) { notify_failure(error, "Could not open playlist"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_open_playlist()); });
 }
 
 void PlaylistController::upload_cover(const std::string &playlist_id, const std::string &path,
@@ -1064,7 +1065,7 @@ void PlaylistController::remove_track(int track_id, std::string item_id)
             library_.remove_song(playlist_id, item_id);
             library_pages_.refresh_current();
         },
-        [this](tidal::Error error) { notify_failure(error, "Could not remove track"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_remove_track()); });
 }
 
 void PlaylistController::open_invite_dialog()
@@ -1108,7 +1109,7 @@ void PlaylistController::create_invite()
             auto &dialog = window_->global<InviteDialog>();
             dialog.set_busy(false);
             if (share.id.empty() || share.code.empty()) {
-                dialog.set_error(slint::SharedString{"Could not create invite"});
+                dialog.set_error(window_->global<UiMessages>().invoke_could_not_create_invite());
                 return;
             }
 
@@ -1121,8 +1122,8 @@ void PlaylistController::create_invite()
         [this](tidal::Error error) {
             auto &dialog = window_->global<InviteDialog>();
             dialog.set_busy(false);
-            dialog.set_error(error.message.empty() ? slint::SharedString{"Could not create invite"}
-                                                   : slint::SharedString{error.message});
+            dialog.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_create_invite()));
         });
 }
 
@@ -1145,13 +1146,13 @@ void PlaylistController::revoke_invite()
             dialog.set_link(slint::SharedString{});
             dialog.set_expires_text(slint::SharedString{});
             window_->global<Notifier>().invoke_show(
-                slint::SharedString{"Invite link revoked"});
+                window_->global<UiMessages>().invoke_invite_link_revoked());
         },
         [this](tidal::Error error) {
             auto &dialog = window_->global<InviteDialog>();
             dialog.set_busy(false);
-            dialog.set_error(error.message.empty() ? slint::SharedString{"Could not revoke invite"}
-                                                   : slint::SharedString{error.message});
+            dialog.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_revoke_invite()));
         });
 }
 
@@ -1172,7 +1173,7 @@ void PlaylistController::join_with_code(std::string code)
 
     code = tidal::extract_invite_code(code);
     if (code.empty()) {
-        dialog.set_error(slint::SharedString{"Enter an invite link"});
+        dialog.set_error(window_->global<UiMessages>().invoke_enter_an_invite_link());
         return;
     }
 
@@ -1187,12 +1188,12 @@ void PlaylistController::join_with_code(std::string code)
             auto &dialog = window_->global<JoinPlaylistDialog>();
             if (share.id.empty() || share.playlist_id.empty()) {
                 dialog.set_busy(false);
-                dialog.set_error(slint::SharedString{"Invite not found or expired"});
+                dialog.set_error(window_->global<UiMessages>().invoke_invite_not_found_or_expired());
                 return;
             }
             if (share.role != "COLLABORATOR") {
                 dialog.set_busy(false);
-                dialog.set_error(slint::SharedString{"This invite is not for collaborators"});
+                dialog.set_error(window_->global<UiMessages>().invoke_this_invite_is_not_for_collaborators());
                 return;
             }
 
@@ -1206,7 +1207,7 @@ void PlaylistController::join_with_code(std::string code)
                     dialog.set_visible(false);
                     dialog.set_code(slint::SharedString{});
                     window_->global<Notifier>().invoke_show(
-                        slint::SharedString{"Joined playlist"});
+                        window_->global<UiMessages>().invoke_joined_playlist());
                     refresh_views();
                     window_->global<Navigation>().invoke_open_playlist(
                         slint::SharedString{playlist_id});
@@ -1214,20 +1215,18 @@ void PlaylistController::join_with_code(std::string code)
                 [this](tidal::Error error) {
                     auto &dialog = window_->global<JoinPlaylistDialog>();
                     dialog.set_busy(false);
-                    dialog.set_error(error.message.empty()
-                                         ? slint::SharedString{"Could not join playlist"}
-                                         : slint::SharedString{error.message});
+                    dialog.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_join_playlist()));
                 });
         },
         [this](tidal::Error error) {
             auto &dialog = window_->global<JoinPlaylistDialog>();
             dialog.set_busy(false);
             if (error.status == 404 || error.code == "parse")
-                dialog.set_error(slint::SharedString{"Invite not found or expired"});
+                dialog.set_error(window_->global<UiMessages>().invoke_invite_not_found_or_expired());
             else
-                dialog.set_error(error.message.empty()
-                                     ? slint::SharedString{"Could not resolve invite"}
-                                     : slint::SharedString{error.message});
+                dialog.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_resolve_invite()));
         });
 }
 
@@ -1262,8 +1261,8 @@ void PlaylistController::edit_playlist(std::string playlist_id, bool was_public,
             library_.update_playlist(playlist);
             const bool now_public = playlist.access_type == "PUBLIC";
             if (now_public != was_public)
-                window_->global<Notifier>().invoke_show(slint::SharedString{
-                    now_public ? "Playlist is now public" : "Playlist is now unlisted"});
+                window_->global<Notifier>().invoke_show(now_public ? window_->global<UiMessages>().invoke_playlist_is_now_public()
+                               : window_->global<UiMessages>().invoke_playlist_is_now_unlisted());
 
             const std::string edited_id = playlist.id;
             const auto finish = [this, edited_id] {
@@ -1279,9 +1278,9 @@ void PlaylistController::edit_playlist(std::string playlist_id, bool was_public,
                 return;
             }
             upload_cover(edited_id, cover_path, finish,
-                         [this](tidal::Error error) { fail_editor("Could not upload cover", error); });
+                         [this](tidal::Error error) { fail_editor(window_->global<UiMessages>().invoke_could_not_upload_cover(), error); });
         },
-        [this](tidal::Error error) { fail_editor("Could not save playlist", error); });
+        [this](tidal::Error error) { fail_editor(window_->global<UiMessages>().invoke_could_not_save_playlist(), error); });
 }
 
 void PlaylistController::confirm_delete()
@@ -1297,31 +1296,27 @@ void PlaylistController::confirm_delete()
             window_->global<Navigation>().invoke_playlist_deleted(
                 slint::SharedString{playlist_id});
         },
-        [this](tidal::Error error) { notify_failure(error, "Could not delete playlist"); });
+        [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_delete_playlist()); });
 }
 
-void PlaylistController::fail_editor(std::string_view fallback, const tidal::Error &error)
+void PlaylistController::fail_editor(slint::SharedString fallback, const tidal::Error &error)
 {
     auto &editor = window_->global<PlaylistEditor>();
     editor.set_busy(false);
-    editor.set_error(slint::SharedString{error.message.empty() ? std::string{fallback}
-                                                               : error.message});
+    editor.set_error(ui_error(window_, error.message, fallback));
 }
 
-void PlaylistController::fail_folder_editor(std::string_view fallback,
+void PlaylistController::fail_folder_editor(slint::SharedString fallback,
                                             const tidal::Error &error)
 {
     auto &editor = window_->global<FolderEditor>();
     editor.set_busy(false);
-    editor.set_error(slint::SharedString{error.message.empty() ? std::string{fallback}
-                                                               : error.message});
+    editor.set_error(ui_error(window_, error.message, fallback));
 }
 
-void PlaylistController::notify_failure(const tidal::Error &error, std::string_view fallback)
+void PlaylistController::notify_failure(const tidal::Error &error, slint::SharedString fallback)
 {
-    window_->global<Notifier>().invoke_show(slint::SharedString{error.message.empty()
-                                                                    ? std::string{fallback}
-                                                                    : error.message});
+    window_->global<Notifier>().invoke_show(ui_error(window_, error.message, fallback));
 }
 
 } // namespace slidal

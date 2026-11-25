@@ -18,7 +18,7 @@ export component AccountButton inherits Clickable {
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: root.is-logged-in ? "Account menu" : "Sign in";
+    accessible-label: root.is-logged-in ? @tr("Account menu") : @tr("Sign in");
     accessible-action-default => { root.activate(); }
 
     clicked => { root.activate(); }
@@ -49,7 +49,7 @@ export component AccountButton inherits Clickable {
                 spacing: Theme.spacing-sm;
 
                 profile-item := MenuItem {
-                    text: "Profile";
+                    text: @tr("Profile");
                     icon-commands: Icons.user-circle;
                     icon-viewbox: 512;
                     clicked => {
@@ -59,7 +59,7 @@ export component AccountButton inherits Clickable {
                 }
 
                 MenuItem {
-                    text: "Log out";
+                    text: @tr("Sign out");
                     icon-commands: Icons.sign-out;
                     icon-viewbox: 512;
                     danger: true;

@@ -1,5 +1,7 @@
 #include "player_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/song_rows.h"
 #include "controllers/ui_dispatch.h"
 #include "core/audio/dash_stream.h"
@@ -76,15 +78,17 @@ std::unique_ptr<audio::AudioDecoder> make_decoder(const tidal::ResolvedTrack &re
     return std::make_unique<audio::FlacDecoder>(std::move(stream));
 }
 
-std::string failure_reason(const tidal::Error &error)
+slint::SharedString failure_reason(const slint::ComponentHandle<AppWindow> &window,
+                                   const tidal::Error &error)
 {
+    const auto &messages = window->global<UiMessages>();
     if (error.status == 401)
-        return "Sign-in expired";
+        return messages.invoke_sign_in_expired();
     if (error.status == 403 || error.status == 404)
-        return "Track unavailable on Tidal";
-    if (!error.message.empty())
-        return error.message;
-    return "Playback failed";
+        return messages.invoke_track_unavailable_on_tidal();
+    if (error.code == "parse")
+        return messages.invoke_could_not_read_the_track_stream();
+    return ui_error(window, error.message, messages.invoke_playback_failed());
 }
 
 RepeatMode next_repeat_mode(RepeatMode mode)
@@ -440,9 +444,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             manual_count_ += static_cast<int>(inserted);
             insert_queue_rows(index, inserted);
             if (inserted > 0)
-                window_->global<Notifier>().invoke_show(slint::SharedString{
-                    inserted == 1 ? "1 track added to queue"
-                                  : std::to_string(inserted) + " tracks added to queue"});
+                window_->global<Notifier>().invoke_tracks_added_to_queue(static_cast<int>(inserted));
         });
     player.on_play_history([this](int position) { play_history(position); });
     player.on_queue_jump([this](int position) { play_queue_index(position); });
@@ -460,7 +462,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     engine_.set_on_finished([this] { on_finished(); });
     engine_.set_on_advanced([this] { on_advanced(); });
     engine_.set_on_error(
-        [this](std::string message) { on_engine_error(std::move(message)); });
+        [this](audio::AudioEngine::Error error) { on_engine_error(error); });
 
     progress_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(250),
                           [this] { tick(); });
@@ -1076,7 +1078,7 @@ void PlayerController::on_playback_info(std::string body, int track_id,
     pending_quality_label_.clear();
     window_->global<Player>().set_quality_label(slint::SharedString{label});
     if (!engine_.ready()) {
-        handle_playback_failure("No audio output device available", false);
+        handle_playback_failure(window_->global<UiMessages>().invoke_no_audio_output_device_available(), false);
         return;
     }
     engine_.resume();
@@ -1102,26 +1104,43 @@ void PlayerController::fallback_or_stop(int track_id, tidal::StreamingQuality qu
         prefetched_index_.reset();
         return;
     }
-    handle_playback_failure(failure_reason(error), error.status != 401);
+    handle_playback_failure(failure_reason(window_, error),
+                            error.status != 401);
 }
 
-void PlayerController::on_engine_error(std::string message)
+void PlayerController::on_engine_error(audio::AudioEngine::Error error)
 {
     if (generation_ != playing_generation_)
         return;
 
+    const auto &messages = window_->global<UiMessages>();
+    const auto message = [&] {
+        switch (error) {
+            case audio::AudioEngine::Error::no_output_device:
+                return messages.invoke_no_audio_output_device_available();
+            case audio::AudioEngine::Error::conversion_failed:
+                return messages.invoke_audio_conversion_failed();
+            case audio::AudioEngine::Error::stream_failed:
+                return messages.invoke_audio_stream_failed();
+            case audio::AudioEngine::Error::decode_failed:
+                return messages.invoke_audio_decode_failed();
+            case audio::AudioEngine::Error::seek_failed:
+                return messages.invoke_audio_seek_failed();
+        }
+        return messages.invoke_playback_failed();
+    }();
     const bool fatal = engine_.state() == audio::AudioEngine::State::stopped || engine_.duration_ms() == 0;
     if (!fatal) {
-        window_->global<Player>().set_error(slint::SharedString{message});
+        window_->global<Player>().set_error(message);
         return;
     }
-    handle_playback_failure(std::move(message), true);
+    handle_playback_failure(message, true);
 }
 
-void PlayerController::handle_playback_failure(std::string reason, bool skip)
+void PlayerController::handle_playback_failure(slint::SharedString reason, bool skip)
 {
     if (skip && ++consecutive_failures_ >= k_max_consecutive_failures) {
-        reason = std::to_string(k_max_consecutive_failures) + " tracks in a row failed to play";
+        reason = window_->global<UiMessages>().invoke_consecutive_playback_failures(k_max_consecutive_failures);
         skip = false;
     }
 
@@ -1132,17 +1151,16 @@ void PlayerController::handle_playback_failure(std::string reason, bool skip)
         advance = !queue_.empty();
     }
 
-    const std::string message =
-        "Couldn't play " + title_line(current_track()) + " — " + reason;
+    const auto message = window_->global<UiMessages>().invoke_track_playback_failed(slint::SharedString{title_line(current_track())}, reason);
     if (!advance) {
         engine_.stop();
         auto &player = window_->global<Player>();
         player.set_is_playing(false);
         player.set_progress(0);
         player.set_quality_label(slint::SharedString{});
-        player.set_error(slint::SharedString{message});
+        player.set_error(message);
     }
-    window_->global<Notifier>().invoke_show(slint::SharedString{message});
+    window_->global<Notifier>().invoke_show(message);
 
     if (advance)
         begin_track_from_queue_front();
@@ -1430,7 +1448,8 @@ void PlayerController::tick()
         if (video_engine_.failed()) {
             video_frame_timer_.stop();
             video_error_shown_ = true;
-            fail_video(video_engine_.error());
+            fail_video(ui_error(window_, video_engine_.error(),
+                               window_->global<UiMessages>().invoke_couldnt_load_this_video()));
             return;
         }
         const std::uint64_t video_duration = video_engine_.duration_ms();
@@ -1598,7 +1617,7 @@ void PlayerController::play_video(std::string video_id, const Track &track)
         [this, generation, video_id](std::string body) { on_video_manifest(video_id, std::move(body), generation); },
         [this, generation](tidal::Error) {
             if (generation_ == generation)
-                fail_video("Couldn't reach the video stream");
+                fail_video(window_->global<UiMessages>().invoke_couldnt_reach_the_video_stream());
         });
 
     fetch_video_info(video_id, generation_, true);
@@ -1628,7 +1647,7 @@ void PlayerController::fetch_video_info(const std::string &video_id, std::uint64
             simdjson::dom::element root;
             if (parser.parse(body).get(root) != simdjson::SUCCESS) {
                 if (autoplay)
-                    fail_video("Couldn't load this video");
+                    fail_video(window_->global<UiMessages>().invoke_couldnt_load_this_video());
                 return;
             }
             const auto included = tidal::build_included_map(root);
@@ -1637,7 +1656,7 @@ void PlayerController::fetch_video_info(const std::string &video_id, std::uint64
             const auto data = tidal::json::field(root, "data");
             if (!data) {
                 if (autoplay)
-                    fail_video("Couldn't load this video");
+                    fail_video(window_->global<UiMessages>().invoke_couldnt_load_this_video());
                 return;
             }
             track.id = video_numeric_id(video_id);
@@ -1672,7 +1691,7 @@ void PlayerController::fetch_video_info(const std::string &video_id, std::uint64
         },
         [this, generation, autoplay](tidal::Error) {
             if (generation_ == generation && autoplay)
-                fail_video("Couldn't load this video");
+                fail_video(window_->global<UiMessages>().invoke_couldnt_load_this_video());
         });
 
     const tidal::Route thumbnail_route{tidal::routes::openapi_base,
@@ -1730,11 +1749,11 @@ void PlayerController::on_video_manifest(const std::string &video_id, std::strin
 
     const auto manifest = tidal::parse_video_manifest(body);
     if (!manifest) {
-        fail_video("This video can't be played right now");
+        fail_video(window_->global<UiMessages>().invoke_video_unavailable());
         return;
     }
     if (manifest->encrypted) {
-        fail_video("This video is protected and can't be played");
+        fail_video(window_->global<UiMessages>().invoke_video_protected());
         return;
     }
 
@@ -1753,7 +1772,8 @@ void PlayerController::on_video_manifest(const std::string &video_id, std::strin
                                        .value_or(*variant);
             }
             if (!video_engine_.load(stream_url)) {
-                fail_video(video_engine_.error());
+                fail_video(ui_error(window_, video_engine_.error(),
+                               window_->global<UiMessages>().invoke_couldnt_load_this_video()));
                 return;
             }
             video_engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
@@ -1762,7 +1782,7 @@ void PlayerController::on_video_manifest(const std::string &video_id, std::strin
         },
         [this, generation](tidal::Error) {
             if (generation_ == generation)
-                fail_video("Couldn't reach the video stream");
+                fail_video(window_->global<UiMessages>().invoke_couldnt_reach_the_video_stream());
         });
 }
 
@@ -1835,7 +1855,7 @@ std::string PlayerController::video_quality_label(std::uint32_t height) const
     return std::to_string(height) + "p";
 }
 
-void PlayerController::end_video(const std::string &error_message)
+void PlayerController::end_video(std::string_view error_message)
 {
     const bool was_active = video_active_;
     video_active_ = false;
@@ -1858,7 +1878,7 @@ void PlayerController::end_video(const std::string &error_message)
     }
 }
 
-void PlayerController::fail_video(const std::string &error_message)
+void PlayerController::fail_video(std::string_view error_message)
 {
     end_video(error_message);
     if (!queue_.empty())

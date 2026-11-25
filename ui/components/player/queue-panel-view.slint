@@ -96,7 +96,7 @@ export component QueuePanelView inherits PopupPanel {
                     padding-left: Theme.spacing-sm;
 
                     Text {
-                        text: "Recently played";
+                        text: @tr("Recently played");
                         font-size: Theme.body-size;
                         font-weight: Theme.font-weight-semibold;
                         color: Theme.text-primary;
@@ -110,7 +110,7 @@ export component QueuePanelView inherits PopupPanel {
                     spacing: Theme.spacing-xs;
 
                     Text {
-                        text: "Currently playing";
+                        text: @tr("Now playing");
                         font-size: Theme.body-size;
                         font-weight: Theme.font-weight-semibold;
                         color: Theme.text-primary;
@@ -118,7 +118,7 @@ export component QueuePanelView inherits PopupPanel {
                     }
 
                     if Player.queue-context.title != "": Text {
-                        text: "from";
+                        text: @tr("from");
                         font-size: Theme.small-size;
                         color: Theme.text-tertiary;
                         vertical-alignment: center;
@@ -158,7 +158,7 @@ export component QueuePanelView inherits PopupPanel {
                     }
 
                     accessible-role: button;
-                    accessible-label: "Now playing: " + Player.title-line;
+                    accessible-label: @tr("Now playing: {0}", Player.title-line);
                 }
 
                 if queue-header: HorizontalLayout {
@@ -168,7 +168,7 @@ export component QueuePanelView inherits PopupPanel {
                     spacing: Theme.spacing-xs;
 
                     Text {
-                        text: "Up next";
+                        text: @tr("Up next");
                         font-size: Theme.body-size;
                         font-weight: Theme.font-weight-semibold;
                         color: Theme.text-primary;
@@ -176,7 +176,7 @@ export component QueuePanelView inherits PopupPanel {
                     }
 
                     if Player.queue-context.title != "": Text {
-                        text: "from";
+                        text: @tr("from");
                         font-size: Theme.small-size;
                         color: Theme.text-tertiary;
                         vertical-alignment: center;
@@ -188,18 +188,17 @@ export component QueuePanelView inherits PopupPanel {
                     }
 
                     clear-touch := TouchArea {
-                        width: 40px;
+                        width: clear-text.preferred-width;
                         height: Theme.control-sm;
                         mouse-cursor: pointer;
                         accessible-role: button;
-                        accessible-label: root.clear-armed ? "Confirm clearing the queue" : "Clear queue";
+                        accessible-label: root.clear-armed ? @tr("Confirm clearing the queue") : @tr("Clear queue");
                         accessible-action-default => { root.clear-queue(); }
                         clicked => { root.clear-queue(); }
 
-                        Text {
-                            width: 100%;
+                        clear-text := Text {
                             height: 100%;
-                            text: root.clear-armed ? "Sure?" : "Clear";
+                            text: root.clear-armed ? @tr("Confirm") : @tr("Clear");
                             font-size: Theme.small-size;
                             color: root.clear-armed
                                 ? Theme.danger-bright
@@ -212,7 +211,7 @@ export component QueuePanelView inherits PopupPanel {
 
                 if root.show-empty && row == root.row-count - 1: Text {
                     height: Theme.control-xl;
-                    text: "Queue is empty";
+                    text: @tr("Queue is empty");
                     font-size: Theme.body-size;
                     color: Theme.text-tertiary;
                     horizontal-alignment: center;

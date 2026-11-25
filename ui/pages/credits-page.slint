@@ -76,7 +76,7 @@ component TrackCredits inherits Rectangle {
                 }
             }
             if root.section.incomplete || root.section.roles.length == 0: Text {
-                text: root.section.incomplete ? "Credits incomplete." : "No credits available.";
+                text: root.section.incomplete ? @tr("Some credits are missing.") : @tr("No credits listed");
                 color: Theme.text-secondary;
                 font-size: Theme.small-size;
             }
@@ -95,7 +95,7 @@ export component CreditsPage inherits PageSurface {
             padding-bottom: Theme.spacing-lg;
 
             Text {
-                text: CreditsView.is-album ? "Album credits" : "Track credits";
+                text: CreditsView.is-album ? @tr("Album credits") : @tr("Track credits");
                 font-size: Theme.small-size;
                 color: Theme.text-secondary;
             }
@@ -123,7 +123,7 @@ export component CreditsPage inherits PageSurface {
                 alignment: start;
 
                 ActionButton {
-                    label: "Retry";
+                    label: @tr("Retry");
                     clicked => { CreditsView.retry(); }
                 }
             }
@@ -146,8 +146,8 @@ export component CreditsPage inherits PageSurface {
 
         if CreditsView.loading || (CreditsView.error == "" && CreditsView.sections.length == 0): LoadState {
             loading: CreditsView.loading;
-            loading-text: "Loading credits…";
-            empty-text: "No credits available.";
+            loading-text: @tr("Loading credits...");
+            empty-text: @tr("No credits listed");
             horizontal-alignment: left;
             accessible-role: text;
         }

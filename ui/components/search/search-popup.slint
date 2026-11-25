@@ -57,7 +57,7 @@ export component SearchPopup inherits PopupPanel {
                 cross-axis-alignment: center;
 
                 Text {
-                    text: "Searching…";
+                    text: @tr("Searching...");
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     accessible-role: none;
@@ -86,7 +86,7 @@ export component SearchPopup inherits PopupPanel {
                 cross-axis-alignment: center;
 
                 Text {
-                    text: "No results";
+                    text: @tr("No results");
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     accessible-role: none;
@@ -103,7 +103,7 @@ export component SearchPopup inherits PopupPanel {
                     cross-axis-alignment: center;
 
                     Text {
-                        text: "Recent searches";
+                        text: @tr("Recent searches");
                         font-size: Theme.small-size;
                         color: Theme.text-tertiary;
                         horizontal-stretch: 1;
@@ -111,7 +111,7 @@ export component SearchPopup inherits PopupPanel {
                     }
 
                     clear := LinkText {
-                        text: "Clear";
+                        text: @tr("Clear");
                         horizontal-stretch: 0;
                         clicked => { root.recents-cleared(); }
                     }
@@ -168,7 +168,7 @@ export component SearchPopup inherits PopupPanel {
             }
 
             if root.show-see-all : see-all := SuggestionRow {
-                text: "See all results for \"" + SearchView.query + "\"";
+                text: @tr("See all results for \"{0}\"", SearchView.query);
                 is-active: SearchView.active-index == root.result-count;
                 changed is-active => { if self.is-active { self.ensure-visible(ScrollBehavior.instant); } }
                 activated => { root.see-all-activated(); }

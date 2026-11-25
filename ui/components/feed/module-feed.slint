@@ -35,7 +35,7 @@ export component ModuleFeed inherits Rectangle {
             }
 
             if module.layout != ModuleLayout.list: CardShelf {
-                title: module.title;
+                title: module.custom-mixes ? @tr("Custom mixes") : module.title;
                 items: module.cards;
                 activated(card-index) => { root.card-activated(i, card-index); }
             }

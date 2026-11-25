@@ -44,7 +44,7 @@ export component PlaylistPage inherits PageSurface {
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-count-text:
-        PlaylistView.songs.length == 1 ? "1 track" : PlaylistView.songs.length + " tracks";
+        @tr("{n} track" | "{n} tracks" % PlaylistView.songs.length);
 
     page := VerticalLayout {
         x: 0;
@@ -73,7 +73,7 @@ export component PlaylistPage inherits PageSurface {
                 spacing: Theme.spacing-xs;
 
                 Text {
-                    text: "Created by";
+                    text: @tr("Created by");
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     vertical-alignment: center;
@@ -81,7 +81,7 @@ export component PlaylistPage inherits PageSurface {
                 }
 
                 if PlaylistView.is-owned: Text {
-                    text: "you";
+                    text: @tr("you");
                     font-size: Theme.small-size;
                     font-weight: Theme.font-weight-semibold;
                     color: Theme.text-secondary;
@@ -107,14 +107,6 @@ export component PlaylistPage inherits PageSurface {
                     accessible-role: none;
                 }
 
-                if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned: Text {
-                    text: "·";
-                    font-size: Theme.small-size;
-                    color: Theme.text-tertiary;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-
                 if !root.compact-mode && PlaylistView.collaborator-count > 0: HorizontalLayout {
                     spacing: Theme.spacing-xs;
                     cross-axis-alignment: center;
@@ -127,10 +119,8 @@ export component PlaylistPage inherits PageSurface {
 
                 if PlaylistView.collaborator-count > 0 || PlaylistView.is-owned: LinkText {
                     min-width: Theme.cover-lg;
-                    text: PlaylistView.collaborator-count == 0 ? "Invite collaborators"
-                        : PlaylistView.collaborator-count == 1
-                        ? "1 collaborator"
-                        : PlaylistView.collaborator-count + " collaborators";
+                    text: PlaylistView.collaborator-count == 0 ? @tr("Invite collaborators")
+                        : @tr("{n} collaborator" | "{n} collaborators" % PlaylistView.collaborator-count);
                     text-color: Theme.text-secondary;
                     clicked => {
                         if (PlaylistView.collaborator-count == 0) {
@@ -181,7 +171,7 @@ export component PlaylistPage inherits PageSurface {
             spacing: Theme.spacing-xs;
 
             ActionButton {
-                label: "Play";
+                label: @tr("Play");
                 icon-commands: Icons.play;
                 primary: true;
                 icon-only: root.compact-mode;
@@ -190,7 +180,7 @@ export component PlaylistPage inherits PageSurface {
             }
 
             playlist-shuffle := ActionButton {
-                label: "Shuffle";
+                label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;
                 is-disabled: PlaylistView.songs.length == 0;
@@ -200,7 +190,7 @@ export component PlaylistPage inherits PageSurface {
             if !PlaylistView.is-owned: ActionButton {
                 icon-only: true;
                 icon-commands: PlaylistView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
-                label: PlaylistView.is-favorite ? "Remove from favorites" : "Add to favorites";
+                label: PlaylistView.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                 is-active: PlaylistView.is-favorite;
                 clicked => {
                     Library.toggle-playlist-favorite();
@@ -208,7 +198,7 @@ export component PlaylistPage inherits PageSurface {
             }
 
             if PlaylistView.is-owned: ActionButton {
-                label: "Edit";
+                label: @tr("Edit");
                 icon-commands: Icons.edit;
                 icon-only: root.compact-mode;
                 clicked => { root.edit-playlist(); }
@@ -221,12 +211,12 @@ export component PlaylistPage inherits PageSurface {
             search-field := SearchBar {
                 width: root.compact-mode ? 176px : 224px;
                 horizontal-stretch: 0;
-                placeholder-text: "Search in playlist…";
+                placeholder-text: @tr("Search in playlist...");
                 text <=> root.filter-text;
             }
 
             if PlaylistView.share-url != "": CopyLinkButton {
-                copy-label: "Copy playlist link";
+                copy-label: @tr("Copy playlist link");
                 share-url: PlaylistView.share-url;
             }
 
@@ -237,7 +227,7 @@ export component PlaylistPage inherits PageSurface {
                 more-menu := ActionButton {
                     icon-only: true;
                     icon-commands: Icons.more-horizontal;
-                    label: "More actions";
+                    label: @tr("More actions");
                     is-active: more-popup.is-open;
                     clicked => { more-popup.show(); }
                 }
@@ -258,7 +248,7 @@ export component PlaylistPage inherits PageSurface {
                             spacing: Theme.spacing-xs;
 
                             if PlaylistView.songs.length > 0: MenuItem {
-                                text: "Add playlist to queue";
+                                text: @tr("Add playlist to queue");
                                 icon-commands: Icons.queue;
                                 clicked => {
                                     root.add-to-queue();
@@ -267,7 +257,7 @@ export component PlaylistPage inherits PageSurface {
                             }
 
                             if PlaylistView.is-owned: MenuItem {
-                                text: "Delete playlist…";
+                                text: @tr("Delete playlist...");
                                 danger: true;
                                 icon-commands: Icons.window-close;
                                 clicked => {
@@ -292,7 +282,7 @@ export component PlaylistPage inherits PageSurface {
 
             LoadState {
                 loading: PlaylistView.loading;
-                loading-text: "Loading playlist…";
+                loading-text: @tr("Loading playlist...");
                 error: PlaylistView.error;
             }
 
@@ -300,7 +290,7 @@ export component PlaylistPage inherits PageSurface {
                 alignment: center;
 
                 ActionButton {
-                    label: "Try again";
+                    label: @tr("Try again");
                     icon-commands: Icons.repeat;
                     clicked => { root.retry(); }
                 }
@@ -320,7 +310,7 @@ export component PlaylistPage inherits PageSurface {
             sort-column: PlaylistView.sort-column;
             sort-ascending: PlaylistView.sort-ascending;
             removable: PlaylistView.can-edit;
-            remove-label: "Remove from playlist";
+            remove-label: @tr("Remove from playlist");
 
             sort-changed(column, ascending) => {
                 PlaylistView.sort-tracks(column, ascending);

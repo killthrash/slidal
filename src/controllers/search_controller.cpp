@@ -1,5 +1,7 @@
 #include "search_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
 #include "core/tidal/routes.h"
@@ -87,8 +89,8 @@ void SearchController::request(std::string_view query)
                 return;
             auto &view = window_->global<SearchView>();
             view.set_loading(false);
-            view.set_error(error.message.empty() ? slint::SharedString{"Search unavailable"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_search_unavailable()));
         });
 }
 
@@ -131,8 +133,8 @@ void SearchController::open_results(std::string_view query)
                 return;
             auto &view = window_->global<SearchResultsView>();
             view.set_loading(false);
-            view.set_error(error.message.empty() ? slint::SharedString{"Search unavailable"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_search_unavailable()));
         });
 
     tidal::Params shelf_params = {

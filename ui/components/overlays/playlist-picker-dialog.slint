@@ -13,7 +13,7 @@ export component PlaylistPickerDialog inherits DialogShell {
     open: PlaylistPicker.visible;
     focus-target => { search.focus(); }
     panel-height: 480px;
-    panel-label: "Add to playlist";
+    panel-label: @tr("Add to playlist");
     panel-subtitle: PlaylistPicker.track-title;
     dismissed => { PlaylistPicker.visible = false; }
 
@@ -30,13 +30,13 @@ export component PlaylistPickerDialog inherits DialogShell {
 
         search := SearchBar {
 
-            placeholder-text: "Search playlists…";
+            placeholder-text: @tr("Search playlists...");
             text <=> PlaylistPicker.filter;
             dismissed => { root.request-dismiss(); }
         }
 
         if PlaylistPicker.loading : Text {
-            text: "Loading playlists…";
+            text: @tr("Loading playlists...");
             font-size: Theme.body-size;
             color: Theme.text-tertiary;
             horizontal-alignment: center;
@@ -57,7 +57,7 @@ export component PlaylistPickerDialog inherits DialogShell {
 
         if !PlaylistPicker.loading && PlaylistPicker.error == ""
             && PlaylistPicker.playlists.length == 0 : Text {
-            text: "No editable playlists.";
+            text: @tr("You have no playlists you can edit");
             font-size: Theme.body-size;
             color: Theme.text-tertiary;
             horizontal-alignment: center;
@@ -97,9 +97,7 @@ export component PlaylistPickerDialog inherits DialogShell {
                             kind: MediaKind.playlist;
                             cover-size: Theme.cover-sm;
                             title: playlist.title;
-                            subtitle: playlist.track-count == 1
-                                ? "1 track"
-                                : playlist.track-count + " tracks";
+                            subtitle: @tr("{n} track" | "{n} tracks" % playlist.track-count);
                         }
                     }
                 }
@@ -108,7 +106,7 @@ export component PlaylistPickerDialog inherits DialogShell {
             if list.content-height <= 0 : Text {
                 width: 100%;
                 height: 100%;
-                text: "No playlists match your search.";
+                text: @tr("No playlists match your search");
                 font-size: Theme.body-size;
                 color: Theme.text-tertiary;
                 horizontal-alignment: center;

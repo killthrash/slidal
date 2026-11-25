@@ -16,7 +16,7 @@ export component TopResult inherits Clickable {
     animate background { duration: Theme.duration-fast; }
 
     accessible-role: button;
-    accessible-label: "Top result: " + root.result.title + ", " + root.result.subtitle;
+    accessible-label: @tr("Top result: {0}, {1}", root.result.title, root.result.subtitle);
     accessible-action-default => { root.activated(); }
 
     HorizontalLayout {
@@ -40,7 +40,7 @@ export component TopResult inherits Clickable {
             alignment: center;
 
             Text {
-                text: "Top result";
+                text: @tr("Top result");
                 font-size: Theme.caption-size;
                 color: Theme.text-tertiary;
                 accessible-role: none;

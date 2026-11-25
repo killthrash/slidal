@@ -100,9 +100,9 @@ class PlaylistController
     void with_collection_id(std::function<void(std::string)> on_ready,
                             std::function<void(tidal::Error)> on_error);
     void refresh_views();
-    void fail_editor(std::string_view fallback, const tidal::Error &error);
-    void fail_folder_editor(std::string_view fallback, const tidal::Error &error);
-    void notify_failure(const tidal::Error &error, std::string_view fallback);
+    void fail_editor(slint::SharedString fallback, const tidal::Error &error);
+    void fail_folder_editor(slint::SharedString fallback, const tidal::Error &error);
+    void notify_failure(const tidal::Error &error, slint::SharedString fallback);
 
     tidal::TidalClient &client_;
     slint::ComponentHandle<AppWindow> window_;

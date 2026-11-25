@@ -1,5 +1,7 @@
 #include "radio_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/song_rows.h"
 #include "core/tidal/json_api.h"
 #include "core/tidal/models.h"
@@ -201,11 +203,11 @@ void RadioController::fail(const tidal::Error &error, std::uint64_t generation)
     auto &view = window_->global<RadioView>();
     view.set_loading(false);
     if (error.code == "no-radio") {
-        view.set_error(slint::SharedString{"No radio available"});
+        view.set_error(window_->global<UiMessages>().invoke_no_radio_available());
         return;
     }
-    view.set_error(error.message.empty() ? slint::SharedString{"Could not load radio"}
-                                         : slint::SharedString{error.message});
+    view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_radio()));
 }
 
 } // namespace slidal

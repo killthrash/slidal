@@ -20,7 +20,7 @@ component HoverScrollBase inherits Rectangle {
     // Clamp scroll offsets here ONLY where content-height is exact (ScrollArea
     // below). ListView must not: its content-height is an estimate over the
     // currently instantiated rows, so every content-y write moves the
-    // virtualization window, changes the estimate, and re-fires the handler —
+    // virtualization window, changes the estimate, and re-fires the handler -
     // a non-converging loop (two changed handlers alternating while the tree
     // re-instantiates every round) whenever row heights are non-uniform (e.g.
     // filtered rows). The windowed ListView runtime normalizes content-y
@@ -49,7 +49,6 @@ component HoverScrollBase inherits Rectangle {
             opacity: hover-capture.has-hover ? 1 : 0;
             visible: self.opacity > 0 && self.has-overflow;
             animate opacity {
-                enabled: !Theme.reduce-motion;
                 duration: Theme.duration-fast;
             }
         }
@@ -77,7 +76,7 @@ export component ListView inherits HoverScrollBase {
 export component ScrollArea inherits HoverScrollBase {
     // ScrollArea has no virtualization runtime to normalize content-y after a
     // resize or content shrink, so re-clamp here. This is safe (converges in
-    // one round) precisely because content-height is exact, not an estimate —
+    // one round) precisely because content-height is exact, not an estimate -
     // the reason ListView must not do the same (see HoverScrollBase above).
     // The lower bound must stay <= 0: with content shorter than the viewport
     // the raw difference is positive, and clamp(v, positive, 0) degenerates to

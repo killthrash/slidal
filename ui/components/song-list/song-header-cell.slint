@@ -28,8 +28,9 @@ export component SongHeaderCell inherits Clickable {
     accessible-role: button;
     accessible-enabled: root.sortable;
     accessible-label: root.active
-        ? root.cell-accessible-label + (root.ascending ? ", sorted ascending" : ", sorted descending")
-        : root.cell-accessible-label + ", sort";
+        ? (root.ascending ? @tr("{0}, sorted ascending", root.cell-accessible-label)
+                          : @tr("{0}, sorted descending", root.cell-accessible-label))
+        : @tr("{0}, sort", root.cell-accessible-label);
     accessible-action-default => { root.clicked(); }
 
     HorizontalLayout {
@@ -64,8 +65,8 @@ export component SongHeaderCell inherits Clickable {
         if root.sortable && root.active : Path {
             width: Theme.icon-sm;
             height: Theme.icon-sm;
-            viewbox-width: 16;
-            viewbox-height: 16;
+            viewbox-width: 640;
+            viewbox-height: 640;
             commands: root.ascending ? Icons.caret-up : Icons.caret-down;
             fill: root.label-color;
         }

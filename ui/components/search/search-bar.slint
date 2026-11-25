@@ -3,7 +3,7 @@ import { Icons } from "../../icons.slint";
 
 export component SearchBar inherits Rectangle {
     in-out property <string> text <=> search-input.text;
-    in property <string> placeholder-text: "Search anything...";
+    in property <string> placeholder-text: @tr("Search TIDAL...");
     in property <bool> enabled: true;
     out property <bool> has-focus: search-input.has-focus;
     out property <length> anchor-x: self.absolute-position.x;

@@ -2,13 +2,17 @@
 
 #include "controllers/player_controller.h"
 #include "core/autostart.h"
+#include "core/settings/languages.h"
+#include "core/tidal/client.h"
 
 #include <algorithm>
 #include <format>
+#include <memory>
 #ifdef __linux__
 #include <thread>
 #endif
 #include <utility>
+#include <vector>
 
 namespace slidal
 {
@@ -154,8 +158,19 @@ ThemeKind to_theme_kind(ThemeId id)
 }
 
 SettingsController::SettingsController(SettingsStore &settings, PlayerController &player,
-                                       slint::ComponentHandle<AppWindow> window)
-    : settings_(settings), player_(player), window_(std::move(window)) {}
+                                       tidal::TidalClient &client, slint::ComponentHandle<AppWindow> window)
+    : settings_(settings), player_(player), client_(client), window_(std::move(window))
+{
+    std::vector<slint::SharedString> names;
+    names.reserve(k_languages.size());
+    for (const auto &language : k_languages)
+        names.emplace_back(language.name);
+    window_->global<SettingsView>().set_language_options(
+        std::make_shared<slint::VectorModel<slint::SharedString>>(std::move(names)));
+
+    if (!set_language(language_index(settings_.get().language)))
+        set_language(0);
+}
 
 void SettingsController::open()
 {
@@ -232,6 +247,22 @@ void SettingsController::set_normalization_target(float target)
     player_.apply_normalization_change(settings_.get().normalization_target);
 }
 
+bool SettingsController::set_language(int index)
+{
+    auto &view = window_->global<SettingsView>();
+    if (index >= 0 && index < static_cast<int>(k_languages.size())) {
+        const auto &language = k_languages[index];
+        if (slint::select_bundled_translation(language.id)) {
+            settings_.set_language(language.id);
+            client_.set_locale(language.tidal_locale);
+            view.set_language_index(index);
+            return true;
+        }
+    }
+    view.set_language_index(language_index(settings_.get().language));
+    return false;
+}
+
 void SettingsController::restore_theme()
 {
     window_->global<Theme>().set_kind(to_theme_kind(settings_.get().theme_kind));
@@ -240,15 +271,9 @@ void SettingsController::restore_theme()
 void SettingsController::clear_cover_cache()
 {
     const CoverCacheSummary summary = slidal::clear_cover_cache();
-    if (summary.files == 0) {
-        window_->global<Notifier>().invoke_show(
-            slint::SharedString{"Cover cache is already empty"});
-        return;
-    }
     const double megabytes = static_cast<double>(summary.bytes) / (1024.0 * 1024.0);
-    window_->global<Notifier>().invoke_show(slint::SharedString{
-        std::format("Cleared {} cover{} · {:.1f} MB", summary.files,
-                    summary.files == 1 ? "" : "s", megabytes)});
+    window_->global<Notifier>().invoke_cover_cache_cleared(
+        static_cast<int>(summary.files), slint::SharedString{std::format("{:.1f}", megabytes)});
 }
 
 void SettingsController::publish()

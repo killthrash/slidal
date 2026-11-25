@@ -59,7 +59,7 @@ export component PlayerDock inherits Rectangle {
             shuffle-button := IconButton {
                 compact: true;
                 icon-commands: Icons.shuffle;
-                label: Player.is-shuffled ? "Disable shuffle" : "Enable shuffle";
+                label: Player.is-shuffled ? @tr("Disable shuffle") : @tr("Enable shuffle");
                 is-active: Player.is-shuffled;
                 clicked => { Player.toggle-shuffle(); }
             }
@@ -67,14 +67,14 @@ export component PlayerDock inherits Rectangle {
             previous-button := IconButton {
                 compact: true;
                 icon-commands: Icons.previous;
-                label: "Previous track";
+                label: @tr("Previous track");
                 clicked => { Player.previous(); }
             }
 
             play-button := IconButton {
                 compact: true;
                 icon-commands: Player.is-playing ? Icons.pause : Icons.play;
-                label: Player.is-playing ? "Pause" : "Play";
+                label: Player.is-playing ? @tr("Pause") : @tr("Play");
                 prominent: true;
                 clicked => { Player.toggle-play(); }
             }
@@ -82,14 +82,14 @@ export component PlayerDock inherits Rectangle {
             next-button := IconButton {
                 compact: true;
                 icon-commands: Icons.next;
-                label: "Next track";
+                label: @tr("Next track");
                 clicked => { Player.next(); }
             }
 
             repeat-button := IconButton {
                 compact: true;
                 icon-commands: Icons.repeat;
-                label: Player.repeat-mode == RepeatMode.off ? "Repeat off" : (Player.repeat-mode == RepeatMode.all ? "Repeat all" : "Repeat one track");
+                label: Player.repeat-mode == RepeatMode.off ? @tr("Repeat off") : (Player.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat one track"));
                 is-active: Player.repeat-mode != RepeatMode.off;
                 badge-text: Player.repeat-mode == RepeatMode.one ? "1" : "";
                 clicked => { Player.cycle-repeat(); }
@@ -158,7 +158,7 @@ export component PlayerDock inherits Rectangle {
                     if Player.has-track: favorite-button := IconButton {
                         compact: true;
                         icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
-                        label: Player.is-favorite ? "Remove from favorites" : "Add to favorites";
+                        label: Player.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                         is-active: Player.is-favorite;
                         clicked => {
                             if (Player.current-track.is-video) {
@@ -172,7 +172,7 @@ export component PlayerDock inherits Rectangle {
             }
 
             progress-slider := PlayerSlider {
-                label: "Playback position";
+                label: @tr("Playback position");
                 value: root.seeking-drag ? root.drag-value : Player.progress;
                 height: 16px;
                 changed(v) => {
@@ -201,7 +201,7 @@ export component PlayerDock inherits Rectangle {
             if !Player.is-video: lyrics-button := IconButton {
                 compact: true;
                 icon-commands: Icons.lyrics;
-                label: Lyrics.visible ? "Hide lyrics" : "Show lyrics";
+                label: Lyrics.visible ? @tr("Hide lyrics") : @tr("Show lyrics");
                 is-active: Lyrics.visible;
                 clicked => { root.lyrics-toggled(); }
             }
@@ -209,7 +209,7 @@ export component PlayerDock inherits Rectangle {
             share-button := IconButton {
                 compact: true;
                 icon-commands: Icons.share;
-                label: "Copy link to track";
+                label: @tr("Copy link to track");
                 clicked => {
                     if (Player.has-track) {
                         Player.share-track(Player.current-track.id, Player.current-track.is-video);
@@ -221,8 +221,8 @@ export component PlayerDock inherits Rectangle {
                 compact: true;
                 icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
                 label: root.show-volume-slider
-                    ? (Player.is-muted ? "Unmute" : "Mute")
-                    : "Show volume controls";
+                    ? (Player.is-muted ? @tr("Unmute") : @tr("Mute"))
+                    : @tr("Show volume controls");
                 is-active: Player.is-muted;
                 clicked => {
                     if (root.show-volume-slider) {
@@ -238,7 +238,7 @@ export component PlayerDock inherits Rectangle {
             }
 
             if root.show-volume-slider: volume-slider := PlayerSlider {
-                label: "Volume";
+                label: @tr("Volume");
                 value: Player.volume / 100;
                 width: 80px;
                 height: 16px;

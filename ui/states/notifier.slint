@@ -9,6 +9,18 @@ export global Notifier {
         trigger += 1;
     }
 
+    public function cover-cache-cleared(files: int, megabytes: string) {
+        if (files == 0) {
+            show(@tr("Cover cache is already empty"));
+        } else {
+            show(@tr("Removed {n} cover ({0} MB)" | "Removed {n} covers ({0} MB)" % files, megabytes));
+        }
+    }
+
+    public function tracks-added-to-queue(count: int) {
+        show(@tr("{n} track added to queue" | "{n} tracks added to queue" % count));
+    }
+
     public function dismiss() {
         visible = false;
     }

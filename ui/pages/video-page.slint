@@ -94,7 +94,6 @@ export component VideoPage inherits PageSurface {
             opacity: root.is-active && !Player.video-chrome-hidden ? 1.0 : 0.0;
             animate opacity {
                 duration: Theme.duration-fast;
-                enabled: !Theme.reduce-motion;
             }
 
             Rectangle {
@@ -111,7 +110,7 @@ export component VideoPage inherits PageSurface {
                     compact: true;
                     flat: true;
                     icon-commands: Icons.chevron-left;
-                    label: "Back";
+                    label: @tr("Back");
                     pointer-event(event) => { root.poke(); }
                     clicked => { Navigation.back(); }
                 }

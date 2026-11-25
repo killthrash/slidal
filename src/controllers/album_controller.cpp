@@ -1,8 +1,9 @@
 #include "album_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
-#include "core/tidal/config.h"
 #include "core/tidal/routes.h"
 
 #include <chrono>
@@ -20,17 +21,7 @@ namespace
 constexpr int k_album_cover_size = 640;
 constexpr std::size_t k_shelf_cap = 25;
 
-tidal::Params album_page_params()
-{
-    return {
-        {"deviceType", "DESKTOP"},
-        {"systemType", "DESKTOP"},
-        {"clientVersion", std::string{tidal::config::client_version}},
-        {"locale", "en-US"},
-    };
-}
-
-std::string unreleased_label(const std::string &release_date)
+std::string future_release_date(const std::string &release_date)
 {
     if (release_date.size() != 10)
         return {};
@@ -49,7 +40,7 @@ std::string unreleased_label(const std::string &release_date)
             std::chrono::system_clock::now())))};
     if (released <= today)
         return {};
-    return "Out " + format_ymd(released);
+    return format_ymd(released);
 }
 
 } // namespace
@@ -87,8 +78,8 @@ void AlbumController::open(std::string_view album_id)
                 return;
             auto &view = window_->global<AlbumView>();
             view.set_loading(false);
-            view.set_error(error.message.empty() ? slint::SharedString{"Could not load album"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_album()));
             finish_shelves(generation);
         });
 }
@@ -124,7 +115,7 @@ void AlbumController::apply_detail(tidal::AlbumDetail detail, std::uint64_t gene
     view.set_duration_seconds(total_duration);
     view.set_disc_count(detail.album.number_of_volumes);
     view.set_release_date(slint::SharedString{detail.album.release_date});
-    view.set_unreleased_label(slint::SharedString{unreleased_label(detail.album.release_date)});
+    view.set_future_release_date(slint::SharedString{future_release_date(detail.album.release_date)});
     view.set_copyright(slint::SharedString{detail.album.copyright});
     view.set_label(slint::SharedString{detail.label});
     view.set_is_favorite(favorites_.is_favorite(tidal::fav_kind::album, detail.album.id));
@@ -202,7 +193,7 @@ void AlbumController::fetch_tracks_page(const std::string &album_id, std::uint64
 
 void AlbumController::load_shelves(const std::string &album_id, std::uint64_t generation)
 {
-    auto params = album_page_params();
+    auto params = client_.desktop_params();
     params.emplace_back("filter[pageType]", "ALBUM");
     params.emplace_back("filter[subject]", "albums:" + album_id);
     params.emplace_back("include",
@@ -240,7 +231,7 @@ void AlbumController::apply_shelves(const std::string &album_id, const std::stri
         return;
     }
 
-    auto params = album_page_params();
+    auto params = client_.desktop_params();
     params.emplace_back("include",
                         "modules.items.coverArt,modules.items.profileArt,modules.items.thumbnailArt,"
                         "modules.items.artists");
@@ -284,7 +275,7 @@ void AlbumController::append_shelf_items(
     if (page.next_cursor.empty() || model->row_count() >= k_shelf_cap)
         return;
 
-    auto params = album_page_params();
+    auto params = client_.desktop_params();
     params.emplace_back("include", "items.coverArt,items.profileArt,items.thumbnailArt,items.artists");
     params.emplace_back("page[cursor]", std::move(page.next_cursor));
     const auto route = tidal::routes::dynamic_module_items(module_id);

@@ -4,8 +4,8 @@ export global ConfirmDialog {
     in-out property <bool> visible: false;
     in-out property <string> title;
     in-out property <string> message;
-    in-out property <string> confirm-label: "Confirm";
-    out property <string> skip-label: action == ConfirmAction.copy-add-all ? "Skip duplicates" : "";
+    in-out property <string> confirm-label: @tr("Confirm");
+    out property <string> skip-label: action == ConfirmAction.copy-add-all ? @tr("Skip duplicates") : "";
     in-out property <bool> destructive: false;
     out property <bool> cancel-primary: action == ConfirmAction.clear-cover-cache;
     in-out property <ConfirmAction> action: ConfirmAction.none;
@@ -17,9 +17,9 @@ export global ConfirmDialog {
     public function delete-playlist(id: string) {
         action = ConfirmAction.delete-playlist;
         target-id = id;
-        title = "Delete playlist";
-        message = "Delete this playlist? This cannot be undone.";
-        confirm-label = "Delete";
+        title = @tr("Delete playlist");
+        message = @tr("Delete this playlist? This cannot be undone.");
+        confirm-label = @tr("Delete");
         destructive = true;
         visible = true;
     }

@@ -14,7 +14,7 @@ export component PlaylistEditorDialog inherits DialogShell {
     focus-target => { name-field.focus-input(); }
     busy: PlaylistEditor.busy;
     panel-width: Theme.dialog-wide-width;
-    panel-label: PlaylistEditor.is-edit ? "Edit playlist" : "New playlist";
+    panel-label: PlaylistEditor.is-edit ? @tr("Edit playlist") : @tr("New playlist");
     panel-closable: false;
     dismissed => { PlaylistEditor.visible = false; }
 
@@ -43,7 +43,7 @@ export component PlaylistEditorDialog inherits DialogShell {
                         ActionButton {
                             width: Theme.cover-2xl;
                             horizontal-stretch: 1;
-                            label: "Change image";
+                            label: @tr("Change image");
                             is-disabled: PlaylistEditor.busy;
                             clicked => { PlaylistEditor.choose-cover(); }
                         }
@@ -59,7 +59,7 @@ export component PlaylistEditorDialog inherits DialogShell {
                         spacing: Theme.spacing-xs;
 
                         Text {
-                            text: "Name";
+                            text: @tr("Name");
                             font-size: Theme.caption-size;
                             color: Theme.text-tertiary;
                             accessible-role: none;
@@ -67,10 +67,10 @@ export component PlaylistEditorDialog inherits DialogShell {
 
                         name-field := InputField {
 
-                            placeholder: "Playlist name";
+                            placeholder: @tr("Playlist name");
                             text <=> PlaylistEditor.name;
                             enabled: !PlaylistEditor.busy;
-                            label: "Name";
+                            label: @tr("Name");
                             accepted => {
                                 if (!PlaylistEditor.busy && PlaylistEditor.name != "") {
                                     PlaylistEditor.confirmed();
@@ -83,17 +83,17 @@ export component PlaylistEditorDialog inherits DialogShell {
                         spacing: Theme.spacing-xs;
 
                         Text {
-                            text: "Description";
+                            text: @tr("Description");
                             font-size: Theme.caption-size;
                             color: Theme.text-tertiary;
                             accessible-role: none;
                         }
 
                         InputField {
-                            placeholder: "Optional description";
+                            placeholder: @tr("Optional description");
                             text <=> PlaylistEditor.description;
                             enabled: !PlaylistEditor.busy;
-                            label: "Description";
+                            label: @tr("Description");
                         }
                     }
 
@@ -113,7 +113,7 @@ export component PlaylistEditorDialog inherits DialogShell {
                                 spacing: Theme.spacing-sm;
 
                                 Text {
-                                    text: "Make it public";
+                                    text: @tr("Public playlist");
                                     font-size: Theme.body-size;
                                     font-weight: Theme.font-weight-semibold;
                                     color: Theme.text-primary;
@@ -122,7 +122,7 @@ export component PlaylistEditorDialog inherits DialogShell {
                                 }
 
                                 Text {
-                                    text: "Your playlist will be visible on your Profile and accessible by anyone.";
+                                    text: @tr("Anyone can find this playlist on your profile.");
                                     font-size: Theme.small-size;
                                     line-height-factor: 1.35;
                                     color: Theme.text-secondary;
@@ -133,7 +133,7 @@ export component PlaylistEditorDialog inherits DialogShell {
 
                             Checkbox {
                                 checked: PlaylistEditor.is-public;
-                                label: "Make it public. Your playlist will be visible on your Profile and accessible by anyone.";
+                                label: @tr("Public playlist. Anyone can find this playlist on your profile.");
                                 is-disabled: PlaylistEditor.busy;
                                 toggled(checked) => { PlaylistEditor.is-public = checked; }
                             }
@@ -153,15 +153,15 @@ export component PlaylistEditorDialog inherits DialogShell {
 
         DialogFooter {
             ActionButton {
-                label: "Cancel";
+                label: @tr("Cancel");
                 is-disabled: PlaylistEditor.busy;
                 clicked => { root.request-dismiss(); }
             }
 
             ActionButton {
                 label: PlaylistEditor.busy
-                    ? (PlaylistEditor.is-edit ? "Saving…" : "Creating…")
-                    : (PlaylistEditor.is-edit ? "Save" : "Create");
+                    ? (PlaylistEditor.is-edit ? @tr("Saving...") : @tr("Creating..."))
+                    : (PlaylistEditor.is-edit ? @tr("Save") : @tr("Create"));
                 primary: true;
                 is-disabled: PlaylistEditor.busy || PlaylistEditor.name == "";
                 clicked => { PlaylistEditor.confirmed(); }

@@ -10,8 +10,8 @@ export component JoinPlaylistDialogView inherits DialogShell {
     open: JoinPlaylistDialog.visible;
     focus-target => { code-field.focus-input(); }
     busy: JoinPlaylistDialog.busy;
-    panel-label: "Join a playlist";
-    panel-subtitle: "Paste the invite link you received.";
+    panel-label: @tr("Join a playlist");
+    panel-subtitle: @tr("Paste a playlist invite link");
     panel-closable: false;
     dismissed => { JoinPlaylistDialog.visible = false; }
 
@@ -25,10 +25,10 @@ export component JoinPlaylistDialogView inherits DialogShell {
 
                 code-field := InputField {
 
-                    placeholder: "Invite link";
+                    placeholder: @tr("Invite link");
                     text <=> JoinPlaylistDialog.code;
                     enabled: !JoinPlaylistDialog.busy;
-                    label: "Invite link";
+                    label: @tr("Invite link");
                     accepted => {
                         if (!JoinPlaylistDialog.busy) {
                             JoinPlaylistDialog.submit-requested(JoinPlaylistDialog.code);
@@ -47,13 +47,13 @@ export component JoinPlaylistDialogView inherits DialogShell {
 
         DialogFooter {
             ActionButton {
-                label: "Cancel";
+                label: @tr("Cancel");
                 is-disabled: JoinPlaylistDialog.busy;
                 clicked => { root.request-dismiss(); }
             }
 
             ActionButton {
-                label: JoinPlaylistDialog.busy ? "Joining…" : "Join";
+                label: JoinPlaylistDialog.busy ? @tr("Joining...") : @tr("Join");
                 primary: true;
                 is-disabled: JoinPlaylistDialog.busy || JoinPlaylistDialog.code == "";
                 clicked => {

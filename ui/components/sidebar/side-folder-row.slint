@@ -14,7 +14,7 @@ export component SideFolderRow inherits SideClickable {
 
     rail-text: root.title + " · " + root.count-text;
 
-    property <string> count-text: root.playlist-count == 1 ? "1 playlist" : "\{root.playlist-count} playlists";
+    property <string> count-text: @tr("{n} playlist" | "{n} playlists" % root.playlist-count);
     property <bool> row-hover;
 
     height: tile.height;
@@ -96,7 +96,7 @@ export component SideFolderRow inherits SideClickable {
                         opacity: interaction.has-hover ? 1 : 0;
                         animate opacity { duration: Theme.duration-fast; }
                         accessible-role: button;
-                        accessible-label: "More actions for " + root.title;
+                        accessible-label: @tr("More actions for {0}", root.title);
                         accessible-action-default => { root.menu-requested(); }
 
                         menu-touch := TouchArea {

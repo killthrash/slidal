@@ -85,7 +85,7 @@ export component MediaCard inherits Clickable {
             height: 100%;
             compact: true;
             idle-color: Theme.text-primary;
-            label: "More actions for " + root.title;
+            label: @tr("More actions for {0}", root.title);
             icon-commands: Icons.more-horizontal;
             clicked => { root.menu-requested(); }
         }

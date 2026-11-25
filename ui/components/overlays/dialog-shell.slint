@@ -29,18 +29,18 @@ export component DialogShell inherits Rectangle {
     states [
         hidden when !root.open : {
             opacity: 0;
-            panel.transform-scale: Theme.reduce-motion ? 1 : 1.05;
+            panel.transform-scale: 1.05;
         }
         shown when root.open : {
             opacity: 1;
             panel.transform-scale: 1;
             in {
-                animate opacity { enabled: !Theme.reduce-motion; duration: Theme.duration-dialog-fade; easing: linear; }
-                animate panel.transform-scale { enabled: !Theme.reduce-motion; duration: Theme.duration-dialog-enter; easing: cubic-bezier(0, 0, 0, 1); }
+                animate opacity { duration: Theme.duration-dialog-fade; easing: linear; }
+                animate panel.transform-scale { duration: Theme.duration-dialog-enter; easing: cubic-bezier(0, 0, 0, 1); }
             }
             out {
-                animate opacity { enabled: !Theme.reduce-motion; duration: Theme.duration-dialog-fade; easing: linear; }
-                animate panel.transform-scale { enabled: !Theme.reduce-motion; duration: Theme.duration-dialog-exit; easing: cubic-bezier(0, 0, 0, 1); }
+                animate opacity { duration: Theme.duration-dialog-fade; easing: linear; }
+                animate panel.transform-scale { duration: Theme.duration-dialog-exit; easing: cubic-bezier(0, 0, 0, 1); }
             }
         }
     ]
@@ -122,7 +122,7 @@ export component DialogShell inherits Rectangle {
 
                         if root.panel-closable : IconButton {
                             icon-commands: Icons.window-close;
-                            label: "Close";
+                            label: @tr("Close");
                             flat: true;
                             is-disabled: root.busy;
                             clicked => { root.request-dismiss(); }

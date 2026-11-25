@@ -29,6 +29,8 @@ class AudioEngine
                        paused,
                        playing };
 
+    enum class Error { no_output_device, conversion_failed, stream_failed, decode_failed, seek_failed };
+
     explicit AudioEngine(Dispatcher dispatch);
     ~AudioEngine();
 
@@ -57,7 +59,7 @@ class AudioEngine
 
     void set_on_finished(std::function<void()> on_finished);
     void set_on_advanced(std::function<void()> on_advanced);
-    void set_on_error(std::function<void(std::string)> on_error);
+    void set_on_error(std::function<void(Error)> on_error);
 
   private:
     struct Command {
@@ -83,7 +85,7 @@ class AudioEngine
     void run(std::stop_token stop);
     bool init_device();
     void ensure_device_running(std::stop_token stop);
-    void execute(Command command, const std::function<void(std::string)> &on_error);
+    void execute(Command command, const std::function<void(Error)> &on_error);
     void decode_chunk();
     bool decode_ready() const;
     bool configure_converter(std::uint64_t input_rate, std::uint64_t input_channels);
@@ -100,7 +102,7 @@ class AudioEngine
     Dispatcher dispatch_;
     std::function<void()> on_finished_;
     std::function<void()> on_advanced_;
-    std::function<void(std::string)> on_error_;
+    std::function<void(Error)> on_error_;
 
     ma_device device_;
     ma_data_converter converter_;

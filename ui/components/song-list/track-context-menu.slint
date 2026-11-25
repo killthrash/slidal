@@ -9,7 +9,7 @@ export component TrackContextMenu inherits PopupWindow {
     close-policy: PopupClosePolicy.close-on-click-outside;
     in property <Song> song;
     in property <bool> removable: false;
-    in property <string> remove-label: "Remove";
+    in property <string> remove-label: @tr("Remove");
     in property <length> anchor-x: 0px;
     in property <length> anchor-y: 0px;
     in property <bool> open-up: false;
@@ -35,7 +35,7 @@ export component TrackContextMenu inherits PopupWindow {
             spacing: Theme.spacing-xs;
 
             play-next-item := MenuItem {
-                text: "Play next";
+                text: @tr("Play next");
                 icon-commands: Icons.play;
                 clicked => {
                     Player.play-next(root.song);
@@ -44,7 +44,7 @@ export component TrackContextMenu inherits PopupWindow {
             }
 
             MenuItem {
-                text: "Add to queue";
+                text: @tr("Add to queue");
                 icon-commands: Icons.queue;
                 clicked => {
                     Player.add-to-queue(root.song);
@@ -53,7 +53,7 @@ export component TrackContextMenu inherits PopupWindow {
             }
 
             if !root.song.track.is-video: MenuItem {
-                text: "Go to track radio";
+                text: @tr("Track radio");
                 icon-commands: Icons.mixes-radio;
                 icon-viewbox: 640;
                 clicked => {
@@ -63,7 +63,7 @@ export component TrackContextMenu inherits PopupWindow {
             }
 
             add-to-playlist-item := MenuItem {
-                text: "Add to playlist";
+                text: @tr("Add to playlist");
                 icon-commands: Icons.plus;
                 clicked => {
                     root.close();
@@ -72,7 +72,7 @@ export component TrackContextMenu inherits PopupWindow {
             }
 
             MenuItem {
-                text: "Copy link";
+                text: @tr("Copy link");
                 icon-commands: Icons.share;
                 clicked => {
                     Player.share-track(root.song.track.id, root.song.track.is-video);
@@ -81,7 +81,7 @@ export component TrackContextMenu inherits PopupWindow {
             }
 
             if !root.song.track.is-video && root.song.track.id > 0: MenuItem {
-                text: "View credits";
+                text: @tr("View credits");
                 icon-commands: Icons.circle-info;
                 icon-viewbox: 640;
                 clicked => {
@@ -91,7 +91,7 @@ export component TrackContextMenu inherits PopupWindow {
             }
 
             if root.song.track.artists.length > 0: MenuItem {
-                text: "Go to artist";
+                text: @tr("Go to artist");
                 icon-commands: Icons.account;
                 clicked => {
                     root.open-artist(root.song.track.artists[0]);
@@ -100,7 +100,7 @@ export component TrackContextMenu inherits PopupWindow {
             }
 
             if root.song.track.album-id > 0: MenuItem {
-                text: "Go to album";
+                text: @tr("Go to album");
                 icon-commands: Icons.albums;
                 icon-viewbox: 640;
                 clicked => {

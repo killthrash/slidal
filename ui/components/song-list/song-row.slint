@@ -22,7 +22,7 @@ export component SongRow inherits Clickable {
     in property <bool> show-artists: true;
     in property <bool> show-date-added: false;
     in property <bool> removable: false;
-    in property <string> remove-label: "Remove";
+    in property <string> remove-label: @tr("Remove");
 
     callback play;
     callback toggle-favorite;
@@ -224,7 +224,7 @@ export component SongRow inherits Clickable {
                 active-color: Theme.accent;
                 idle-color: root.has-hover ? Theme.text-secondary : Theme.text-tertiary;
                 icon-commands: root.song.is-favorite ? Icons.heart-filled : Icons.heart-outline;
-                label: root.song.is-favorite ? "Remove from favorites" : "Add to favorites";
+                label: root.song.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                 is-active: root.song.is-favorite;
                 clicked => { root.toggle-favorite(); }
             }
@@ -240,7 +240,7 @@ export component SongRow inherits Clickable {
                 flat: true;
                 idle-color: root.has-hover ? Theme.text-secondary : Theme.text-tertiary;
                 icon-commands: Icons.more-horizontal;
-                label: "Track actions";
+                label: @tr("Track actions");
                 clicked => {
                     root.menu-x = root.width - root.menu-width;
                     root.menu-y = root.height + Theme.spacing-xs;

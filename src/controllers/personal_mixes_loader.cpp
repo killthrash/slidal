@@ -24,14 +24,6 @@ MediaCardRef mix_card(const tidal::Playlist &mix)
     return ref;
 }
 
-HomeModuleRef grid_module(std::string_view title, std::vector<MediaCardRef> cards)
-{
-    HomeModuleRef row;
-    row.title = slint::SharedString{std::string{title}};
-    row.cards = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(cards));
-    return row;
-}
-
 } // namespace
 
 PersonalMixesLoader::PersonalMixesLoader(tidal::TidalClient &client, CoverLoader &covers)
@@ -168,7 +160,9 @@ void PersonalMixesLoader::build_modules()
         return;
     }
 
-    HomeModuleRef row = grid_module("Custom Mixes", std::move(cards));
+    HomeModuleRef row;
+    row.custom_mixes = true;
+    row.cards = std::make_shared<slint::VectorModel<MediaCardRef>>(std::move(cards));
     auto card_model = std::static_pointer_cast<slint::VectorModel<MediaCardRef>>(row.cards);
     for (std::size_t c = 0; c < card_model->row_count(); ++c) {
         const std::string &url = cover_urls[c];

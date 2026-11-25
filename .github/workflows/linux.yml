@@ -39,24 +39,32 @@ jobs:
           rustup default 1.95.0
       - name: Compile Slidal
         run: |
+          build_version="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          release_build=OFF
+          package_version="0.0.0~dev.$build_version"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            package_version=${GITHUB_REF_NAME#v}
+            if [[ "$GITHUB_REF_NAME" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]]; then
+              build_version=$package_version
+              release_build=ON
+            fi
+          fi
+          echo "PACKAGE_VERSION=$package_version" >> "$GITHUB_ENV"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
-          cmake --build build --parallel 1
+            -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
+            "-DSLIDAL_BUILD_VERSION=$build_version" "-DSLIDAL_RELEASE_BUILD=$release_build"
+          cmake --build build -j 1
       - name: Package DEB and AppImage
         env:
           APPIMAGE_EXTRACT_AND_RUN: '1'
         run: |
-          version="0.0.0~dev.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            version=${GITHUB_REF_NAME#v}
-          fi
           curl --fail --silent --show-error --location \
             https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage \
             --output "$RUNNER_TEMP/appimagetool"
           echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum --check
           chmod +x "$RUNNER_TEMP/appimagetool"
-          cpack --config build/CPackConfig.cmake -G DEB -B dist -D "CPACK_DEBIAN_PACKAGE_VERSION=$version"
-          bash platform/linux/package-appimage.sh build "dist/Slidal-$version-x86_64.AppImage" "$RUNNER_TEMP/appimagetool"
+          cpack --config build/CPackConfig.cmake -G DEB -B dist -D "CPACK_DEBIAN_PACKAGE_VERSION=$PACKAGE_VERSION"
+          bash platform/linux/package-appimage.sh build "dist/Slidal-$PACKAGE_VERSION-x86_64.AppImage" "$RUNNER_TEMP/appimagetool"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-native-x86_64

@@ -21,12 +21,12 @@ export component SongListView inherits Rectangle {
     in property <bool> show-artists: true;
     in property <bool> show-date-added: false;
     in property <bool> show-disc-headers: false;
-    in property <string> empty-text: "This playlist has no tracks yet.";
+    in property <string> empty-text: @tr("This playlist is empty");
     in property <bool> embedded: false;
     in property <bool> compact: false;
     in property <bool> sortable: false;
     in property <bool> removable: false;
-    in property <string> remove-label: "Remove";
+    in property <string> remove-label: @tr("Remove");
     in property <SongSort> sort-column: SongSort.none;
     in property <bool> sort-ascending: true;
 
@@ -113,7 +113,7 @@ export component SongListView inherits Rectangle {
                     y: 0;
                     width: 100%;
                     height: 96px;
-                    text: root.songs.length == 0 ? root.empty-text : "No tracks match your search.";
+                    text: root.songs.length == 0 ? root.empty-text : @tr("No tracks match your search");
                     font-size: Theme.body-size;
                     color: Theme.text-tertiary;
                     horizontal-alignment: center;
@@ -136,7 +136,7 @@ export component SongListView inherits Rectangle {
 
             if root.visible-songs.length == 0: Text {
                 height: 96px;
-                text: root.songs.length == 0 ? root.empty-text : "No tracks match your search.";
+                text: root.songs.length == 0 ? root.empty-text : @tr("No tracks match your search");
                 font-size: Theme.body-size;
                 color: Theme.text-tertiary;
                 horizontal-alignment: center;

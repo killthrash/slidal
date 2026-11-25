@@ -28,10 +28,10 @@ export component AlbumPage inherits PageSurface {
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
     private property <string> track-label:
-        AlbumView.track-count == 1 ? "1 track" : AlbumView.track-count + " tracks";
+        @tr("{n} track" | "{n} tracks" % AlbumView.track-count);
     private property <string> type-label:
         AlbumView.album-type != "" && AlbumView.album-type != "ALBUM"
-        ? (AlbumView.album-type == "SINGLE" ? "Single" : (AlbumView.album-type == "EP" ? "EP" : AlbumView.album-type))
+        ? (AlbumView.album-type == "SINGLE" ? @tr("Single") : (AlbumView.album-type == "EP" ? @tr("EP") : AlbumView.album-type))
         : "";
 
     ScrollPage {
@@ -41,7 +41,7 @@ export component AlbumPage inherits PageSurface {
             vertical-stretch: 0;
             cover: AlbumView.cover;
             eyebrow: root.type-label;
-            eyebrow-badge: AlbumView.unreleased-label;
+            eyebrow-badge: AlbumView.future-release-date == "" ? "" : @tr("Out {0}", AlbumView.future-release-date);
             title: AlbumView.version == "" ? AlbumView.title : AlbumView.title + " (" + AlbumView.version + ")";
 
             if AlbumView.artists.length > 0: ArtistLinks {
@@ -92,7 +92,7 @@ export component AlbumPage inherits PageSurface {
             spacing: Theme.spacing-xs;
 
             ActionButton {
-                label: "Play";
+                label: @tr("Play");
                 icon-commands: Icons.play;
                 primary: true;
                 icon-only: root.compact-mode;
@@ -101,7 +101,7 @@ export component AlbumPage inherits PageSurface {
             }
 
             album-shuffle := ActionButton {
-                label: "Shuffle";
+                label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
                 icon-only: root.compact-mode;
                 is-disabled: AlbumView.songs.length == 0;
@@ -109,7 +109,7 @@ export component AlbumPage inherits PageSurface {
             }
 
             ActionButton {
-                label: AlbumView.is-favorite ? "Remove from favorites" : "Add to favorites";
+                label: AlbumView.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                 icon-commands: AlbumView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
                 icon-only: true;
                 is-active: AlbumView.is-favorite;
@@ -123,7 +123,7 @@ export component AlbumPage inherits PageSurface {
             }
 
             ActionButton {
-                label: "Credits";
+                label: @tr("Credits");
                 icon-commands: Icons.circle-info;
                 icon-viewbox: 640;
                 icon-only: true;
@@ -132,7 +132,7 @@ export component AlbumPage inherits PageSurface {
             }
 
             CopyLinkButton {
-                copy-label: "Copy album link";
+                copy-label: @tr("Copy album link");
                 share-url: AlbumView.share-url;
             }
         }
@@ -146,7 +146,7 @@ export component AlbumPage inherits PageSurface {
             vertical-stretch: 1;
             height: 96px;
             loading: AlbumView.loading;
-            loading-text: "Loading album…";
+            loading-text: @tr("Loading album...");
             error: AlbumView.error;
         }
 
@@ -158,7 +158,7 @@ export component AlbumPage inherits PageSurface {
             show-covers: false;
             show-album: false;
             show-disc-headers: AlbumView.disc-count > 1;
-            empty-text: "This album has no tracks yet.";
+            empty-text: @tr("No tracks on this album");
 
             play(index) => {
                 Player.play-context(AlbumView.songs, index, { kind: PlaybackContext.album, id: AlbumView.album-id, title: AlbumView.title });
@@ -190,7 +190,7 @@ export component AlbumPage inherits PageSurface {
             }
 
             Text {
-                text: (AlbumView.track-count == 1 ? "1 track" : AlbumView.track-count + " tracks") + " · " + Format.total-duration(AlbumView.duration-seconds);
+                text: (@tr("{n} track" | "{n} tracks" % AlbumView.track-count)) + " · " + Format.total-duration(AlbumView.duration-seconds);
                 font-size: Theme.caption-size;
                 color: Theme.text-tertiary;
                 accessible-role: none;

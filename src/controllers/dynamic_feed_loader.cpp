@@ -28,16 +28,6 @@ constexpr std::string_view k_page_include =
 constexpr std::string_view k_module_include =
     "items.coverArt,items.artists,items.albums,items.albums.coverArt,items.profileArt";
 
-tidal::Params device_params()
-{
-    return {
-        {"deviceType", "DESKTOP"},
-        {"systemType", "DESKTOP"},
-        {"clientVersion", std::string{tidal::config::client_version}},
-        {"locale", "en-US"},
-    };
-}
-
 enum class CoverTarget { card,
                          entry,
                          track };
@@ -65,11 +55,6 @@ std::string joined_artists(const std::vector<tidal::TrackArtist> &artists)
 std::string track_title(const tidal::Track &track)
 {
     return track.version.empty() ? track.title : track.title + " (" + track.version + ")";
-}
-
-slint::SharedString message_or(tidal::Error error, std::string_view fallback)
-{
-    return slint::SharedString{error.message.empty() ? std::string{fallback} : error.message};
 }
 
 std::string session_refresh_seed()
@@ -138,12 +123,13 @@ void DynamicFeedLoader::load(ModulesReady on_ready, Failed on_error)
 
 void DynamicFeedLoader::clear()
 {
+    ++generation_;
     cached_.reset();
 }
 
 void DynamicFeedLoader::fetch_page(const std::shared_ptr<Load> &load)
 {
-    tidal::Params params = device_params();
+    tidal::Params params = client_.desktop_params();
     params.emplace_back("filter[pageType]", page_type_);
     params.emplace_back("refreshSeed", refresh_seed_);
     params.emplace_back("include", std::string{k_page_include});
@@ -161,7 +147,7 @@ void DynamicFeedLoader::fetch_page(const std::shared_ptr<Load> &load)
         [this, load](tidal::Error error) {
             if (load->generation != generation_)
                 return;
-            load->on_error(message_or(std::move(error), "Could not load home"));
+            load->on_error(std::move(error));
         });
 }
 
@@ -186,7 +172,7 @@ void DynamicFeedLoader::fetch_missing_items(const std::shared_ptr<Load> &load)
     load->pending = missing.size();
     load->on_ready(build_modules(*load));
     for (auto &module_id : missing) {
-        tidal::Params params = device_params();
+        tidal::Params params = client_.desktop_params();
         params.emplace_back("include", std::string{k_module_include});
 
         client_.get_json<tidal::DynamicModule>(

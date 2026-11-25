@@ -43,7 +43,7 @@ export component LoginOverlay inherits Rectangle {
             spacing: Theme.spacing-md;
 
             if root.login-busy : Text {
-                text: "Login in progress…";
+                text: @tr("Signing in...");
                 font-size: Theme.body-size;
                 color: Theme.text-secondary;
                 horizontal-alignment: center;
@@ -90,7 +90,7 @@ export component LoginOverlay inherits Rectangle {
             }
 
             if !root.login-busy && root.login-result-visible : Text {
-                text: root.is-logged-in ? "Signed in" : "Sign in failed";
+                text: root.is-logged-in ? @tr("Signed in") : @tr("Couldn't sign in");
                 font-size: Theme.body-size;
                 color: root.is-logged-in ? Theme.text-primary : Theme.danger;
                 horizontal-alignment: center;

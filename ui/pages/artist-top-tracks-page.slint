@@ -27,7 +27,7 @@ export component ArtistTopTracksPage inherits PageSurface {
             vertical-stretch: 0;
 
             Text {
-                text: "Top tracks for";
+                text: @tr("Top tracks for");
                 font-size: Theme.title-size;
                 font-weight: Theme.font-weight-bold;
                 color: Theme.text-primary;
@@ -51,7 +51,7 @@ export component ArtistTopTracksPage inherits PageSurface {
         if ArtistTopTracksView.loading || ArtistTopTracksView.error != "": LoadState {
             vertical-stretch: 1;
             loading: ArtistTopTracksView.loading;
-            loading-text: "Loading tracks…";
+            loading-text: @tr("Loading tracks...");
             error: ArtistTopTracksView.error;
         }
 
@@ -61,7 +61,7 @@ export component ArtistTopTracksPage inherits PageSurface {
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
             bottom-inset: Layout.page-bottom-inset;
-            empty-text: "No top tracks.";
+            empty-text: @tr("No top tracks");
 
             play(index) => {
                 Player.play-context(ArtistTopTracksView.songs, index, {

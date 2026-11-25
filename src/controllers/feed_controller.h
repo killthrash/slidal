@@ -4,10 +4,13 @@
 
 #include "controllers/cover_loader.h"
 #include "controllers/dynamic_feed_loader.h"
+#include "controllers/ui_error.h"
 #include "core/tidal/client.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -33,10 +36,16 @@ class FeedController
         view.set_loading(!has_modules());
 
         feed_.load([this](std::shared_ptr<slint::Model<HomeModuleRef>> modules) { publish(std::move(modules)); },
-                   [this](slint::SharedString error) { fail(std::move(error)); });
+                   [this](const tidal::Error &error) {
+                       const auto &messages = window_->template global<UiMessages>();
+                       auto fallback = std::is_same_v<View, ExploreView>
+                           ? messages.invoke_could_not_load_explore()
+                           : messages.invoke_could_not_load_home();
+                       fail(ui_error(window_, error.message, std::move(fallback)));
+                   });
     }
 
-    // Rows prepended above the feed modules (home personal mixes).
+    // Rows prepended above the feed modules, replacing duplicate personal mixes.
     void set_prefix(std::shared_ptr<slint::Model<HomeModuleRef>> prefix)
     {
         prefix_ = std::move(prefix);
@@ -47,6 +56,7 @@ class FeedController
     void clear()
     {
         feed_.clear();
+        last_feed_.reset();
         auto &view = window_->global<View>();
         view.set_modules(no_modules());
         view.set_loading(false);
@@ -67,11 +77,36 @@ class FeedController
         std::shared_ptr<slint::Model<HomeModuleRef>> combined = modules;
         if (prefix_ && prefix_->row_count() > 0) {
             std::vector<HomeModuleRef> rows;
+            std::vector<slint::SharedString> mix_ids;
             rows.reserve(prefix_->row_count() + modules->row_count());
-            for (std::size_t i = 0; i < prefix_->row_count(); ++i)
-                rows.push_back(prefix_->row_data(i).value());
-            for (std::size_t i = 0; i < modules->row_count(); ++i)
-                rows.push_back(modules->row_data(i).value());
+            for (std::size_t i = 0; i < prefix_->row_count(); ++i) {
+                auto row = prefix_->row_data(i).value();
+                if (row.custom_mixes && row.cards) {
+                    for (std::size_t c = 0; c < row.cards->row_count(); ++c)
+                        mix_ids.push_back(row.cards->row_data(c).value().id);
+                }
+                rows.push_back(std::move(row));
+            }
+
+            // Playlist IDs are shared across locales. Keep shelves with any other content.
+            const auto duplicates_mixes = [&mix_ids](const auto &items) {
+                if (!items || items->row_count() == 0)
+                    return false;
+                for (std::size_t i = 0; i < items->row_count(); ++i) {
+                    const auto item = items->row_data(i).value();
+                    if (std::find(mix_ids.begin(), mix_ids.end(), item.id) == mix_ids.end())
+                        return false;
+                }
+                return true;
+            };
+            for (std::size_t i = 0; i < modules->row_count(); ++i) {
+                auto row = modules->row_data(i).value();
+                const bool duplicate = row.layout == ModuleLayout::List
+                    ? duplicates_mixes(row.rows)
+                    : duplicates_mixes(row.cards);
+                if (!duplicate)
+                    rows.push_back(std::move(row));
+            }
             combined = std::make_shared<slint::VectorModel<HomeModuleRef>>(std::move(rows));
         }
 

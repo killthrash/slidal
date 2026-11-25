@@ -48,21 +48,21 @@ bool erase_refresh_token(keychain::Error &error)
 
 } // namespace
 
-void TokenStore::set_on_keychain_error(std::function<void(std::string)> on_error)
+void TokenStore::set_on_keychain_error(std::function<void(KeychainError)> on_error)
 {
     std::lock_guard lock(mutex_);
     on_keychain_error_ = std::move(on_error);
 }
 
-void TokenStore::report_keychain_error(std::string message)
+void TokenStore::report_keychain_error(KeychainError error)
 {
-    std::function<void(std::string)> on_error;
+    std::function<void(KeychainError)> on_error;
     {
         std::lock_guard lock(mutex_);
         on_error = on_keychain_error_;
     }
     if (on_error)
-        on_error(std::move(message));
+        on_error(error);
 }
 
 KeychainResult TokenStore::load()
@@ -70,7 +70,7 @@ KeychainResult TokenStore::load()
     keychain::Error error;
     std::string refresh = read_refresh_token(error);
     if (error) {
-        report_keychain_error("Could not read the saved sign-in");
+        report_keychain_error(KeychainError::read_failed);
         return KeychainResult::error;
     }
     if (refresh.empty())
@@ -94,7 +94,7 @@ void TokenStore::store(const Tokens &tokens)
         stored = store_locked(tokens);
     }
     if (!stored)
-        report_keychain_error("Could not save the sign-in. You may be asked to sign in again.");
+        report_keychain_error(KeychainError::write_failed);
 }
 
 bool TokenStore::store_locked(const Tokens &tokens)
@@ -124,7 +124,7 @@ void TokenStore::clear()
         erased = erase_refresh_token(error);
     }
     if (!erased)
-        report_keychain_error("Could not remove the saved sign-in");
+        report_keychain_error(KeychainError::remove_failed);
 }
 
 RefreshResult TokenStore::refresh(std::uint64_t session)
@@ -163,8 +163,8 @@ RefreshResult TokenStore::refresh(std::uint64_t session)
         }
     }
     if (!persisted)
-        report_keychain_error(result.tokens ? "Could not save the sign-in. You may be asked to sign in again."
-                                            : "Could not remove the saved sign-in");
+        report_keychain_error(result.tokens ? KeychainError::write_failed
+                                            : KeychainError::remove_failed);
     return result.tokens ? RefreshResult::ok : RefreshResult::revoked;
 }
 

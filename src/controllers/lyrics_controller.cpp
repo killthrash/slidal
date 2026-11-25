@@ -125,7 +125,7 @@ void LyricsController::fetch(int track_id)
                 cache_.insert_or_assign(track_id, tidal::Lyrics{});
                 return;
             }
-            ui.set_error(slint::SharedString{"Couldn't load lyrics"});
+            ui.set_error(window_->global<UiMessages>().invoke_couldnt_load_lyrics());
         });
 }
 

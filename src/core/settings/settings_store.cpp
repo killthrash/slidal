@@ -1,5 +1,7 @@
 #include "settings_store.h"
 
+#include "languages.h"
+
 #include "core/app_paths.h"
 #include "core/tidal/json.h"
 
@@ -191,6 +193,8 @@ void SettingsStore::load()
 
     settings_.hardware_acceleration = tidal::json::integer(root, "hardware_acceleration", 1) != 0;
 
+    settings_.language = k_languages[language_index(tidal::json::str(root, "language"))].id;
+
     const auto window_x = tidal::json::integer(root, "window_x", 0);
     const auto window_y = tidal::json::integer(root, "window_y", 0);
     const auto window_width = tidal::json::integer(root, "window_width", 0);
@@ -219,6 +223,7 @@ void SettingsStore::save() const
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
         w.kv("window_maximized", settings_.window_maximized ? 1 : 0);
         w.kv("autoplay", settings_.autoplay ? 1 : 0);
+        w.kv("language", settings_.language);
         w.kv("hardware_acceleration", settings_.hardware_acceleration ? 1 : 0);
         if (settings_.window_geometry_valid()) {
             w.kv("window_x", settings_.window_x);
@@ -302,6 +307,14 @@ void SettingsStore::set_autoplay(bool enabled)
     if (enabled == settings_.autoplay)
         return;
     settings_.autoplay = enabled;
+    save();
+}
+
+void SettingsStore::set_language(std::string_view language)
+{
+    if (language == settings_.language)
+        return;
+    settings_.language = language;
     save();
 }
 

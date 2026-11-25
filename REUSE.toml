@@ -4,7 +4,7 @@ version = 1
 path = [
     ".clang-format", ".clang-tidy", ".gitattributes", ".gitignore",
     ".github/**", "CMakeLists.txt", "README.md", "SECURITY.md",
-    "slint-project.json", "crates/**", "platform/**", "src/**", "ui/**",
+    "slint-project.json", "crates/**", "platform/**", "src/**", "translations/**", "ui/**",
     "resources/slidal.*", "third_party/CMakeLists.txt", "third_party/faad/UPSTREAM",
 ]
 SPDX-FileCopyrightText = "2026 Slidal contributors"

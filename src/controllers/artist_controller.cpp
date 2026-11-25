@@ -1,8 +1,9 @@
 #include "artist_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/card_rows.h"
 #include "controllers/song_rows.h"
-#include "core/tidal/config.h"
 #include "core/tidal/routes.h"
 
 #include <algorithm>
@@ -60,17 +61,7 @@ std::string shortened_biography(std::string_view text, bool &expandable)
     while (!preview.empty() &&
            (preview.back() == ' ' || preview.back() == '\n' || preview.back() == '\r'))
         preview.pop_back();
-    return preview + "…";
-}
-
-tidal::Params dynamic_client_params()
-{
-    return {
-        {"deviceType", "DESKTOP"},
-        {"systemType", "DESKTOP"},
-        {"clientVersion", std::string{tidal::config::client_version}},
-        {"locale", "en-US"},
-    };
+    return preview + "...";
 }
 
 } // namespace
@@ -124,8 +115,8 @@ void ArtistController::open(std::string_view artist_id)
                 return;
             auto &view = window_->global<ArtistView>();
             view.set_loading(false);
-            view.set_error(error.message.empty() ? slint::SharedString{"Could not load artist"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_artist()));
         });
 }
 
@@ -235,8 +226,8 @@ void ArtistController::fetch_top_tracks_page(const std::string &artist_id,
             if (!accumulated->empty())
                 return;
 
-            view.set_error(error.message.empty() ? slint::SharedString{"Could not load top tracks"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_top_tracks()));
         });
 }
 
@@ -269,7 +260,7 @@ void ArtistController::load_discography(const std::string &artist_id, std::uint6
     auto load = std::make_shared<DiscographyLoad>();
     load->generation = generation;
 
-    tidal::Params params = dynamic_client_params();
+    tidal::Params params = client_.desktop_params();
     params.emplace_back("filter[pageType]", "ARTIST");
     params.emplace_back("filter[subject]", "artists:" + artist_id);
     params.emplace_back("include", "modules");
@@ -292,7 +283,7 @@ void ArtistController::walk_discography_sections(const std::string &page_id,
                                                  std::shared_ptr<DiscographyLoad> load,
                                                  std::string cursor, int section)
 {
-    tidal::Params params = dynamic_client_params();
+    tidal::Params params = client_.desktop_params();
     params.emplace_back("include",
                         "modules.items,modules.items.coverArt,modules.items.thumbnailArt,"
                         "modules.items.profileArt,modules.items.artists");
@@ -361,7 +352,7 @@ void ArtistController::fetch_more_shelf_items(const std::shared_ptr<DiscographyL
     if (index >= load->shelves.size())
         return;
 
-    tidal::Params params = dynamic_client_params();
+    tidal::Params params = client_.desktop_params();
     params.emplace_back("include", "items.coverArt,items.thumbnailArt,items.profileArt,items.artists");
     params.emplace_back("page[cursor]", std::move(cursor));
 

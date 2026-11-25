@@ -20,8 +20,8 @@ export component LibraryCollectionPage inherits PageSurface {
     in-out property <string> filter-text;
     in property <bool> is-loading: false;
     in property <string> load-error: "";
-    in property <string> empty-text: "Nothing here yet.";
-    in property <string> filter-placeholder: "Search…";
+    in property <string> empty-text: @tr("This collection is empty");
+    in property <string> filter-placeholder: @tr("Search...");
     in property <bool> show-create-playlist: false;
     in property <bool> show-create-folder: false;
     in property <bool> show-join: false;
@@ -109,7 +109,7 @@ export component LibraryCollectionPage inherits PageSurface {
 
             sort-button := ActionButton {
                 visible: root.sort-options.length > 0;
-                label: "Sort";
+                label: @tr("Sort");
                 icon-commands: Icons.sort;
                 icon-viewbox: 24;
                 icon-only: root.compact-header;
@@ -124,7 +124,7 @@ export component LibraryCollectionPage inherits PageSurface {
 
                 ActionButton {
                     icon-only: true;
-                    label: "More actions for " + root.page-title;
+                    label: @tr("More actions for {0}", root.page-title);
                     icon-commands: Icons.more-horizontal;
                     is-active: folder-more-popup.is-open;
                     clicked => { folder-more-popup.show(); }
@@ -146,7 +146,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             spacing: Theme.spacing-xs;
 
                             MenuItem {
-                                text: "New playlist…";
+                                text: @tr("New playlist...");
                                 icon-commands: Icons.playlists;
                                 icon-viewbox: 640;
                                 clicked => {
@@ -156,7 +156,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             }
 
                             MenuItem {
-                                text: "Rename…";
+                                text: @tr("Rename...");
                                 icon-commands: Icons.edit;
                                 clicked => {
                                     folder-more-popup.close();
@@ -165,7 +165,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             }
 
                             MenuItem {
-                                text: "Delete";
+                                text: @tr("Delete");
                                 icon-commands: Icons.cancel;
                                 danger: true;
                                 clicked => {
@@ -184,7 +184,7 @@ export component LibraryCollectionPage inherits PageSurface {
 
                 ActionButton {
                     icon-only: true;
-                    label: "Create";
+                    label: @tr("Create");
                     icon-commands: Icons.plus;
                     is-active: create-popup.is-open;
                     clicked => { create-popup.show(); }
@@ -206,7 +206,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             spacing: Theme.spacing-xs;
 
                             if root.show-create-playlist: MenuItem {
-                                text: "New playlist…";
+                                text: @tr("New playlist...");
                                 icon-commands: Icons.playlists;
                                 icon-viewbox: 640;
                                 clicked => {
@@ -216,7 +216,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             }
 
                             if root.show-create-folder: MenuItem {
-                                text: "New folder…";
+                                text: @tr("New folder...");
                                 icon-commands: Icons.folder;
                                 clicked => {
                                     create-popup.close();
@@ -225,7 +225,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             }
 
                             if root.show-join: MenuItem {
-                                text: "Join playlist…";
+                                text: @tr("Join playlist...");
                                 icon-commands: Icons.user-circle;
                                 icon-viewbox: 512;
                                 clicked => {
@@ -246,9 +246,9 @@ export component LibraryCollectionPage inherits PageSurface {
         if root.is-loading || root.load-error != "" || root.cards.length == 0: LoadState {
             height: 96px;
             loading: root.is-loading;
-            loading-text: "Loading " + root.page-title + "…";
+            loading-text: @tr("Loading...");
             error: root.load-error;
-            empty-text: root.filter-text == "" ? root.empty-text : "No results match your search.";
+            empty-text: root.filter-text == "" ? root.empty-text : @tr("No matches");
         }
 
         if root.loaded && root.cards.length > 0: MediaGrid {
@@ -281,12 +281,13 @@ export component LibraryCollectionPage inherits PageSurface {
 
                 for option in root.sort-options: MenuItem {
                     text: option.label;
+                    trailing-icon-viewbox: 640;
                     trailing-icon-commands: root.sort-field == option.field
                         ? (root.sort-ascending ? Icons.caret-up : Icons.caret-down)
                         : "";
-                    announce-label: option.label + (root.sort-field == option.field
-                        ? (root.sort-ascending ? ", sorted ascending" : ", sorted descending")
-                        : "");
+                    announce-label: root.sort-field != option.field ? option.label
+                        : root.sort-ascending ? @tr("{0}, sorted ascending", option.label)
+                        : @tr("{0}, sorted descending", option.label);
 
                     clicked => {
                         root.sort-requested(option.field);

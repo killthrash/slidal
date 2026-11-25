@@ -18,13 +18,13 @@ export component VolumePopupView inherits PopupPanel {
         mute-toggle := IconButton {
             compact: true;
             icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
-            label: Player.is-muted ? "Unmute" : "Mute";
+            label: Player.is-muted ? @tr("Unmute") : @tr("Mute");
             is-active: Player.is-muted;
             clicked => { Player.toggle-mute(); }
         }
 
         volume-slider := PlayerSlider {
-            label: "Volume";
+            label: @tr("Volume");
             value: Player.volume / 100;
             width: 96px;
             scroll-step: 0.05;

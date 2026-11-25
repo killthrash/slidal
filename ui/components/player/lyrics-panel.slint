@@ -120,7 +120,7 @@ export component LyricsPanel inherits Rectangle {
     }
 
     if !root.follow && Lyrics.lines.length > 0: ActionButton {
-        label: "Jump to current line";
+        label: @tr("Jump to current line");
         x: (parent.width - self.width) / 2;
         y: parent.height - self.height - root.bottom-inset;
         clicked => {
@@ -160,7 +160,7 @@ export component LyricsPanel inherits Rectangle {
         x: Theme.spacing-lg;
         y: (parent.height - self.height) / 2;
         width: parent.width - 2 * Theme.spacing-lg;
-        text: Lyrics.error != "" ? Lyrics.error : "No lyrics available";
+        text: Lyrics.error != "" ? Lyrics.error : @tr("No lyrics available");
         font-size: Theme.body-size;
         color: Lyrics.error != "" ? Theme.text-secondary : Theme.text-tertiary;
         wrap: word-wrap;

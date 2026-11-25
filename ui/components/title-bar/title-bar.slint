@@ -37,14 +37,14 @@ export component TitleBar inherits Rectangle {
             spacing: Theme.spacing-sm;
 
             IconButton {
-                label: "Toggle sidebar";
+                label: @tr("Toggle sidebar");
                 icon-commands: Icons.sidebar-collapse;
                 icon-viewbox: 640;
                 radius: Theme.radius-l;
                 clicked => { root.sidebar-toggled(); }
             }
             IconButton {
-                label: "Back";
+                label: @tr("Back");
                 icon-commands: Icons.arrow-left;
                 icon-viewbox: 640;
                 radius: Theme.radius-l;
@@ -52,7 +52,7 @@ export component TitleBar inherits Rectangle {
                 clicked => { root.back(); }
             }
             IconButton {
-                label: "Forward";
+                label: @tr("Forward");
                 icon-commands: Icons.arrow-right;
                 icon-viewbox: 640;
                 radius: Theme.radius-l;
@@ -75,17 +75,17 @@ export component TitleBar inherits Rectangle {
                 logout => { root.logout(); }
             }
             TitleBarButton {
-                label: "Minimize";
+                label: @tr("Minimize");
                 icon-commands: Icons.window-minimize;
                 clicked => { root.minimize(); }
             }
             TitleBarButton {
-                label: root.maximized ? "Restore" : "Maximize";
+                label: root.maximized ? @tr("Restore") : @tr("Maximize");
                 icon-commands: root.maximized ? Icons.window-restore : Icons.window-maximize;
                 clicked => { root.maximize-toggled(); }
             }
             TitleBarButton {
-                label: "Close";
+                label: @tr("Close");
                 hover-background: Theme.title-bar-close-hover;
                 icon-commands: Icons.window-close;
                 clicked => { root.close(); }

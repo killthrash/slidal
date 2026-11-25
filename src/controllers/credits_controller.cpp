@@ -64,7 +64,7 @@ void CreditsController::load_next()
         auto &view = window_->global<CreditsView>();
         view.set_loading(false);
         if (!failed_.empty())
-            view.set_error("Some credits could not be loaded.");
+            view.set_error(window_->global<UiMessages>().invoke_credits_incomplete());
         return;
     }
 

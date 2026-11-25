@@ -9,7 +9,7 @@ import { CopyLinkButton } from "../primitives/copy-link-button.slint";
 export component InviteDialogView inherits DialogShell {
     open: InviteDialog.visible;
     busy: InviteDialog.busy;
-    panel-label: "Invite collaborators";
+    panel-label: @tr("Invite collaborators");
     panel-subtitle: PlaylistView.title;
     panel-closable: InviteDialog.created;
     dismissed => { InviteDialog.visible = false; }
@@ -24,7 +24,7 @@ export component InviteDialogView inherits DialogShell {
                 spacing: Theme.spacing-md;
 
                 Text {
-                    text: "Share this invite link with the person you want to add as a collaborator.";
+                    text: @tr("Anyone with this link can join as a collaborator.");
                     font-size: Theme.body-size;
                     color: Theme.text-secondary;
                     wrap: word-wrap;
@@ -54,14 +54,14 @@ export component InviteDialogView inherits DialogShell {
                         }
 
                         CopyLinkButton {
-                            copy-label: "Copy invite link";
+                            copy-label: @tr("Copy invite link");
                             share-url: InviteDialog.link;
                         }
                     }
                 }
 
                 if InviteDialog.created : Text {
-                    text: "Expires " + InviteDialog.expires-text;
+                    text: @tr("Expires {0}", InviteDialog.expires-text);
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     accessible-role: none;
@@ -78,27 +78,27 @@ export component InviteDialogView inherits DialogShell {
 
         DialogFooter {
             if InviteDialog.created : ActionButton {
-                label: "Revoke link";
+                label: @tr("Revoke link");
                 danger: true;
                 is-disabled: InviteDialog.busy;
                 clicked => { InviteDialog.revoke-requested(); }
             }
 
             if InviteDialog.created : ActionButton {
-                label: "Done";
+                label: @tr("Done");
                 primary: true;
                 is-disabled: InviteDialog.busy;
                 clicked => { root.request-dismiss(); }
             }
 
             if !InviteDialog.created : ActionButton {
-                label: "Cancel";
+                label: @tr("Cancel");
                 is-disabled: InviteDialog.busy;
                 clicked => { root.request-dismiss(); }
             }
 
             if !InviteDialog.created : ActionButton {
-                label: InviteDialog.busy ? "Creating…" : "Create invite link";
+                label: InviteDialog.busy ? @tr("Creating...") : @tr("Create invite link");
                 primary: true;
                 is-disabled: InviteDialog.busy;
                 clicked => { InviteDialog.create-requested(); }

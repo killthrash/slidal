@@ -7,7 +7,7 @@ export component ArtistBioDialogView inherits DialogShell {
     open: ArtistView.bio-dialog-visible;
     panel-width: Theme.dialog-wide-width;
     panel-height: 480px;
-    panel-label: "About " + ArtistView.name;
+    panel-label: @tr("About {0}", ArtistView.name);
     dismissed => { ArtistView.bio-dialog-visible = false; }
     callback bio-link(string);
 

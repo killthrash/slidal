@@ -54,7 +54,7 @@ export component Sidebar inherits Rectangle {
         spacing: Theme.spacing-xs;
 
         SideRow {
-            title: "Music";
+            title: @tr("Music");
             icon-commands: Icons.music-note;
             compact: root.collapsed;
             is-selected: Navigation.page == NavPage.music;
@@ -65,7 +65,7 @@ export component Sidebar inherits Rectangle {
         }
 
         library-row := SideRow {
-            title: "Library";
+            title: @tr("Library");
             rail-enabled: false;
             is-selected: Navigation.page == NavPage.library-tracks || Navigation.page == NavPage.library-albums
                             || Navigation.page == NavPage.library-profiles || Navigation.page == NavPage.library-playlists
@@ -87,7 +87,7 @@ export component Sidebar inherits Rectangle {
             alignment: root.collapsed ? center : stretch;
 
             if !root.collapsed : Text {
-                text: "Collection";
+                text: @tr("Collection");
                 font-size: Theme.body-size;
                 font-weight: Theme.font-weight-semibold;
                 color: Theme.text-tertiary;
@@ -101,7 +101,7 @@ export component Sidebar inherits Rectangle {
                 rail-enabled: false;
                 width: root.collapsed ? Theme.control-xl : Theme.control-sm;
                 height: root.collapsed ? Theme.control-xl : Theme.control-sm;
-                label: "Create playlist or folder";
+                label: @tr("Create playlist or folder");
                 icon-commands: Icons.plus;
                 clicked => { root.create-menu-toggled(); }
             }
@@ -121,7 +121,7 @@ export component Sidebar inherits Rectangle {
                         padding-right: Theme.spacing-md;
 
                         Text {
-                            text: "Loading…";
+                            text: @tr("Loading...");
                             font-size: Theme.small-size;
                             color: Theme.text-tertiary;
                             overflow: elide;
@@ -147,7 +147,7 @@ export component Sidebar inherits Rectangle {
                         padding-right: Theme.spacing-md;
 
                         Text {
-                            text: "No playlists yet";
+                            text: @tr("No playlists yet");
                             font-size: Theme.small-size;
                             color: Theme.text-tertiary;
                             overflow: elide;
@@ -204,7 +204,7 @@ export component Sidebar inherits Rectangle {
             }
 
         SideRow {
-            title: "Settings";
+            title: @tr("Settings");
             icon-commands: Icons.settings;
             icon-viewbox: 640;
             compact: root.collapsed;

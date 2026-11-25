@@ -15,7 +15,7 @@ export component FolderPickerDialog inherits DialogShell {
     open: FolderPicker.visible;
     focus-target => { search.focus(); }
     panel-height: 480px;
-    panel-label: "Move to folder";
+    panel-label: @tr("Move to folder");
     panel-subtitle: FolderPicker.playlist-title;
     dismissed => { FolderPicker.visible = false; }
 
@@ -35,13 +35,13 @@ export component FolderPickerDialog inherits DialogShell {
 
         search := SearchBar {
 
-            placeholder-text: "Search folders…";
+            placeholder-text: @tr("Search folders...");
             text <=> FolderPicker.filter;
             dismissed => { root.request-dismiss(); }
         }
 
         if Library.folders.length == 0 : Text {
-            text: "No folders yet. Create one from your library.";
+            text: @tr("Create a folder in your library first.");
             font-size: Theme.body-size;
             color: Theme.text-tertiary;
             horizontal-alignment: center;
@@ -51,7 +51,7 @@ export component FolderPickerDialog inherits DialogShell {
         }
 
         if FolderPicker.can-remove : MenuItem {
-            text: "Remove from folder";
+            text: @tr("Remove from folder");
             icon-commands: Icons.cancel;
             danger: true;
             clicked => { root.remove(); }
@@ -86,9 +86,7 @@ export component FolderPickerDialog inherits DialogShell {
                             kind: MediaKind.folder;
                             cover-size: Theme.cover-sm;
                             title: folder.title;
-                            subtitle: folder.playlist-count == 1
-                                ? "1 playlist"
-                                : folder.playlist-count + " playlists";
+                            subtitle: @tr("{n} playlist" | "{n} playlists" % folder.playlist-count);
                         }
                     }
                 }
@@ -97,7 +95,7 @@ export component FolderPickerDialog inherits DialogShell {
             if list.content-height <= 0 : Text {
                 width: 100%;
                 height: 100%;
-                text: "No folders match your search.";
+                text: @tr("No folders match your search");
                 font-size: Theme.body-size;
                 color: Theme.text-tertiary;
                 horizontal-alignment: center;

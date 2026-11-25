@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.21)
 project(slidal LANGUAGES C CXX)
 
+set(SLIDAL_BUILD_VERSION "" CACHE STRING "Version shown in the About dialog")
+option(SLIDAL_RELEASE_BUILD "Show the version as a release" OFF)
+
+set_property(SOURCE src/main.cpp PROPERTY COMPILE_DEFINITIONS
+    "SLIDAL_BUILD_VERSION=\"${SLIDAL_BUILD_VERSION}\""
+    "SLIDAL_RELEASE_BUILD=$<BOOL:${SLIDAL_RELEASE_BUILD}>"
+)
+
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 set(CMAKE_CXX_STANDARD 20)
@@ -62,6 +70,8 @@ if(NOT HOST_LOGICAL_CORES OR HOST_LOGICAL_CORES LESS 1)
 endif()
 
 set(SLIDAL_UI_COMPILATION_UNITS "${HOST_LOGICAL_CORES}" CACHE STRING "Number of generated Slint C++ compilation units")
+set_property(TARGET slidal PROPERTY SLINT_BUNDLE_TRANSLATIONS "${CMAKE_CURRENT_SOURCE_DIR}/translations")
+set_property(TARGET slidal PROPERTY SLINT_NO_DEFAULT_TRANSLATION_CONTEXT TRUE)
 slint_target_sources(slidal slint-project.json COMPILATION_UNITS ${SLIDAL_UI_COMPILATION_UNITS})
 set_property(TARGET slidal PROPERTY SLINT_EMBED_RESOURCES embed-files)
 

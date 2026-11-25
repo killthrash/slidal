@@ -58,7 +58,7 @@ export component CreateMenu inherits PopupPanel {
             spacing: Theme.spacing-xs;
 
             MenuItem {
-                text: "New playlist";
+                text: @tr("New playlist");
                 icon-commands: Icons.playlists;
                 icon-viewbox: 640;
                 clicked => {
@@ -68,7 +68,7 @@ export component CreateMenu inherits PopupPanel {
             }
 
             MenuItem {
-                text: "New folder";
+                text: @tr("New folder");
                 icon-commands: Icons.folder;
                 clicked => {
                     root.dismiss();

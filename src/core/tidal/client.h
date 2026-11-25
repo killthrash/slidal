@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -31,6 +32,8 @@ struct Error {
     std::string message;
 };
 
+enum class SessionRestore { restored, missing, keychain_failed, expired, unreachable };
+
 enum class http_method { get,
                          post,
                          patch,
@@ -41,13 +44,17 @@ using Params = std::vector<std::pair<std::string, std::string>>;
 class TidalClient
 {
   public:
-    TidalClient(TokenStore &tokens, Dispatcher dispatch);
+    TidalClient(TokenStore &tokens, Dispatcher dispatch, std::string_view locale);
     ~TidalClient();
 
     TidalClient(const TidalClient &) = delete;
     TidalClient &operator=(const TidalClient &) = delete;
 
-    void authenticate(std::function<void(bool, std::string)> on_done);
+    // Called on the UI thread. Requests receive a copy of the locale in their parameters.
+    void set_locale(std::string_view locale);
+    [[nodiscard]] Params desktop_params() const;
+
+    void authenticate(std::function<void(SessionRestore)> on_done);
 
     template <class T, class Parse>
     void get_json(Route route, Params params, Parse parse, std::function<void(T)> on_ok,
@@ -103,6 +110,7 @@ class TidalClient
 
     TokenStore &tokens_;
     Dispatcher dispatch_;
+    std::string locale_;
     std::vector<std::thread> workers_;
     std::mutex mutex_;
     std::condition_variable cv_;

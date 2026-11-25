@@ -20,7 +20,7 @@ class DynamicFeedLoader
 {
   public:
     using ModulesReady = std::function<void(std::shared_ptr<slint::Model<HomeModuleRef>>)>;
-    using Failed = std::function<void(slint::SharedString)>;
+    using Failed = std::function<void(tidal::Error)>;
 
     DynamicFeedLoader(tidal::TidalClient &client, CoverLoader &covers, std::string page_type);
 

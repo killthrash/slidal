@@ -73,7 +73,7 @@ export component QueueRow inherits Rectangle {
                             compact: true;
                             flat: true;
                             icon-commands: Icons.window-close;
-                            label: root.is-history ? "Remove from history" : "Remove from queue";
+                            label: root.is-history ? @tr("Remove from history") : @tr("Remove from queue");
                             idle-color: Theme.text-tertiary;
                             clicked => {
                                 if (root.is-history) {
@@ -88,7 +88,7 @@ export component QueueRow inherits Rectangle {
                             compact: true;
                             flat: true;
                             icon-commands: Icons.more-horizontal;
-                            label: "Track actions";
+                            label: @tr("Track actions");
                             idle-color: Theme.text-tertiary;
                             clicked => {
                                 root.menu-x = root.width - root.menu-width;
@@ -107,7 +107,7 @@ export component QueueRow inherits Rectangle {
         anchor-y: root.menu-y;
         song: root.song;
         removable: true;
-        remove-label: root.is-history ? "Remove from history" : "Remove from queue";
+        remove-label: root.is-history ? @tr("Remove from history") : @tr("Remove from queue");
 
         open-artist(artist) => { root.open-artist(artist); }
         open-album(id) => { root.open-album(id); }

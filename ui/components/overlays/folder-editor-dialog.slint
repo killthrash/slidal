@@ -10,7 +10,7 @@ export component FolderEditorDialog inherits DialogShell {
     open: FolderEditor.visible;
     focus-target => { name-field.focus-input(); }
     busy: FolderEditor.busy;
-    panel-label: FolderEditor.is-rename ? "Rename folder" : "New folder";
+    panel-label: FolderEditor.is-rename ? @tr("Rename folder") : @tr("New folder");
     panel-closable: false;
     dismissed => { FolderEditor.visible = false; }
 
@@ -25,7 +25,7 @@ export component FolderEditorDialog inherits DialogShell {
                     spacing: Theme.spacing-xs;
 
                     Text {
-                        text: "Name";
+                        text: @tr("Name");
                         font-size: Theme.caption-size;
                         color: Theme.text-tertiary;
                         accessible-role: none;
@@ -33,10 +33,10 @@ export component FolderEditorDialog inherits DialogShell {
 
                     name-field := InputField {
 
-                        placeholder: "Folder name";
+                        placeholder: @tr("Folder name");
                         text <=> FolderEditor.name;
                         enabled: !FolderEditor.busy;
-                        label: "Name";
+                        label: @tr("Name");
                         accepted => {
                             if (!FolderEditor.busy && FolderEditor.name != "") {
                                 FolderEditor.confirmed();
@@ -59,15 +59,15 @@ export component FolderEditorDialog inherits DialogShell {
 
         DialogFooter {
             ActionButton {
-                label: "Cancel";
+                label: @tr("Cancel");
                 is-disabled: FolderEditor.busy;
                 clicked => { root.request-dismiss(); }
             }
 
             ActionButton {
                 label: FolderEditor.busy
-                    ? (FolderEditor.is-rename ? "Renaming…" : "Creating…")
-                    : (FolderEditor.is-rename ? "Rename" : "Create folder");
+                    ? (FolderEditor.is-rename ? @tr("Renaming...") : @tr("Creating..."))
+                    : (FolderEditor.is-rename ? @tr("Rename") : @tr("Create folder"));
                 primary: true;
                 is-disabled: FolderEditor.busy || FolderEditor.name == "";
                 clicked => { FolderEditor.confirmed(); }

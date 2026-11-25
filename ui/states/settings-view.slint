@@ -1,6 +1,10 @@
 import { StreamingQuality, VideoQuality, NormalizationMode } from "../enums/index.slint";
 
 export global SettingsView {
+    in property <[string]> language-options;
+    in-out property <int> language-index;
+    callback language-changed(int);
+
     in-out property <StreamingQuality> quality: StreamingQuality.hi-res-lossless;
     callback quality-changed(StreamingQuality);
     in-out property <VideoQuality> video-quality: VideoQuality.best;

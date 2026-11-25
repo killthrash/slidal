@@ -1,5 +1,7 @@
 #include "library_controller.h"
 
+#include "controllers/ui_error.h"
+
 #include "controllers/song_rows.h"
 #include "core/tidal/json.h"
 #include "core/tidal/routes.h"
@@ -152,8 +154,8 @@ void LibraryController::fetch_library_page(std::uint64_t generation, std::string
 
             auto &library = window_->global<Library>();
             library.set_loading(false);
-            library.set_error(error.message.empty() ? slint::SharedString{"Could not load playlists"}
-                                                    : slint::SharedString{error.message});
+            library.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_playlists()));
             if (on_collection_page_)
                 on_collection_page_(tidal::LibrarySnapshot{}, false);
         });
@@ -251,8 +253,8 @@ void LibraryController::fetch_playlist_detail(std::string playlist_id, std::uint
                 return;
             auto &view = window_->global<PlaylistView>();
             view.set_loading(false);
-            view.set_error(error.message.empty() ? slint::SharedString{"Could not load playlist"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_playlist()));
         });
 }
 
@@ -292,8 +294,9 @@ void LibraryController::apply_playlist(const tidal::Playlist &playlist, std::uin
             });
         }
         for (const auto &collaborator : playlist.collaborators) {
-            const std::string name = collaborator.username.empty() ? "Collaborator"
-                                                                   : collaborator.username;
+            const std::string name = collaborator.username.empty()
+                ? std::string{window_->global<UiMessages>().invoke_collaborator().data()}
+                : collaborator.username;
             CollaboratorRef person{
                 slint::SharedString{collaborator.id},
                 slint::SharedString{name},
@@ -419,7 +422,7 @@ void LibraryController::fetch_card_songs(
             if (generation != card_songs_generation_)
                 return;
             window_->global<Notifier>().invoke_show(
-                slint::SharedString{"Could not load playlist"});
+                window_->global<UiMessages>().invoke_could_not_load_playlist());
             on_ready(std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{}));
         });
 }
@@ -520,8 +523,8 @@ void LibraryController::fetch_page(std::string playlist_id, std::uint64_t genera
             if (model->row_count() > 0)
                 return;
 
-            view.set_error(error.message.empty() ? slint::SharedString{"Could not load playlist"}
-                                                 : slint::SharedString{error.message});
+            view.set_error(ui_error(window_, error.message,
+                         window_->global<UiMessages>().invoke_could_not_load_playlist()));
         });
 }
 

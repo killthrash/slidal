@@ -83,7 +83,7 @@ void AudioEngine::ensure_device_running(std::stop_token stop)
             device_error_reported_.store(false, std::memory_order_relaxed);
             return;
         }
-        std::function<void(std::string)> on_error;
+        std::function<void(Error)> on_error;
         {
             std::lock_guard lock(command_mutex_);
             device_error_ = "No audio output device available";
@@ -94,7 +94,7 @@ void AudioEngine::ensure_device_running(std::stop_token stop)
             }
         }
         if (on_error && dispatch_)
-            dispatch_([on_error] { on_error("No audio output device available"); });
+            dispatch_([on_error] { on_error(Error::no_output_device); });
         std::unique_lock lock(command_mutex_);
         command_cv_.wait_for(lock, stop, 200ms, [&] {
             return stopped_.load(std::memory_order_relaxed) || !commands_.empty();
@@ -142,7 +142,7 @@ void AudioEngine::set_on_advanced(std::function<void()> on_advanced)
     on_advanced_ = std::move(on_advanced);
 }
 
-void AudioEngine::set_on_error(std::function<void(std::string)> on_error)
+void AudioEngine::set_on_error(std::function<void(Error)> on_error)
 {
     std::lock_guard lock(command_mutex_);
     on_error_ = std::move(on_error);
@@ -405,13 +405,13 @@ void AudioEngine::decode_chunk()
         failed_ = true;
         finished_posted_ = true;
         if (!stopped_.load(std::memory_order_relaxed)) {
-            std::function<void(std::string)> on_error;
+            std::function<void(Error)> on_error;
             {
                 std::lock_guard lock(command_mutex_);
                 on_error = on_error_;
             }
             if (on_error && dispatch_)
-                dispatch_([on_error] { on_error("Could not configure audio conversion"); });
+                dispatch_([on_error] { on_error(Error::conversion_failed); });
         }
         return;
     }
@@ -440,13 +440,13 @@ void AudioEngine::decode_chunk()
             failed_ = true;
             finished_posted_ = true;
             if (!stopped_.load(std::memory_order_relaxed)) {
-                std::function<void(std::string)> on_error;
+                std::function<void(Error)> on_error;
                 {
                     std::lock_guard lock(command_mutex_);
                     on_error = on_error_;
                 }
                 if (on_error && dispatch_)
-                    dispatch_([on_error] { on_error("Playback failed: stream error"); });
+                    dispatch_([on_error] { on_error(Error::stream_failed); });
             }
             return;
         }
@@ -466,7 +466,7 @@ void AudioEngine::decode_chunk()
     push_frames(output_scratch_.data(), static_cast<std::size_t>(out_frames));
 }
 
-void AudioEngine::execute(Command command, const std::function<void(std::string)> &on_error)
+void AudioEngine::execute(Command command, const std::function<void(Error)> &on_error)
 {
     switch (command.kind) {
     case Command::Kind::load: {
@@ -498,7 +498,7 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
             }
             duration_ms_.store(0, std::memory_order_relaxed);
             if (on_error && dispatch_ && !stopped_.load(std::memory_order_relaxed))
-                dispatch_([on_error] { on_error("Could not decode this track"); });
+                dispatch_([on_error] { on_error(Error::decode_failed); });
             return;
         }
         decoder_rate_ = static_cast<std::uint64_t>(raw->sample_rate());
@@ -509,7 +509,7 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
             }
             duration_ms_.store(0, std::memory_order_relaxed);
             if (on_error && dispatch_ && !stopped_.load(std::memory_order_relaxed))
-                dispatch_([on_error] { on_error("Could not configure audio conversion"); });
+                dispatch_([on_error] { on_error(Error::conversion_failed); });
             return;
         }
         duration_ms_.store(raw->total_frames() * 1000 / decoder_rate_,
@@ -592,7 +592,7 @@ void AudioEngine::execute(Command command, const std::function<void(std::string)
         }
         if (!ok) {
             if (on_error && dispatch_)
-                dispatch_([on_error] { on_error("Seek failed"); });
+                dispatch_([on_error] { on_error(Error::seek_failed); });
         }
         consumed_.store(active_start_.load(std::memory_order_relaxed) + target_ms * output_rate_ / 1000,
                         std::memory_order_relaxed);
@@ -762,7 +762,7 @@ void AudioEngine::run(std::stop_token stop)
         Command command;
         bool has_command = false;
         std::function<void()> on_finished;
-        std::function<void(std::string)> on_error;
+        std::function<void(Error)> on_error;
         {
             std::unique_lock lock(command_mutex_);
             command_cv_.wait_for(lock, stop, 10ms, [&] {

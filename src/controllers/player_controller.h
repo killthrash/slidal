@@ -22,6 +22,7 @@
 #include <optional>
 #include <random>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace slidal
@@ -97,8 +98,8 @@ class PlayerController
                           std::uint64_t generation, bool next);
     void fallback_or_stop(int track_id, tidal::StreamingQuality quality, std::uint64_t generation,
                           bool next, const tidal::Error &error);
-    void on_engine_error(std::string message);
-    void handle_playback_failure(std::string reason, bool skip);
+    void on_engine_error(audio::AudioEngine::Error error);
+    void handle_playback_failure(slint::SharedString reason, bool skip);
     void apply_track(const Track &track, std::uint64_t generation);
     void toggle_playback();
     void ensure_media_controls();
@@ -111,9 +112,9 @@ class PlayerController
     void tick();
     void fetch_video_info(const std::string &video_id, std::uint64_t generation, bool autoplay);
     void on_video_manifest(const std::string &video_id, std::string body, std::uint64_t generation);
-    void end_video(const std::string &error_message);
+    void end_video(std::string_view error_message);
     void finish_video();
-    void fail_video(const std::string &error_message);
+    void fail_video(std::string_view error_message);
     void apply_video_frame();
     [[nodiscard]] std::string video_quality_label(std::uint32_t height) const;
     [[nodiscard]] float normalization_gain_db(const Loudness &loudness, float target_lufs) const;

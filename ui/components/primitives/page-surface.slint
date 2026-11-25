@@ -26,10 +26,10 @@ export component PageSurface inherits Rectangle {
             y: 0px;
             transform-scale: 1.0;
             in {
-                animate opacity { enabled: !Theme.reduce-motion; duration: Theme.duration-fast; easing: linear; }
-                animate x { enabled: !Theme.reduce-motion; duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
-                animate y { enabled: !Theme.reduce-motion; duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
-                animate transform-scale { enabled: !Theme.reduce-motion; duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
+                animate opacity { duration: Theme.duration-fast; easing: linear; }
+                animate x { duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
+                animate y { duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
+                animate transform-scale { duration: Theme.duration-normal; easing: cubic-bezier(0, 0, 0, 1); }
             }
         }
     ]
