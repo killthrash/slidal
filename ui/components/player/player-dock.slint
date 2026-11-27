@@ -13,6 +13,8 @@ import { Library, Navigation, Player, Lyrics } from "../../states/index.slint";
 
 export component PlayerDock inherits Rectangle {
     in property <length> available-width: 0px;
+    in property <bool> equalizer-open;
+    callback equalizer-requested();
     callback lyrics-toggled;
 
     private property <bool> seeking-drag: false;
@@ -215,6 +217,15 @@ export component PlayerDock inherits Rectangle {
                         Player.share-track(Player.current-track.id, Player.current-track.is-video);
                     }
                 }
+            }
+
+            IconButton {
+                compact: true;
+                icon-commands: Icons.sliders;
+                icon-viewbox: 640;
+                label: @tr("Equalizer");
+                is-active: root.equalizer-open;
+                clicked => { root.equalizer-requested(); }
             }
 
             mute-button := IconButton {

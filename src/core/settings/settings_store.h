@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/tidal/playback.h"
+#include "core/audio/equalizer.h"
 
 #include <filesystem>
 #include <string>
@@ -36,6 +37,7 @@ struct Settings {
     LoudnessMode normalization_mode{LoudnessMode::album};
     float normalization_target{-16.0f};
     int volume{70};
+    audio::EqSettings equalizer;
     ThemeId theme_kind{ThemeId::cobalt_dark};
     bool sidebar_collapsed{false};
     bool window_maximized{false};
@@ -61,6 +63,7 @@ class SettingsStore
     void set_video_quality(VideoQualityTier quality);
     void set_normalization_mode(LoudnessMode mode);
     void set_normalization_target(float target);
+    void set_equalizer(const audio::EqSettings &equalizer);
     void set_volume(int volume);
     void set_theme_kind(ThemeId kind);
     void set_sidebar_collapsed(bool collapsed);

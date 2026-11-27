@@ -48,6 +48,7 @@ export component SettingsSection {
 }
 
 export component SettingsPage inherits PageSurface {
+    callback equalizer-requested();
     callback open-about();
 
     ScrollPage {
@@ -146,6 +147,14 @@ export component SettingsPage inherits PageSurface {
 
             SettingsSection {
                 title: @tr("Playback");
+
+                SettingsAction {
+                    title: @tr("Equalizer");
+                    description: @tr("Adjust frequency bands and overall gain");
+                    icon: Icons.sliders;
+                    icon-viewbox: 640;
+                    chosen => { root.equalizer-requested(); }
+                }
 
                 SettingsToggle {
                     title: @tr("Autoplay");

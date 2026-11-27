@@ -1,0 +1,21 @@
+export component DialArc inherits Path {
+    in property <angle> start;
+    in property <angle> end;
+    viewbox-width: 64;
+    viewbox-height: 64;
+    stroke-width: 4px;
+
+    MoveTo {
+        x: 32 + 29 * sin(root.start);
+        y: 32 - 29 * cos(root.start);
+    }
+
+    ArcTo {
+        radius-x: 29;
+        radius-y: 29;
+        x: 32 + 29 * sin(root.end);
+        y: 32 - 29 * cos(root.end);
+        sweep: root.end > root.start;
+        large-arc: abs(root.end - root.start) > 180deg;
+    }
+}

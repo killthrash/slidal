@@ -12,10 +12,10 @@ namespace slidal::audio
 class AudioRingBuffer
 {
   public:
-    bool init(ma_format format, ma_uint32 channels, ma_uint32 capacity)
+    bool init(ma_format format, ma_uint32 channels, ma_uint32 capacity, void *storage = nullptr)
     {
         channels_ = channels;
-        return ma_pcm_rb_init(format, channels, capacity, nullptr, nullptr, &rb_) == MA_SUCCESS;
+        return ma_pcm_rb_init(format, channels, capacity, storage, nullptr, &rb_) == MA_SUCCESS;
     }
 
     void uninit() { ma_pcm_rb_uninit(&rb_); }
@@ -41,7 +41,7 @@ class AudioRingBuffer
         return flush_observed_seq_.load(std::memory_order_acquire);
     }
 
-    void check_flush()
+    bool check_flush()
     {
         const std::uint64_t gen = flush_generation_.load(std::memory_order_acquire);
         if (gen != last_seen_flush_gen_) {
@@ -50,7 +50,9 @@ class AudioRingBuffer
             flush_observed_gen_.store(gen, std::memory_order_release);
             flush_observed_seq_.store(flush_seq_.load(std::memory_order_acquire),
                                       std::memory_order_release);
+            return true;
         }
+        return false;
     }
 
     std::size_t read(float *out, std::size_t frame_count)

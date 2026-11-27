@@ -1,11 +1,13 @@
 #pragma once
 
 #include "audio_decoder.h"
+#include "equalizer.h"
 #include "audio_ring_buffer.h"
 #include "core/dispatch.h"
 
 #include <miniaudio.h>
 
+#include <array>
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
@@ -14,6 +16,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <stop_token>
 #include <string>
 #include <thread>
@@ -44,6 +47,16 @@ class AudioEngine
     void pause();
     void stop();
     void seek_ms(std::uint64_t milliseconds);
+    void set_equalizer(const EqSettings &settings);
+    // Each spectrum frame contains pre-L, pre-R, post-L, post-R.
+    void set_spectrum_enabled(bool enabled);
+    std::size_t read_spectrum(std::span<float> paired);
+    double output_rate() const { return static_cast<double>(output_rate_.load()); }
+    unsigned device_rate() const { return device_rate_.load(); }
+    void set_peak_meter_enabled(bool enabled);
+    std::array<float, 2> take_output_peaks();
+    std::uint64_t playback_generation() const { return rb_.generation(); }
+    std::uint64_t spectrum_generation() const { return spectrum_buffer_.generation(); }
     void set_volume(float volume);
     void set_gain_db(float gain_db);
     void suspend();
@@ -77,13 +90,17 @@ class AudioEngine
         float volume{0};
         float gain_db{0};
         std::shared_ptr<std::promise<void>> done;
+        bool already_open{false};
     };
 
     static void render_trampoline(ma_device *device, void *output, const void *input,
                                   ma_uint32 frame_count);
     void render(float *output, ma_uint32 frame_count);
     void run(std::stop_token stop);
-    bool init_device();
+    bool init_device(std::uint64_t rate);
+    bool select_output_rate(std::uint64_t rate);
+    bool can_splice() const;
+    void advance_after_drain(const std::function<void(Error)> &on_error);
     void ensure_device_running(std::stop_token stop);
     void execute(Command command, const std::function<void(Error)> &on_error);
     void decode_chunk();
@@ -109,10 +126,23 @@ class AudioEngine
     bool converter_active_{false};
     std::vector<float> input_scratch_;
     std::vector<float> output_scratch_;
-    std::uint64_t output_rate_{48000};
+    std::atomic<unsigned> device_rate_{0};
+    std::atomic<std::uint64_t> output_rate_{48000};
     std::uint64_t output_channels_{2};
     std::uint64_t ring_capacity_{192000};
     AudioRingBuffer rb_;
+    Equalizer equalizer_{static_cast<std::size_t>(output_channels_)};
+
+    std::mutex equalizer_mutex_;
+    EqSettings equalizer_settings_;
+
+    std::array<float, 8192 * 4> spectrum_storage_{};
+    AudioRingBuffer spectrum_buffer_{};
+    bool spectrum_ready_{false};
+    std::atomic<bool> spectrum_enabled_{false};
+
+    std::atomic<bool> peak_meter_enabled_{false};
+    std::array<std::atomic<float>, 2> output_peaks_{};
 
     bool prebuffering_{false};
 

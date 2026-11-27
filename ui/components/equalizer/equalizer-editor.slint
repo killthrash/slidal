@@ -1,0 +1,479 @@
+import { Theme } from "../../theme.slint";
+
+import { ActionButton } from "../primitives/action-button.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+import { MenuItem } from "../primitives/menu-item.slint";
+import { PopupPanel } from "../primitives/popup-panel.slint";
+import { Icons } from "../../icons.slint";
+import { PlayerSlider } from "../player/player-slider.slint";
+import { EqKnob } from "eq-knob.slint";
+import { PeakMeterChannel } from "peak-meter-channel.slint";
+import { Trace } from "trace.slint";
+
+import {
+    EqBandRow,
+    EqualizerView,
+    FilterShape,
+} from "../../states/equalizer-view.slint";
+
+export component EqualizerEditor inherits PopupPanel {
+    private property <int> selected: 0;
+    private property <bool> editor-open: true;
+    private property <[FilterShape]> shapes: [
+        FilterShape.bell,
+        FilterShape.low-shelf,
+        FilterShape.high-shelf,
+        FilterShape.low-cut,
+        FilterShape.high-cut
+    ];
+
+    pure function shape-label(shape: FilterShape) -> string {
+        if shape == FilterShape.bell { return @tr("Bell"); }
+        if shape == FilterShape.low-shelf { return @tr("Low shelf"); }
+        if shape == FilterShape.high-shelf { return @tr("High shelf"); }
+        return shape == FilterShape.low-cut ? @tr("Low cut") : @tr("High cut");
+    }
+    private property <EqBandRow> active-band: EqualizerView.bands[selected];
+    private property <color> selected-color: band-color(selected);
+
+    pure function band-color(index: int) -> color {
+        return Theme.equalizer-band-colors[Math.mod(index, Theme.equalizer-band-colors.length)];
+    }
+
+    pure function frequency-position(hz: float) -> float {
+        return Math.log(hz / 20, 1000);
+    }
+
+    function select-band(index: int) {
+        selected = index;
+        editor-open = true;
+    }
+
+    function add-band(hz: float, gain: float) {
+        if EqualizerView.bands.length >= 24 { return; }
+        EqualizerView.bands.push({
+            hz: clamp(hz, 20, 20000),
+            gain: clamp(gain, -12, 12),
+            shape: FilterShape.bell,
+            q: 1,
+            slope: 12
+        });
+        select-band(EqualizerView.bands.length - 1);
+        EqualizerView.edited();
+    }
+    function delete-selected() {
+        let removed = selected;
+        selected = max(0, min(selected, EqualizerView.bands.length - 2));
+        EqualizerView.bands.remove(removed);
+        EqualizerView.edited();
+    }
+    pure function is-cut(shape: FilterShape) -> bool {
+        return shape == FilterShape.low-cut || shape == FilterShape.high-cut;
+    }
+    pure function handle-scale(shape: FilterShape) -> float {
+        return shape == FilterShape.bell ? 1 : 0.5;
+    }
+    pure function handle-gain(b: EqBandRow) -> float {
+        return is-cut(b.shape) ? -3 : b.gain * handle-scale(b.shape);
+    }
+
+    VerticalLayout {
+        padding: Theme.spacing-sm;
+        spacing: Theme.spacing-xs;
+
+        Rectangle {
+            background: Theme.page-bg;
+            border-radius: Theme.radius-l;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            vertical-stretch: 1;
+
+            plot := Rectangle {
+                x: Theme.equalizer-plot-inset-left;
+                y: Theme.spacing-lg;
+                width: parent.width - self.x - Theme.equalizer-plot-inset-right;
+                height: parent.height - self.y - Theme.spacing-xl;
+                for label[i] in ["+12", "+6", "0", "−6", "−12"]: Rectangle {
+                    y: i * plot.height / 4;
+                    height: 1px;
+                    width: 100%;
+                    background: i == 2 ? Theme.border : Theme.border-subtle;
+
+                    Text {
+                        x: -Theme.control-lg;
+                        y: -Theme.spacing-sm;
+                        width: Theme.control-md;
+                        text: label;
+                        horizontal-alignment: right;
+                        font-size: Theme.caption-size;
+                        font-family: Theme.font-mono;
+                        color: Theme.text-tertiary;
+                    }
+                }
+                for tick in [
+                    { p: 0, t: "20 Hz" },
+                    { p: 0.133, t: "50" },
+                    { p: 0.233, t: "100" },
+                    { p: 0.333, t: "200" },
+                    { p: 0.466, t: "500" },
+                    { p: 0.566, t: "1k" },
+                    { p: 0.667, t: "2k" },
+                    { p: 0.799, t: "5k" },
+                    { p: 0.9, t: "10k" },
+                    { p: 1, t: "20k" }
+                ]: Rectangle {
+                    x: tick.p * plot.width;
+                    width: 1px;
+                    height: 100%;
+                    background: Theme.border-subtle;
+
+                    Text {
+                        x: -Theme.control-sm;
+                        y: parent.height + Theme.spacing-sm;
+                        width: Theme.control-xl;
+                        text: tick.t;
+                        horizontal-alignment: center;
+                        font-size: Theme.caption-size;
+                        font-family: Theme.font-mono;
+                        color: Theme.text-tertiary;
+                    }
+                }
+                Rectangle {
+                    clip: true;
+                    if EqualizerView.pre-spectrum != "": Trace {
+                        fill: @linear-gradient(180deg, Theme.equalizer-spectrum-fill.with-alpha(Theme.opacity-tint-rest), transparent);
+                        commands: EqualizerView.pre-spectrum;
+                    }
+                    if EqualizerView.spectrum != "": Trace {
+                        stroke: Theme.equalizer-spectrum-line;
+                        stroke-width: 1px;
+                        commands: EqualizerView.spectrum;
+                    }
+                    for band[i] in EqualizerView.bands: Trace {
+                        visible: !band.bypassed;
+                        commands: EqualizerView.curves[i];
+                        stroke: root.band-color(i).with-alpha(i == root.selected ? Theme.opacity-dim : Theme.opacity-tint-hover);
+                        stroke-width: 2px;
+                    }
+                    Trace {
+                        stroke: Theme.equalizer-response;
+                        stroke-width: 4px;
+                        commands: EqualizerView.total-curve;
+                    }
+                }
+
+                TouchArea {
+                    double-clicked => { root.add-band(20 * Math.pow(1000, self.mouse-x / plot.width), 12 - 24 * self.mouse-y / plot.height); }
+                }
+
+                for band[i] in EqualizerView.bands: Rectangle {
+                    opacity: band.bypassed ? Theme.opacity-disabled : 1;
+                    x: root.frequency-position(band.hz) * plot.width - self.width / 2;
+                    y: (12 - root.handle-gain(band)) / 24 * plot.height - self.height / 2;
+                    width: Theme.control-md;
+                    height: self.width;
+                    border-radius: self.width / 2;
+                    background: root.selected == i || hit.has-hover ? root.band-color(i).with-alpha(Theme.opacity-tint-hover) : transparent;
+
+                    Rectangle {
+                        width: Theme.icon-md;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: root.band-color(i);
+
+                        Text {
+                            text: i + 1;
+                            font-family: Theme.font-mono;
+                            font-size: Theme.caption-size;
+                            color: Theme.equalizer-band-label;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    hit := TouchArea {
+                        mouse-cursor: grab;
+                        property <length> drag-start-x;
+                        property <length> drag-start-y;
+                        property <float> drag-start-frequency-position;
+                        property <float> drag-start-gain;
+
+                        changed pressed => {
+                            if self.pressed {
+                                self.drag-start-x = self.absolute-position.x + self.mouse-x;
+                                self.drag-start-y = self.absolute-position.y + self.mouse-y;
+                                self.drag-start-frequency-position = root.frequency-position(band.hz);
+                                self.drag-start-gain = band.gain;
+                                root.select-band(i);
+                            }
+                        }
+                        scroll-event(event) => {
+                            if !root.is-cut(band.shape) && event.delta-y != 0 {
+                                root.select-band(i);
+                                band.q = clamp(round(band.q * (event.delta-y > 0 ? 1.12 : 1 / 1.12) * 100) / 100, 0.1, 12);
+                                EqualizerView.edited();
+                                return accept;
+                            }
+                            return reject;
+                        }
+                        moved => {
+                            if (self.pressed) {
+                                let dx = (self.absolute-position.x + self.mouse-x - self.drag-start-x) / plot.width;
+                                let dy = (self.absolute-position.y + self.mouse-y - self.drag-start-y) / plot.height;
+                                band.hz = 20 * Math.pow(1000, clamp(self.drag-start-frequency-position + dx, 0, 1));
+                                if !root.is-cut(band.shape) {
+                                    band.gain = clamp(self.drag-start-gain - dy * 24 / root.handle-scale(band.shape), -12, 12);
+                                }
+                                EqualizerView.edited();
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                x: plot.x + plot.width + Theme.spacing-md;
+                y: plot.y;
+                width: Theme.control-xl;
+                height: plot.height;
+
+                for label[i] in ["0", "−15", "−30", "−45", "−60"]: Text {
+                    x: Theme.spacing-lg;
+                    y: clamp(i * parent.height / 4 - self.height / 2, 0px, parent.height - self.height);
+                    text: label;
+                    color: Theme.text-tertiary;
+                    font-size: Theme.caption-size;
+                    font-family: Theme.font-mono;
+                }
+
+                PeakMeterChannel {
+                    x: 0px;
+                    height: parent.height;
+                    level: EqualizerView.meter.left;
+                    peak: EqualizerView.meter.left-peak;
+                    over: EqualizerView.meter.left-over;
+                }
+
+                PeakMeterChannel {
+                    x: Theme.spacing-sm + Theme.spacing-xs;
+                    height: parent.height;
+                    level: EqualizerView.meter.right;
+                    peak: EqualizerView.meter.right-peak;
+                    over: EqualizerView.meter.right-over;
+                }
+
+                Text {
+                    x: 0px;
+                    y: parent.height + Theme.spacing-sm;
+                    text: @tr("dBFS");
+                    color: Theme.text-tertiary;
+                    font-size: Theme.caption-size;
+                    font-family: Theme.font-mono;
+                }
+            }
+
+            if EqualizerView.device-rate > 0: Text {
+                x: plot.x;
+                y: Theme.spacing-xs;
+                text: EqualizerView.stream-rate == EqualizerView.device-rate ? @tr("{} Hz", EqualizerView.device-rate)
+                    : @tr("Stream {0} Hz · Output {1} Hz", EqualizerView.stream-rate, EqualizerView.device-rate);
+                color: Theme.text-tertiary;
+                font-size: Theme.caption-size;
+            }
+            PopupPanel {
+                width: controls.preferred-width;
+                height: controls.preferred-height;
+                x: (parent.width - self.width) / 2;
+                y: plot.y + plot.height - self.height - Theme.spacing-sm;
+                background: Theme.panel-bg.with-alpha(Theme.opacity-panel);
+                // Consume clicks in the gaps so the graph doesn't create a band underneath.
+                TouchArea { }
+
+                controls := VerticalLayout {
+                    padding: Theme.spacing-sm;
+                    spacing: Theme.spacing-xs;
+                    if root.editor-open && EqualizerView.bands.length > 0: HorizontalLayout {
+                        spacing: Theme.spacing-sm;
+                        cross-axis-alignment: center;
+
+                        VerticalLayout {
+                            width: Theme.equalizer-filter-width;
+                            spacing: Theme.spacing-xs;
+                            alignment: center;
+
+                            HorizontalLayout {
+                                spacing: Theme.spacing-xs;
+                                cross-axis-alignment: center;
+
+                                IconButton {
+                                    compact: true;
+                                    label: @tr("Previous band");
+                                    icon-commands: Icons.chevron-left;
+                                    is-disabled: root.selected == 0;
+                                    clicked => { root.select-band(root.selected - 1); }
+                                }
+
+                                Text {
+                                    text: @tr("Band {0}", root.selected + 1);
+                                    horizontal-alignment: center;
+                                    color: root.selected-color;
+                                    font-weight: Theme.font-weight-bold;
+                                }
+
+                                IconButton {
+                                    compact: true;
+                                    label: @tr("Next band");
+                                    icon-commands: Icons.chevron-right;
+                                    is-disabled: root.selected + 1 >= EqualizerView.bands.length;
+                                    clicked => { root.select-band(root.selected + 1); }
+                                }
+                            }
+
+                            ActionButton {
+                                width: Theme.equalizer-filter-width;
+                                label: root.shape-label(root.active-band.shape);
+                                icon-commands: Icons.caret-up;
+                                icon-viewbox: 640;
+                                clicked => { menu.show(); }
+
+                                menu := PopupWindow {
+                                    y: -self.height - Theme.spacing-xs;
+                                    width: Theme.equalizer-filter-width;
+                                    height: root.shapes.length * Theme.control-md + 2 * Theme.spacing-xs;
+
+                                    PopupPanel {
+                                        VerticalLayout {
+                                            padding: Theme.spacing-xs;
+                                            for shape in root.shapes: MenuItem {
+                                                text: root.shape-label(shape);
+                                                clicked => { EqualizerView.bands[root.selected].shape = shape; EqualizerView.edited(); menu.close(); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: Theme.spacing-sm;
+                            cross-axis-alignment: center;
+
+                            EqKnob {
+                                label: @tr("Frequency (Hz)");
+                                value: round(root.active-band.hz);
+                                minimum: 20;
+                                maximum: 20000;
+                                logarithmic: true;
+                                accent: root.selected-color;
+                                edited(hz) => { EqualizerView.bands[root.selected].hz = round(hz); EqualizerView.edited(); }
+                            }
+
+                            if !root.is-cut(root.active-band.shape): EqKnob {
+                                label: @tr("Gain (dB)");
+                                value: round(root.active-band.gain * 10) / 10;
+                                minimum: -12;
+                                maximum: 12;
+                                bipolar: true;
+                                accent: root.selected-color;
+                                edited(db) => { EqualizerView.bands[root.selected].gain = round(db * 10) / 10; EqualizerView.edited(); }
+                            }
+                            if !root.is-cut(root.active-band.shape): EqKnob {
+                                label: "Q";
+                                value: root.active-band.q;
+                                minimum: 0.1;
+                                maximum: 12;
+                                logarithmic: true;
+                                accent: root.selected-color;
+                                edited(q) => { EqualizerView.bands[root.selected].q = round(q * 100) / 100; EqualizerView.edited(); }
+                            }
+                            if root.is-cut(root.active-band.shape): EqKnob {
+                                label: @tr("Slope (dB/oct)");
+                                value: root.active-band.slope;
+                                minimum: 6;
+                                maximum: 96;
+                                fraction-step: 1 / 15;
+                                accent: root.selected-color;
+                                edited(slope) => { EqualizerView.bands[root.selected].slope = 6 * round(slope / 6); EqualizerView.edited(); }
+                            }
+                        }
+
+                        VerticalLayout {
+                            spacing: Theme.spacing-xs;
+                            cross-axis-alignment: end;
+
+                            IconButton {
+                                compact: true;
+                                label: @tr("Hide controls");
+                                icon-commands: Icons.window-close;
+                                clicked => { root.editor-open = false; }
+                            }
+
+                            IconButton {
+                                compact: true;
+                                label: root.active-band.bypassed ? @tr("Turn band on") : @tr("Turn band off");
+                                icon-commands: Icons.power;
+                                icon-viewbox: 640;
+                                is-active: !root.active-band.bypassed;
+                                active-color: root.selected-color;
+                                clicked => { EqualizerView.bands[root.selected].bypassed = !root.active-band.bypassed; EqualizerView.edited(); }
+                            }
+
+                            IconButton {
+                                compact: true;
+                                label: @tr("Remove band");
+                                icon-commands: Icons.trash;
+                                clicked => { root.delete-selected(); }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: Theme.spacing-sm;
+                        cross-axis-alignment: center;
+
+                        Text {
+                            width: Theme.equalizer-filter-width;
+                            text: @tr("Preamp");
+                            horizontal-alignment: right;
+                            color: Theme.text-secondary;
+                        }
+
+                        PlayerSlider {
+                            min-width: 5 * Theme.control-sm;
+                            height: Theme.control-sm;
+                            label: @tr("Preamp");
+                            show-knob: true;
+                            value: (EqualizerView.preamp + 24) / 24;
+                            changed(v) => { EqualizerView.preamp = round((24 * v - 24) * 10) / 10; EqualizerView.edited(); }
+                        }
+
+                        Rectangle {
+                            width: Theme.control-xl + Theme.control-md;
+                            height: Theme.control-sm;
+                            border-radius: Theme.radius-s;
+                            background: Theme.card-bg;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            Text {
+                                text: @tr("{} dB", EqualizerView.preamp);
+                                font-family: Theme.font-mono;
+                                font-size: Theme.caption-size;
+                                color: Theme.text-secondary;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        IconButton {
+                            compact: true;
+                            label: @tr("Add band");
+                            icon-commands: Icons.plus;
+                            is-disabled: EqualizerView.bands.length >= 24;
+                            clicked => { root.add-band(1000, 0); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

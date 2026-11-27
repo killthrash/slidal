@@ -1,0 +1,34 @@
+export enum FilterShape { bell, low-shelf, high-shelf, low-cut, high-cut }
+
+export struct EqBandRow {
+    hz: float,
+    gain: float,
+    shape: FilterShape,
+    q: float,
+    bypassed: bool,
+    slope: float,
+}
+
+export struct EqMeter {
+    left: float,
+    right: float,
+    left-peak: float,
+    right-peak: float,
+    left-over: bool,
+    right-over: bool,
+}
+
+export global EqualizerView {
+    in-out property <EqMeter> meter: { left: -60, right: -60, left-peak: -60, right-peak: -60 };
+    in-out property <[EqBandRow]> bands;
+    in-out property <float> preamp;
+    in-out property <[string]> curves;
+    in-out property <string> total-curve;
+    in-out property <string> spectrum;
+    in-out property <string> pre-spectrum;
+    in-out property <int> stream-rate;
+    in-out property <int> device-rate;
+    callback spectrum-toggled(bool);
+    callback refresh-spectrum();
+    callback edited();
+}

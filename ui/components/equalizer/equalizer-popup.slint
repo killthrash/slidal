@@ -1,0 +1,36 @@
+import { Theme } from "../../theme.slint";
+import { EqualizerView } from "../../states/equalizer-view.slint";
+import { EqualizerEditor } from "equalizer-editor.slint";
+
+export component EqualizerPopup inherits Rectangle {
+    in property <length> dock-center-x;
+    in property <length> dock-top-y;
+    out property <bool> is-open: popup.is-open;
+
+    x: 0px;
+    y: 0px;
+    height: 0px;
+
+    public function show() {
+        popup.show();
+    }
+
+    changed is-open => { EqualizerView.spectrum-toggled(root.is-open); }
+
+    Timer {
+        interval: 16ms;
+        running: root.is-open;
+        triggered => { EqualizerView.refresh-spectrum(); }
+    }
+
+    popup := PopupWindow {
+        width: min(Theme.equalizer-popup-width, root.width - 2 * Theme.spacing-sm);
+        height: clamp(root.dock-top-y - 2 * Theme.spacing-sm, 0px, Theme.equalizer-popup-height);
+        x: clamp(root.dock-center-x - self.width / 2,
+            Theme.spacing-sm, root.width - self.width - Theme.spacing-sm);
+        y: max(Theme.spacing-sm, root.dock-top-y - self.height - Theme.spacing-sm);
+        close-policy: PopupClosePolicy.close-on-click-outside;
+
+        EqualizerEditor { }
+    }
+}

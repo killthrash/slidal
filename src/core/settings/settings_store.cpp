@@ -171,6 +171,31 @@ void SettingsStore::load()
     if (normalization_target >= -60.0 && normalization_target <= 0.0)
         settings_.normalization_target = static_cast<float>(normalization_target);
 
+    auto &eq = settings_.equalizer;
+    const double preamp = tidal::json::real(root, "eq_preamp_db");
+    if (preamp >= -24 && preamp <= 0)
+        eq.preamp_db = preamp;
+    if (auto bands = tidal::json::array(root, "eq_bands")) {
+        for (auto row : *bands) {
+            if (eq.bands.size() == audio::EqSettings::max_bands)
+                break;
+            audio::EqBand band;
+            int64_t shape{}, slope{};
+            if (row["shape"].get_int64().get(shape) || shape < 0 || shape > 4 ||
+                row["slope"].get_int64().get(slope) || slope < 6 || slope > 96 || slope % 6)
+                continue;
+            band.shape = static_cast<audio::EqShape>(shape);
+            band.slope = static_cast<int>(slope);
+            band.hz = tidal::json::real(row, "hz");
+            band.gain_db = tidal::json::real(row, "gain_db");
+            band.q = tidal::json::real(row, "q");
+            band.bypassed = tidal::json::boolean(row, "bypassed");
+            if (band.hz >= 20 && band.hz <= 20000 && band.q >= 0.1 && band.q <= 12 &&
+                band.gain_db >= -12 && band.gain_db <= 12)
+                eq.bands.push_back(band);
+        }
+    }
+
     const auto volume = tidal::json::integer(root, "volume", -1);
     if (volume >= 0 && volume <= 100)
         settings_.volume = static_cast<int>(volume);
@@ -218,6 +243,19 @@ void SettingsStore::save() const
         w.kv("video_quality", video_quality_name(settings_.video_quality));
         w.kv("normalization_mode", loudness_mode_name(settings_.normalization_mode));
         w.kv("normalization_target", settings_.normalization_target);
+        w.kv("eq_preamp_db", settings_.equalizer.preamp_db);
+        w.arr("eq_bands", [&](tidal::json::Writer &bands) {
+            for (const auto &band : settings_.equalizer.bands) {
+                bands.obj_item([&](tidal::json::Writer &row) {
+                    row.kv("shape", static_cast<int>(band.shape));
+                    row.kv("hz", band.hz);
+                    row.kv("gain_db", band.gain_db);
+                    row.kv("q", band.q);
+                    row.kv("slope", band.slope);
+                    row.kv("bypassed", band.bypassed);
+                });
+            }
+        });
         w.kv("volume", settings_.volume);
         w.kv("theme_kind", theme_id_name(settings_.theme_kind));
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
@@ -275,6 +313,14 @@ void SettingsStore::set_normalization_target(float target)
     if (target < -60.0f || target > 0.0f || target == settings_.normalization_target)
         return;
     settings_.normalization_target = target;
+    save();
+}
+
+void SettingsStore::set_equalizer(const audio::EqSettings &equalizer)
+{
+    if (settings_.equalizer == equalizer)
+        return;
+    settings_.equalizer = equalizer;
     save();
 }
 

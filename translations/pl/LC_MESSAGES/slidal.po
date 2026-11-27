@@ -1220,3 +1220,72 @@ msgstr "Sesja wygasła. Zaloguj się ponownie."
 
 msgid "Couldn't connect to TIDAL. Check your connection and reopen Slidal."
 msgstr "Nie udało się połączyć z TIDAL. Sprawdź połączenie i uruchom ponownie Slidal."
+
+msgid "Equalizer"
+msgstr "Korektor"
+
+msgid "Adjust frequency bands and overall gain"
+msgstr "Dostosuj pasma częstotliwości i ogólne wzmocnienie"
+
+msgid "Bell"
+msgstr "Dzwonowy"
+
+msgid "Low shelf"
+msgstr "Półka niska"
+
+msgid "High shelf"
+msgstr "Półka wysoka"
+
+msgid "Low cut"
+msgstr "Odcięcie dołu"
+
+msgid "High cut"
+msgstr "Odcięcie góry"
+
+msgid "dBFS"
+msgstr "dBFS"
+
+msgid "{} Hz"
+msgstr "{} Hz"
+
+msgid "Stream {0} Hz · Output {1} Hz"
+msgstr "Strumień {0} Hz · Wyjście {1} Hz"
+
+msgid "Previous band"
+msgstr "Poprzednie pasmo"
+
+msgid "Band {0}"
+msgstr "Pasmo {0}"
+
+msgid "Next band"
+msgstr "Następne pasmo"
+
+msgid "Frequency (Hz)"
+msgstr "Częstotliwość (Hz)"
+
+msgid "Gain (dB)"
+msgstr "Wzmocnienie (dB)"
+
+msgid "Slope (dB/oct)"
+msgstr "Nachylenie (dB/okt.)"
+
+msgid "Hide controls"
+msgstr "Ukryj ustawienia pasma"
+
+msgid "Turn band on"
+msgstr "Włącz pasmo"
+
+msgid "Turn band off"
+msgstr "Wyłącz pasmo"
+
+msgid "Remove band"
+msgstr "Usuń pasmo"
+
+msgid "Preamp"
+msgstr "Wzmocnienie wstępne"
+
+msgid "{} dB"
+msgstr "{} dB"
+
+msgid "Add band"
+msgstr "Dodaj pasmo"

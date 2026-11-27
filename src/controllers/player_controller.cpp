@@ -338,7 +338,8 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                                    SettingsStore &settings,
                                    slint::ComponentHandle<AppWindow> window)
     : client_(client), favorites_(favorites), covers_(covers), settings_(settings),
-      window_(std::move(window)), engine_(std::move(dispatch))
+      window_(std::move(window)), engine_(std::move(dispatch)),
+      equalizer_(window_->global<EqualizerView>(), engine_, settings_)
 {
     volume_ = settings_.get().volume;
     power_monitor_ =
@@ -1417,10 +1418,9 @@ void PlayerController::on_advanced()
     remove_queue_rows(0, 1);
     if (has_current())
         push_history(current_track());
+    const auto quality_label = std::exchange(pending_quality_label_, {});
     apply_track(track, generation_);
-    if (!pending_quality_label_.empty())
-        window_->global<Player>().set_quality_label(
-            slint::SharedString{std::exchange(pending_quality_label_, {})});
+    window_->global<Player>().set_quality_label(slint::SharedString{quality_label});
     sync_history_model();
 }
 

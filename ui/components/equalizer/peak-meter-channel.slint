@@ -1,0 +1,36 @@
+import { Theme } from "../../theme.slint";
+
+export component PeakMeterChannel inherits Rectangle {
+    in property <float> level;
+    in property <float> peak;
+    in property <bool> over;
+
+    width: Theme.spacing-sm;
+    background: Theme.border-subtle;
+    border-radius: Theme.radius-s;
+    clip: true;
+
+    Rectangle {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: parent.height * clamp((root.level + 60) / 60, 0, 1);
+        background: root.over ? Theme.danger-bright
+            : root.level > -6 ? Theme.equalizer-meter-hot : Theme.equalizer-meter-normal;
+    }
+
+    Rectangle {
+        visible: root.peak > -60;
+        y: clamp(-root.peak / 60 * parent.height, 0px, parent.height - self.height);
+        width: parent.width;
+        height: 1px;
+        background: Theme.text-primary;
+    }
+
+    Rectangle {
+        visible: root.over;
+        y: 0px;
+        width: parent.width;
+        height: Theme.spacing-xs;
+        background: Theme.danger-bright;
+    }
+}

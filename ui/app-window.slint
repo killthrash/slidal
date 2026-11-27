@@ -1,3 +1,5 @@
+import { EqualizerPopup } from "components/equalizer/equalizer-popup.slint";
+export { EqualizerView, EqBandRow, FilterShape } from "states/equalizer-view.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
 import { SearchHost } from "components/search/search-host.slint";
@@ -589,6 +591,7 @@ export component AppWindow inherits Window {
                     }
 
                     settings-page := SettingsPage {
+                        equalizer-requested => { equalizer-popup.show(); }
                         page: NavPage.settings;
                         open-about => { about-dialog.open = true; }
                     }
@@ -670,6 +673,8 @@ export component AppWindow inherits Window {
                         enabled: !root.live-resize;
                     }
                     available-width: pages-host.width;
+                    equalizer-open: equalizer-popup.is-open;
+                    equalizer-requested => { equalizer-popup.show(); }
 
                     open-artist(artist) => { Navigation.open-artist(artist.id); }
                     open-album(id) => { Navigation.open-album(id); }
@@ -723,6 +728,12 @@ export component AppWindow inherits Window {
             playlist-requested => { PlaylistEditor.start-create(); }
             folder-requested => { FolderEditor.start-create(); }
         }
+    }
+
+    equalizer-popup := EqualizerPopup {
+        width: root.width;
+        dock-center-x: dock.absolute-position.x + dock.width / 2;
+        dock-top-y: dock.absolute-position.y;
     }
 
     rail-tooltip := RailTooltip {
