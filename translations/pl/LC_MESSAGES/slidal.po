@@ -16,7 +16,7 @@ msgstr "AAC 96 kb/s"
 msgid "About Slidal"
 msgstr "O aplikacji Slidal"
 
-msgid "Keep loudness differences between tracks on an album"
+msgid "Keep the volume differences between tracks on the same album"
 msgstr "Zachowaj różnice głośności między utworami na albumie"
 
 msgid "Around 480p (least data)"
@@ -52,7 +52,7 @@ msgstr "Jasny kobalt"
 msgid "Copyright (C) 2026 Slidal contributors"
 msgstr "Prawa autorskie (C) 2026 autorzy aplikacji Slidal"
 
-msgid "Could not update startup setting"
+msgid "Couldn't save your startup preference"
 msgstr "Nie udało się zmienić ustawienia uruchamiania"
 
 msgid "Could not open the TIDAL Privacy Notice"
@@ -61,7 +61,7 @@ msgstr "Nie udało się otworzyć informacji o prywatności TIDAL"
 msgid "Could not open the TIDAL Terms & Conditions"
 msgstr "Nie udało się otworzyć regulaminu TIDAL"
 
-msgid "Could not open the link in your browser."
+msgid "Couldn't open the link in your browser."
 msgstr "Nie udało się otworzyć linku w przeglądarce."
 
 msgid "Cover cache is already empty"
@@ -169,8 +169,8 @@ msgstr "Ciemna śliwka"
 msgid "Plum and pale pink"
 msgstr "Śliwkowy i jasny róż"
 
-msgid "Applies starting with the next track."
-msgstr "Zmiana obowiązuje od następnego utworu."
+msgid "The new quality setting takes effect on the next track."
+msgstr "Zmiana jakości zacznie obowiązywać od następnego utworu."
 
 msgid "GNU GPL v3 or later"
 msgstr "GNU GPL w wersji 3 lub nowszej"
@@ -178,11 +178,11 @@ msgstr "GNU GPL w wersji 3 lub nowszej"
 msgid "Recommended: -16 LUFS"
 msgstr "Zalecana wartość: -16 LUFS"
 
-msgid "Clear downloaded covers? Slidal will fetch them again as you browse."
-msgstr "Usunąć pobrane okładki? Slidal pobierze je ponownie podczas przeglądania."
+msgid "Slidal will download covers again as you browse."
+msgstr "Slidal ponownie pobierze okładki podczas przeglądania."
 
-msgid "Free up space used by downloaded covers"
-msgstr "Zwolnij miejsce zajmowane przez pobrane okładki"
+msgid "Remove downloaded cover art to free up space"
+msgstr "Usuń pobrane okładki, aby zwolnić miejsce"
 
 msgid "Select an option"
 msgstr "Wybierz opcję"
@@ -190,8 +190,8 @@ msgstr "Wybierz opcję"
 msgid "App language"
 msgstr "Język aplikacji"
 
-msgid "Sets the language for Slidal and supported TIDAL content"
-msgstr "Ustawia język aplikacji Slidal i treści TIDAL dostępnych w tym języku"
+msgid "Choose the language for Slidal and TIDAL content where available"
+msgstr "Wybierz język aplikacji Slidal i treści TIDAL, jeśli jest dostępny"
 
 msgid "Settings"
 msgstr "Ustawienia"
@@ -226,8 +226,8 @@ msgstr "Licencje zewnętrzne i podziękowania"
 msgid "Up to 1080p (most data)"
 msgstr "Do 1080p (największe zużycie danych)"
 
-msgid "Use GPU rendering (restart required)"
-msgstr "Używaj GPU do renderowania (wymagane ponowne uruchomienie)"
+msgid "Use your GPU for rendering. Restart Slidal to apply."
+msgstr "Używaj GPU do renderowania. Uruchom ponownie Slidal, aby zastosować zmianę."
 
 msgid "Version, source code, and licenses"
 msgstr "Wersja, kod źródłowy i licencje"
@@ -235,7 +235,7 @@ msgstr "Wersja, kod źródłowy i licencje"
 msgid "Video"
 msgstr "Wideo"
 
-msgid "The next video uses the closest available resolution."
+msgid "The next video will play at the closest available resolution."
 msgstr "Następny film użyje najbliższej dostępnej rozdzielczości."
 
 msgid "Credits and licenses on GitHub"
@@ -247,7 +247,7 @@ msgstr "Repozytorium na GitHubie"
 msgid "Volume normalization"
 msgstr "Normalizacja głośności"
 
-msgid "Updating startup setting..."
+msgid "Saving startup preference..."
 msgstr "Zapisywanie ustawienia uruchamiania..."
 
 msgid "Warm brown and amber"
@@ -410,8 +410,8 @@ msgstr "Usuń playlistę"
 msgid "Delete playlist..."
 msgstr "Usuń playlistę..."
 
-msgid "Delete this playlist? This cannot be undone."
-msgstr "Usunąć tę playlistę? Tej operacji nie można cofnąć."
+msgid "You can't undo this."
+msgstr "Nie możesz cofnąć tej operacji."
 
 msgid "Description"
 msgstr "Opis"
@@ -596,7 +596,7 @@ msgstr "Brak zapisanych albumów"
 msgid "No credits listed"
 msgstr "Nie podano informacji o twórcach"
 
-msgid "You have no playlists you can edit"
+msgid "You don't have any playlists you can edit"
 msgstr "Nie masz playlist, które możesz edytować"
 
 msgid "No folders match your search"
@@ -638,7 +638,7 @@ msgstr "Brak wyników dla \"{0}\""
 msgid "No matches"
 msgstr "Brak wyników"
 
-msgid "No top tracks"
+msgid "No top tracks listed"
 msgstr "Brak najpopularniejszych utworów"
 
 msgid "No tracks found"
@@ -656,13 +656,13 @@ msgstr "Brak zapisanych filmów"
 msgid "This collection is empty"
 msgstr "Ta kolekcja jest pusta"
 
-msgid "No items to display"
+msgid "Nothing to show here yet"
 msgstr "Brak elementów do wyświetlenia"
 
 msgid "Now playing: {0}"
 msgstr "Teraz odtwarzane: {0}"
 
-msgid "Optional description"
+msgid "Description (optional)"
 msgstr "Opcjonalny opis"
 
 msgid "Owner"
@@ -698,7 +698,7 @@ msgstr "Profil"
 msgid "Profiles"
 msgstr "Profile"
 
-msgid "Queue is empty"
+msgid "Your queue is empty"
 msgstr "Kolejka jest pusta"
 
 msgid "Radio"
@@ -764,8 +764,8 @@ msgstr "Przywróć"
 msgid "Retry"
 msgstr "Ponów"
 
-msgid "Revoke link"
-msgstr "Unieważnij link"
+msgid "Turn off link"
+msgstr "Wyłącz link"
 
 
 msgid "Save"
@@ -816,8 +816,8 @@ msgstr "Szukaj..."
 msgid "See all results for \"{0}\""
 msgstr "Zobacz wszystkie wyniki dla \"{0}\""
 
-msgid "Anyone with this link can join as a collaborator."
-msgstr "Każdy, kto ma ten link, może dołączyć jako współtwórca."
+msgid "Anyone with this link can join and edit the playlist."
+msgstr "Każdy, kto ma ten link, może dołączyć do playlisty i ją edytować."
 
 msgid "Show lyrics"
 msgstr "Pokaż tekst utworu"
@@ -957,109 +957,109 @@ msgstr "Dodano do playlisty"
 msgid "Already in playlist"
 msgstr "Utwór jest już na playliście"
 
-msgid "Folder contains playlists"
-msgstr "Folder zawiera playlisty"
+msgid "This folder still has playlists"
+msgstr "W tym folderze nadal są playlisty"
 
 msgid "Collaborator"
 msgstr "Współtwórca"
 
-msgid "Could not add to playlist"
+msgid "Couldn't add to playlist"
 msgstr "Nie udało się dodać utworu do playlisty"
 
-msgid "Could not copy tracks"
+msgid "Couldn't copy tracks"
 msgstr "Nie udało się skopiować utworów"
 
-msgid "Could not create folder"
+msgid "Couldn't create folder"
 msgstr "Nie udało się utworzyć folderu"
 
-msgid "Could not create invite"
+msgid "Couldn't create an invite link"
 msgstr "Nie udało się utworzyć zaproszenia"
 
-msgid "Could not create playlist"
+msgid "Couldn't create playlist"
 msgstr "Nie udało się utworzyć playlisty"
 
-msgid "Could not delete folder"
+msgid "Couldn't delete folder"
 msgstr "Nie udało się usunąć folderu"
 
-msgid "Could not delete playlist"
+msgid "Couldn't delete playlist"
 msgstr "Nie udało się usunąć playlisty"
 
-msgid "Could not join playlist"
+msgid "Couldn't join playlist"
 msgstr "Nie udało się dołączyć do playlisty"
 
-msgid "Could not load album"
+msgid "Couldn't load album"
 msgstr "Nie udało się wczytać albumu"
 
-msgid "Could not load artist"
+msgid "Couldn't load artist"
 msgstr "Nie udało się wczytać wykonawcy"
 
-msgid "Could not load collection"
+msgid "Couldn't load collection"
 msgstr "Nie udało się wczytać kolekcji"
 
-msgid "Could not load folder"
+msgid "Couldn't load folder"
 msgstr "Nie udało się wczytać folderu"
 
-msgid "Could not load playlist"
+msgid "Couldn't load playlist"
 msgstr "Nie udało się wczytać playlisty"
 
-msgid "Could not load playlists"
+msgid "Couldn't load playlists"
 msgstr "Nie udało się wczytać playlist"
 
-msgid "Could not load radio"
+msgid "Couldn't load radio"
 msgstr "Nie udało się wczytać radia"
 
-msgid "Could not load the selected image."
+msgid "Couldn't load the selected image."
 msgstr "Nie udało się wczytać wybranego obrazu."
 
-msgid "Could not load top tracks"
+msgid "Couldn't load top tracks"
 msgstr "Nie udało się wczytać najpopularniejszych utworów"
 
-msgid "Could not load track"
+msgid "Couldn't load track"
 msgstr "Nie udało się wczytać utworu"
 
-msgid "Could not load tracks"
+msgid "Couldn't load tracks"
 msgstr "Nie udało się wczytać utworów"
 
-msgid "Could not move playlist"
+msgid "Couldn't move playlist"
 msgstr "Nie udało się przenieść playlisty"
 
-msgid "Could not open artist profile"
+msgid "Couldn't open artist profile"
 msgstr "Nie udało się otworzyć profilu wykonawcy"
 
-msgid "Could not open playlist"
+msgid "Couldn't open playlist"
 msgstr "Nie udało się otworzyć playlisty"
 
-msgid "Could not read playlist"
+msgid "Couldn't read playlist"
 msgstr "Nie udało się odczytać playlisty"
 
-msgid "Could not read the selected image."
+msgid "Couldn't read the selected image."
 msgstr "Nie udało się odczytać wybranego obrazu."
 
 msgid "Couldn't read the audio stream"
 msgstr "Nie udało się odczytać strumienia audio"
 
-msgid "Could not remove playlist"
+msgid "Couldn't remove playlist"
 msgstr "Nie udało się usunąć playlisty"
 
-msgid "Could not remove track"
+msgid "Couldn't remove track"
 msgstr "Nie udało się usunąć utworu"
 
-msgid "Could not rename folder"
+msgid "Couldn't rename folder"
 msgstr "Nie udało się zmienić nazwy folderu"
 
-msgid "Could not check invite link"
+msgid "Couldn't check the invite link"
 msgstr "Nie udało się sprawdzić linku z zaproszeniem"
 
-msgid "Could not revoke invite"
-msgstr "Nie udało się unieważnić zaproszenia"
+msgid "Couldn't turn off the invite link"
+msgstr "Nie udało się wyłączyć linku z zaproszeniem"
 
-msgid "Could not save playlist"
+msgid "Couldn't save playlist"
 msgstr "Nie udało się zapisać playlisty"
 
-msgid "Could not update favorites"
+msgid "Couldn't update favorites"
 msgstr "Nie udało się zaktualizować ulubionych"
 
-msgid "Could not upload cover"
+msgid "Couldn't upload cover"
 msgstr "Nie udało się przesłać okładki"
 
 msgid "Couldn't load lyrics"
@@ -1086,8 +1086,8 @@ msgstr "Usunięto folder"
 msgid "Image must be 20 MB or smaller."
 msgstr "Obraz może mieć najwyżej 20 MB."
 
-msgid "Invite link revoked"
-msgstr "Unieważniono link z zaproszeniem"
+msgid "Invite link turned off"
+msgstr "Link z zaproszeniem został wyłączony"
 
 msgid "This invite link is invalid or has expired"
 msgstr "Link z zaproszeniem jest nieprawidłowy lub wygasł"
@@ -1095,10 +1095,10 @@ msgstr "Link z zaproszeniem jest nieprawidłowy lub wygasł"
 msgid "Joined playlist"
 msgstr "Dołączono do playlisty"
 
-msgid "No audio output device found"
+msgid "Couldn't find an audio output device"
 msgstr "Nie znaleziono urządzenia wyjściowego audio"
 
-msgid "No radio available"
+msgid "TIDAL doesn't have a radio mix for this"
 msgstr "Radio jest niedostępne"
 
 msgid "Nothing to copy"
@@ -1113,8 +1113,8 @@ msgstr "Premiera {0}"
 msgid "Pick a different playlist"
 msgstr "Wybierz inną playlistę"
 
-msgid "Playback error"
-msgstr "Błąd odtwarzania"
+msgid "Couldn't play audio"
+msgstr "Nie udało się odtworzyć dźwięku"
 
 msgid "Playlist created. Couldn't upload the cover."
 msgstr "Utworzono playlistę. Nie udało się przesłać okładki."
@@ -1125,7 +1125,7 @@ msgstr "Playlista jest teraz publiczna"
 msgid "Playlist is now unlisted"
 msgstr "Playlista jest teraz dostępna tylko przez link"
 
-msgid "Playlist tracks copied"
+msgid "Copied tracks to the playlist"
 msgstr "Skopiowano utwory z playlisty"
 
 msgid "Search unavailable"
@@ -1134,7 +1134,7 @@ msgstr "Wyszukiwanie jest niedostępne"
 msgid "Sign-in expired"
 msgstr "Sesja logowania wygasła"
 
-msgid "Some credits could not be loaded."
+msgid "Couldn't load all the credits."
 msgstr "Nie udało się wczytać części danych o twórcach."
 
 msgid "This account has no artist profile"
@@ -1173,10 +1173,10 @@ msgstr[0] "Nie udało się odtworzyć {n} utworu z rzędu"
 msgstr[1] "Nie udało się odtworzyć {n} utworów z rzędu"
 msgstr[2] "Nie udało się odtworzyć {n} utworów z rzędu"
 
-msgid "Could not load home"
+msgid "Couldn't load home"
 msgstr "Nie udało się wczytać strony głównej"
 
-msgid "Could not load Explore"
+msgid "Couldn't load Explore"
 msgstr "Nie udało się wczytać sekcji Odkrywaj"
 
 msgid "Couldn't set up audio conversion"
@@ -1185,7 +1185,7 @@ msgstr "Nie udało się skonfigurować konwersji dźwięku"
 msgid "The audio stream stopped"
 msgstr "Strumień audio został przerwany"
 
-msgid "Could not decode this track"
+msgid "Couldn't decode this track"
 msgstr "Nie udało się zdekodować tego utworu"
 
 msgid "Couldn't jump to that point"
@@ -1206,7 +1206,7 @@ msgstr "Nie udało się zapisać sesji. Może być konieczne ponowne zalogowanie
 msgid "Couldn't remove your saved session"
 msgstr "Nie udało się usunąć zapisanej sesji"
 
-msgid "Could not open the image picker"
+msgid "Couldn't open the image picker"
 msgstr "Nie udało się otworzyć okna wyboru obrazu"
 
 msgid "Version {0}"
@@ -1224,8 +1224,8 @@ msgstr "Nie udało się połączyć z TIDAL. Sprawdź połączenie i uruchom pon
 msgid "Equalizer"
 msgstr "Korektor"
 
-msgid "Adjust frequency bands and overall gain"
-msgstr "Dostosuj pasma częstotliwości i ogólne wzmocnienie"
+msgid "Adjust frequency bands and overall volume"
+msgstr "Dostosuj pasma częstotliwości i ogólną głośność"
 
 msgid "Bell"
 msgstr "Dzwonowy"
@@ -1289,3 +1289,33 @@ msgstr "{} dB"
 
 msgid "Add band"
 msgstr "Dodaj pasmo"
+
+msgid "Show the tempo and key of each track in the list"
+msgstr "Pokazuj tempo i tonację utworów na listach"
+
+msgid "Use Camelot notation"
+msgstr "Używaj zapisu Camelot"
+
+msgid "More playback controls"
+msgstr "Więcej opcji odtwarzania"
+
+msgid "{0} BPM"
+msgstr "{0} BPM"
+
+msgid "Key: {0}"
+msgstr "Tonacja: {0}"
+
+msgid "BPM"
+msgstr "BPM"
+
+msgid "Key"
+msgstr "Tonacja"
+
+msgid "Interface"
+msgstr "Interfejs"
+
+msgid "Show BPM and key"
+msgstr "Pokazuj BPM i tonację"
+
+msgid "Show Camelot codes such as 8A and 8B"
+msgstr "Pokazuj oznaczenia Camelot, np. 8A i 8B"

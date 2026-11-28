@@ -57,7 +57,7 @@ export component PlaylistPickerDialog inherits DialogShell {
 
         if !PlaylistPicker.loading && PlaylistPicker.error == ""
             && PlaylistPicker.playlists.length == 0 : Text {
-            text: @tr("You have no playlists you can edit");
+            text: @tr("You don't have any playlists you can edit");
             font-size: Theme.body-size;
             color: Theme.text-tertiary;
             horizontal-alignment: center;

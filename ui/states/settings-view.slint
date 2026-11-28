@@ -1,6 +1,11 @@
 import { StreamingQuality, VideoQuality, NormalizationMode } from "../enums/index.slint";
 
 export global SettingsView {
+    in property <bool> show-track-analysis;
+    in property <bool> alphanumeric-keys;
+    callback show-track-analysis-changed(bool);
+    callback alphanumeric-keys-changed(bool);
+
     in property <[string]> language-options;
     in-out property <int> language-index;
     callback language-changed(int);

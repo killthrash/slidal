@@ -20,7 +20,9 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <commctrl.h>
 #include <dwmapi.h>
+#include <windowsx.h>
 #endif
 
 #include <charconv>
@@ -38,6 +40,28 @@ namespace slidal
 
 namespace
 {
+
+#ifdef _WIN32
+LRESULT CALLBACK resize_corner_subclass(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam,
+                                        UINT_PTR subclass_id, DWORD_PTR)
+{
+    if (message == WM_NCHITTEST && !IsZoomed(hwnd) && !GetCapture()
+        && (GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_THICKFRAME)) {
+        POINT cursor{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+        RECT client{};
+        if (ScreenToClient(hwnd, &cursor) && GetClientRect(hwnd, &client)) {
+            constexpr int corner_size_dip = 16;
+            const int corner_size = MulDiv(corner_size_dip, GetDpiForWindow(hwnd), USER_DEFAULT_SCREEN_DPI);
+            RECT corner{client.right - corner_size, client.bottom - corner_size, client.right, client.bottom};
+            if (PtInRect(&corner, cursor))
+                return HTBOTTOMRIGHT;
+        }
+    }
+    if (message == WM_NCDESTROY)
+        RemoveWindowSubclass(hwnd, resize_corner_subclass, subclass_id);
+    return DefSubclassProc(hwnd, message, wparam, lparam);
+}
+#endif
 
 std::optional<int> parse_track_id(const std::string &id)
 {
@@ -198,6 +222,7 @@ void AppWindowController::apply_window_chrome()
             const HWND hwnd = window_->window().win32_hwnd();
             if (!hwnd)
                 return;
+            SetWindowSubclass(hwnd, resize_corner_subclass, 0, 0);
             const DWM_WINDOW_CORNER_PREFERENCE preference = DWMWCP_ROUND;
             window_->set_rounded_corners(SUCCEEDED(DwmSetWindowAttribute(
                 hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &preference, sizeof(preference))));

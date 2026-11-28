@@ -24,7 +24,7 @@ export component InviteDialogView inherits DialogShell {
                 spacing: Theme.spacing-md;
 
                 Text {
-                    text: @tr("Anyone with this link can join as a collaborator.");
+                    text: @tr("Anyone with this link can join and edit the playlist.");
                     font-size: Theme.body-size;
                     color: Theme.text-secondary;
                     wrap: word-wrap;
@@ -78,7 +78,7 @@ export component InviteDialogView inherits DialogShell {
 
         DialogFooter {
             if InviteDialog.created : ActionButton {
-                label: @tr("Revoke link");
+                label: @tr("Turn off link");
                 danger: true;
                 is-disabled: InviteDialog.busy;
                 clicked => { InviteDialog.revoke-requested(); }

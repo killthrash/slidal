@@ -83,6 +83,9 @@ struct Track {
     int album_id{0};
     std::vector<ArtworkFile> cover;
     int duration{0};
+    int bpm{0};
+    std::string key;
+    std::string key_scale;
     bool is_explicit{false};
     bool is_dolby_atmos{false};
     std::string isrc;

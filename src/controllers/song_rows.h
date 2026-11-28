@@ -118,6 +118,31 @@ inline std::string format_added_date(std::int64_t unix_seconds)
     return format_ymd(std::chrono::year_month_day{std::chrono::floor<std::chrono::days>(local)});
 }
 
+inline void set_musical_key(Track &row, const tidal::Track &track)
+{
+    constexpr std::string_view notes[] = {
+        "C", "CSharp", "D", "Eb", "E", "F", "FSharp", "G", "Ab", "A", "Bb", "B",
+    };
+    constexpr std::string_view labels[] = {
+        "C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B",
+    };
+    constexpr int major_codes[] = {8, 3, 10, 5, 12, 7, 2, 9, 4, 11, 6, 1};
+    constexpr int minor_codes[] = {5, 12, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10};
+    const auto note = std::ranges::find(notes, track.key);
+    if (note == std::end(notes))
+        return;
+
+    const auto pitch = note - std::begin(notes);
+    const bool minor = track.key_scale == "MINOR" || track.key_scale == "AEOLIAN";
+    const bool major = track.key_scale == "MAJOR";
+    row.key_color_index = static_cast<int>(2 * pitch + (minor ? 1 : 0));
+    row.musical_key = minor ? slint::SharedString{std::format("{}m", labels[pitch])}
+                            : slint::SharedString{labels[pitch]};
+    if (major || minor)
+        row.camelot_key = slint::SharedString{
+            std::format("{}{}", minor ? minor_codes[pitch] : major_codes[pitch], minor ? 'A' : 'B')};
+}
+
 inline Track to_track(const tidal::Track &track)
 {
     std::vector<ArtistRef> artists;
@@ -134,6 +159,8 @@ inline Track to_track(const tidal::Track &track)
     row.album_id = track.album_id;
     row.cover_url = slint::SharedString{tidal::cover_url(track.cover, k_song_cover_size)};
     row.duration = track.duration;
+    row.bpm = track.bpm;
+    set_musical_key(row, track);
     row.is_explicit = track.is_explicit;
     row.is_dolby_atmos = track.is_dolby_atmos;
     row.is_video = track.is_video;

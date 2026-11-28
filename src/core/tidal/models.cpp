@@ -4,6 +4,8 @@
 #include <ada.h>
 
 #include <charconv>
+#include <cmath>
+#include <limits>
 #include <utility>
 
 namespace slidal::tidal
@@ -315,6 +317,11 @@ Track Track::from_v2(simdjson::dom::element resource, const IncludedMap &include
         track.title = json::str(*attributes, "title");
         track.version = json::str(*attributes, "version");
         track.duration = iso_duration_seconds(json::str(*attributes, "duration"));
+        const double bpm = json::real(*attributes, "bpm");
+        if (bpm > 0 && bpm <= std::numeric_limits<int>::max())
+            track.bpm = static_cast<int>(std::lround(bpm));
+        track.key = json::str(*attributes, "key");
+        track.key_scale = json::str(*attributes, "keyScale");
         track.is_explicit = json::boolean(*attributes, "explicit");
 
         if (const auto tags = json::array(*attributes, "mediaTags"))

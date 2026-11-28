@@ -161,6 +161,18 @@ SettingsController::SettingsController(SettingsStore &settings, PlayerController
                                        tidal::TidalClient &client, slint::ComponentHandle<AppWindow> window)
     : settings_(settings), player_(player), client_(client), window_(std::move(window))
 {
+    const auto &view = window_->global<SettingsView>();
+    view.set_show_track_analysis(settings_.get().show_track_analysis);
+    view.set_alphanumeric_keys(settings_.get().alphanumeric_keys);
+    view.on_show_track_analysis_changed([this](bool enabled) {
+        settings_.set_show_track_analysis(enabled);
+        window_->global<SettingsView>().set_show_track_analysis(enabled);
+    });
+    view.on_alphanumeric_keys_changed([this](bool enabled) {
+        settings_.set_alphanumeric_keys(enabled);
+        window_->global<SettingsView>().set_alphanumeric_keys(enabled);
+    });
+
     std::vector<slint::SharedString> names;
     names.reserve(k_languages.size());
     for (const auto &language : k_languages)

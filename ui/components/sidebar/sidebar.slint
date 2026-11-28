@@ -1,9 +1,9 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { MediaKind, NavPage, SidebarSection } from "../../enums/index.slint";
-import { MediaCardRef } from "../../models/index.slint";
+import { FolderRef, MediaCardRef, PlaylistRef } from "../../models/index.slint";
 import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView } from "../../states/index.slint";
-import { ScrollArea } from "../primitives/list-view.slint";
+import { ListView } from "../primitives/list-view.slint";
 import { SideRow } from "side-row.slint";
 import { SideFolderRow } from "side-folder-row.slint";
 import { SidePlaylistRow } from "side-playlist-row.slint";
@@ -110,102 +110,108 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        collections-view := ScrollArea {
+        if !root.collapsed && Library.loading && root.collection-count == 0 : HorizontalLayout {
+            padding-left: Theme.spacing-md;
+            padding-right: Theme.spacing-md;
+
+            Text {
+                text: @tr("Loading...");
+                font-size: Theme.small-size;
+                color: Theme.text-tertiary;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+
+        if !root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
+            padding-left: Theme.spacing-md;
+            padding-right: Theme.spacing-md;
+
+            Text {
+                text: Library.error;
+                font-size: Theme.small-size;
+                color: Theme.danger;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+
+        if !root.collapsed && !Library.loading && Library.error == "" && root.collection-count == 0 : HorizontalLayout {
+            padding-left: Theme.spacing-md;
+            padding-right: Theme.spacing-md;
+
+            Text {
+                text: @tr("No playlists yet");
+                font-size: Theme.small-size;
+                color: Theme.text-tertiary;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+
+        if root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
+            alignment: center;
+
+            SideIconButton {
+                label: Library.error;
+                rail-text: Library.error;
+                icon-commands: Icons.warning;
+                icon-viewbox: 640;
+                icon-color: Theme.danger;
+                icon-hover-color: Theme.danger;
+            }
+        }
+
+        ListView {
             vertical-stretch: 1;
             horizontal-stretch: 1;
+            changed content-y => { SideRail.dismiss(); }
 
-            collection-box := VerticalLayout {
-                    spacing: Theme.spacing-xs;
+            for row in root.collection-count: Rectangle {
+                width: parent.width;
+                height: Theme.control-xl + Theme.spacing-xs;
+
+                if row < Library.folders.length: SideFolderRow {
+                    private property <FolderRef> folder: Library.folders[row];
                     width: parent.width;
-                    alignment: start;
-
-                    if !root.collapsed && Library.loading && root.collection-count == 0 : HorizontalLayout {
-                        padding-left: Theme.spacing-md;
-                        padding-right: Theme.spacing-md;
-
-                        Text {
-                            text: @tr("Loading...");
-                            font-size: Theme.small-size;
-                            color: Theme.text-tertiary;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
+                    y: 0px;
+                    title: folder.title;
+                    playlist-count: folder.playlist-count;
+                    compact: root.collapsed;
+                    is-selected: Navigation.page == NavPage.folder && LibraryFolderView.folder-id == folder.id;
+                    activated => {
+                        SideRail.dismiss();
+                        root.activate-folder(folder.id);
                     }
-
-                    if !root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
-                        padding-left: Theme.spacing-md;
-                        padding-right: Theme.spacing-md;
-
-                        Text {
-                            text: Library.error;
-                            font-size: Theme.small-size;
-                            color: Theme.danger;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
+                    menu-requested => {
+                        root.open-item-menu({ id: folder.id, title: folder.title, kind: MediaKind.folder },
+                                              self.absolute-position.x - root.absolute-position.x,
+                                              self.absolute-position.y - root.absolute-position.y + self.height);
                     }
+                }
 
-                    if !root.collapsed && !Library.loading && Library.error == "" && root.collection-count == 0 : HorizontalLayout {
-                        padding-left: Theme.spacing-md;
-                        padding-right: Theme.spacing-md;
-
-                        Text {
-                            text: @tr("No playlists yet");
-                            font-size: Theme.small-size;
-                            color: Theme.text-tertiary;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
+                if row >= Library.folders.length: SidePlaylistRow {
+                    private property <PlaylistRef> playlist: Library.playlists[row - Library.folders.length];
+                    width: parent.width;
+                    y: 0px;
+                    title: playlist.title;
+                    track-count: playlist.track-count;
+                    cover: playlist.cover;
+                    compact: root.collapsed;
+                    is-selected: Navigation.page == NavPage.playlist && PlaylistView.playlist-id == playlist.id;
+                    activated => {
+                        SideRail.dismiss();
+                        root.activate-playlist(playlist.id);
                     }
-
-                    if root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
-                        alignment: center;
-
-                        SideIconButton {
-                            label: Library.error;
-                            rail-text: Library.error;
-                            icon-commands: Icons.warning;
-                            icon-viewbox: 640;
-                            icon-color: Theme.danger;
-                            icon-hover-color: Theme.danger;
-                        }
-                    }
-
-                    for folder in Library.folders : SideFolderRow {
-                        title: folder.title;
-                        playlist-count: folder.playlist-count;
-                        compact: root.collapsed;
-                        is-selected: Navigation.page == NavPage.folder && LibraryFolderView.folder-id == folder.id;
-                        activated => {
-                            SideRail.dismiss();
-                            root.activate-folder(folder.id);
-                        }
-                        menu-requested => {
-                            root.open-item-menu({ id: folder.id, title: folder.title, kind: MediaKind.folder },
-                                                  self.absolute-position.x - root.absolute-position.x,
-                                                  self.absolute-position.y - root.absolute-position.y + self.height);
-                        }
-                    }
-
-                    for playlist in Library.playlists : SidePlaylistRow {
-                        title: playlist.title;
-                        track-count: playlist.track-count;
-                        cover: playlist.cover;
-                        compact: root.collapsed;
-                        is-selected: Navigation.page == NavPage.playlist && PlaylistView.playlist-id == playlist.id;
-                        activated => {
-                            SideRail.dismiss();
-                            root.activate-playlist(playlist.id);
-                        }
-                        menu-requested => {
-                            root.open-item-menu({ id: playlist.id, title: playlist.title,
-                                                  kind: MediaKind.playlist, owner-id: playlist.owner-id },
-                                                    self.absolute-position.x - root.absolute-position.x,
-                                                    self.absolute-position.y - root.absolute-position.y + self.height);
-                        }
+                    menu-requested => {
+                        root.open-item-menu({ id: playlist.id, title: playlist.title,
+                                              kind: MediaKind.playlist, owner-id: playlist.owner-id },
+                                                self.absolute-position.x - root.absolute-position.x,
+                                                self.absolute-position.y - root.absolute-position.y + self.height);
                     }
                 }
             }
+        }
 
         SideRow {
             title: @tr("Settings");

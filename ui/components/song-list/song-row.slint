@@ -1,3 +1,4 @@
+import { SettingsView } from "../../states/settings-view.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Format } from "../../format.slint";
@@ -20,6 +21,7 @@ export component SongRow inherits Clickable {
     in property <bool> show-covers: true;
     in property <bool> show-album: true;
     in property <bool> show-artists: true;
+    in property <bool> show-track-analysis: false;
     in property <bool> show-date-added: false;
     in property <bool> removable: false;
     in property <string> remove-label: @tr("Remove");
@@ -34,6 +36,9 @@ export component SongRow inherits Clickable {
         root.song.track.version == ""
         ? root.song.track.title
         : root.song.track.title + " (" + root.song.track.version + ")";
+
+    private property <string> key-label: SettingsView.alphanumeric-keys && root.song.track.camelot-key != ""
+        ? root.song.track.camelot-key : root.song.track.musical-key;
 
     private property <length> menu-x;
     private property <length> menu-y;
@@ -64,7 +69,9 @@ export component SongRow inherits Clickable {
     accessible-label: root.number + ". " + root.title-text
         + (root.song.track.artists[0].name == "" ? "" : " by " + root.song.track.artists[0].name)
         + (root.song.track.is-video ? ", video" : "")
-        + ", " + Format.track-duration(root.song.track.duration);
+        + ", " + Format.track-duration(root.song.track.duration)
+        + (root.show-track-analysis && root.song.track.bpm > 0 ? ", " + @tr("{0} BPM", root.song.track.bpm) : "")
+        + (root.show-track-analysis && root.key-label != "" ? ", " + @tr("Key: {0}", root.key-label) : "");
     accessible-action-default => { root.play(); }
 
     HorizontalLayout {
@@ -79,29 +86,20 @@ export component SongRow inherits Clickable {
         Rectangle {
             width: SongColumns.number;
 
-            if root.is-current: Path {
+            Path {
+                visible: root.is-current || root.has-hover;
                 x: (parent.width - self.width) / 2;
                 y: (parent.height - self.height) / 2;
                 width: Theme.icon-sm;
                 height: Theme.icon-sm;
                 viewbox-width: 640;
                 viewbox-height: 640;
-                commands: root.is-playing ? Icons.pause : Icons.play;
-                fill: Theme.accent;
+                commands: root.is-current && root.is-playing ? Icons.pause : Icons.play;
+                fill: root.is-current ? Theme.accent : Theme.text-primary;
             }
 
-            if !root.is-current && root.has-hover: Path {
-                x: (parent.width - self.width) / 2;
-                y: (parent.height - self.height) / 2;
-                width: Theme.icon-sm;
-                height: Theme.icon-sm;
-                viewbox-width: 640;
-                viewbox-height: 640;
-                commands: Icons.play;
-                fill: Theme.text-primary;
-            }
-
-            if !root.is-current && !root.has-hover: Text {
+            Text {
+                visible: !root.is-current && !root.has-hover;
                 width: 100%;
                 height: 100%;
                 text: root.number;
@@ -209,6 +207,28 @@ export component SongRow inherits Clickable {
             font-size: Theme.caption-size;
             color: Theme.text-tertiary;
             horizontal-alignment: right;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        if root.show-track-analysis: Text {
+            width: SongColumns.bpm;
+            text: root.song.track.bpm > 0 ? "\{root.song.track.bpm}" : "—";
+            font-family: Theme.font-mono;
+            font-size: Theme.caption-size;
+            color: Theme.text-tertiary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
+        if root.show-track-analysis: Text {
+            width: SongColumns.key;
+            text: root.key-label != "" ? root.key-label : "—";
+            font-family: Theme.font-mono;
+            font-size: Theme.caption-size;
+            color: root.key-label != "" ? Theme.musical-key-colors[root.song.track.key-color-index] : Theme.text-tertiary;
+            horizontal-alignment: center;
             vertical-alignment: center;
             accessible-role: none;
         }

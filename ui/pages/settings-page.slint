@@ -72,7 +72,7 @@ export component SettingsPage inherits PageSurface {
 
                 SettingsComboBox {
                     title: @tr("App language");
-                    description: @tr("Sets the language for Slidal and supported TIDAL content");
+                    description: @tr("Choose the language for Slidal and TIDAL content where available");
                     icon: Icons.language;
                     icon-viewbox: 640;
                     model: SettingsView.language-options;
@@ -82,8 +82,8 @@ export component SettingsPage inherits PageSurface {
 
                 SettingsToggle {
                     title: @tr("Open at login");
-                    description: SettingsView.launch-at-login-pending ? @tr("Updating startup setting...")
-                        : SettingsView.launch-at-login-failed ? @tr("Could not update startup setting")
+                    description: SettingsView.launch-at-login-pending ? @tr("Saving startup preference...")
+                        : SettingsView.launch-at-login-failed ? @tr("Couldn't save your startup preference")
                         : @tr("Start Slidal when you sign in to your computer");
                     icon: Icons.power;
                     icon-viewbox: 640;
@@ -94,11 +94,34 @@ export component SettingsPage inherits PageSurface {
 
                 SettingsToggle {
                     title: @tr("Hardware acceleration");
-                    description: @tr("Use GPU rendering (restart required)");
+                    description: @tr("Use your GPU for rendering. Restart Slidal to apply.");
                     icon: Icons.hardware-acceleration;
                     icon-viewbox: 640;
                     checked: SettingsView.hardware-acceleration;
                     toggled(enabled) => { SettingsView.hardware-acceleration-changed(enabled); }
+                }
+            }
+
+            SettingsSection {
+                title: @tr("Interface");
+
+                SettingsToggle {
+                    title: @tr("Show BPM and key");
+                    description: @tr("Show the tempo and key of each track in the list");
+                    icon: Icons.music-note;
+                    icon-viewbox: 640;
+                    checked: SettingsView.show-track-analysis;
+                    toggled(enabled) => { SettingsView.show-track-analysis-changed(enabled); }
+                }
+
+                SettingsToggle {
+                    title: @tr("Use Camelot notation");
+                    description: @tr("Show Camelot codes such as 8A and 8B");
+                    icon: Icons.music-note;
+                    icon-viewbox: 640;
+                    checked: SettingsView.alphanumeric-keys;
+                    is-disabled: !SettingsView.show-track-analysis;
+                    toggled(enabled) => { SettingsView.alphanumeric-keys-changed(enabled); }
                 }
             }
 
@@ -138,7 +161,7 @@ export component SettingsPage inherits PageSurface {
                 }
 
                 Text {
-                    text: @tr("Applies starting with the next track.");
+                    text: @tr("The new quality setting takes effect on the next track.");
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     overflow: elide;
@@ -150,7 +173,7 @@ export component SettingsPage inherits PageSurface {
 
                 SettingsAction {
                     title: @tr("Equalizer");
-                    description: @tr("Adjust frequency bands and overall gain");
+                    description: @tr("Adjust frequency bands and overall volume");
                     icon: Icons.sliders;
                     icon-viewbox: 640;
                     chosen => { root.equalizer-requested(); }
@@ -184,7 +207,7 @@ export component SettingsPage inherits PageSurface {
                         {
                             mode: NormalizationMode.album,
                             label: @tr("Normalize per album"),
-                            description: @tr("Keep loudness differences between tracks on an album"),
+                            description: @tr("Keep the volume differences between tracks on the same album"),
                             icon: Icons.albums,
                             icon-viewbox: 640
                         },
@@ -248,7 +271,7 @@ export component SettingsPage inherits PageSurface {
                 }
 
                 Text {
-                    text: @tr("The next video uses the closest available resolution.");
+                    text: @tr("The next video will play at the closest available resolution.");
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     overflow: elide;
@@ -338,13 +361,13 @@ export component SettingsPage inherits PageSurface {
 
                 SettingsAction {
                     title: @tr("Clear cover cache");
-                    description: @tr("Free up space used by downloaded covers");
+                    description: @tr("Remove downloaded cover art to free up space");
                     icon: Icons.trash;
                     icon-viewbox: 640;
                     chosen => {
                         ConfirmDialog.action = ConfirmAction.clear-cover-cache;
                         ConfirmDialog.title = @tr("Clear cover cache");
-                        ConfirmDialog.message = @tr("Clear downloaded covers? Slidal will fetch them again as you browse.");
+                        ConfirmDialog.message = @tr("Slidal will download covers again as you browse.");
                         ConfirmDialog.confirm-label = @tr("Clear");
                         ConfirmDialog.destructive = true;
                         ConfirmDialog.visible = true;

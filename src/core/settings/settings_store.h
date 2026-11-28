@@ -47,6 +47,8 @@ struct Settings {
     int window_height{0};
     bool autoplay{true};
     bool hardware_acceleration{true};
+    bool show_track_analysis{false};
+    bool alphanumeric_keys{false};
     std::string language{"en"};
 
     [[nodiscard]] bool window_geometry_valid() const { return window_width > 0 && window_height > 0; }
@@ -70,6 +72,8 @@ class SettingsStore
     void set_autoplay(bool enabled);
     void set_language(std::string_view language);
     void set_hardware_acceleration(bool enabled);
+    void set_show_track_analysis(bool enabled);
+    void set_alphanumeric_keys(bool enabled);
     void set_window_maximized(bool maximized);
     void set_window_geometry(int x, int y, int width, int height);
 

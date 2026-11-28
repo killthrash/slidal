@@ -36,7 +36,7 @@ export component FeedPage inherits Rectangle {
                 height: 96px;
                 loading: root.is-loading;
                 error: root.load-error;
-                empty-text: @tr("No items to display");
+                empty-text: @tr("Nothing to show here yet");
             }
 
             if root.loaded: ModuleFeed {

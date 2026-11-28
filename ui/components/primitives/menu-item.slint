@@ -9,6 +9,9 @@ export component MenuItem inherits Clickable {
     in property <int> trailing-icon-viewbox: 16;
     in property <string> announce-label: "";
     in property <bool> danger: false;
+    in property <bool> fit-content: false;
+
+    preferred-width: root.fit-content ? content.preferred-width : 0px;
 
     height: Theme.control-md;
     border-radius: Theme.radius-s;
@@ -21,7 +24,7 @@ export component MenuItem inherits Clickable {
     accessible-label: root.announce-label != "" ? root.announce-label : root.text;
     accessible-action-default => { root.clicked(); }
 
-    HorizontalLayout {
+    content := HorizontalLayout {
         padding-left: Theme.spacing-sm;
         padding-right: Theme.spacing-sm;
         spacing: Theme.spacing-md;

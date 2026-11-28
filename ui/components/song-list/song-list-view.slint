@@ -1,3 +1,5 @@
+import { SettingsView } from "../../states/settings-view.slint";
+import { SongColumns } from "song-columns.slint";
 import { Theme } from "../../theme.slint";
 import { ArtistRef, Song } from "../../models/index.slint";
 import { SongSort } from "../../enums/index.slint";
@@ -37,9 +39,12 @@ export component SongListView inherits Rectangle {
     callback remove(int, string);
     callback sort-changed(SongSort, bool);
 
+    private property <length> wide-columns-threshold: 720px;
     private property <bool> album-visible: root.show-album && !root.compact && self.width >= 608px;
     private property <bool> artists-visible: root.show-artists && self.width >= 608px;
-    private property <bool> date-added-visible: root.show-date-added && self.width >= 720px;
+    private property <bool> date-added-visible: root.show-date-added && self.width >= root.wide-columns-threshold;
+    private property <bool> track-analysis-visible: SettingsView.show-track-analysis
+        && self.width >= root.wide-columns-threshold + SongColumns.analysis-width;
 
     private property <[Song]> filtered-songs:
         root.query == "" ? [] : SongFilter.project(root.songs, root.query);
@@ -65,6 +70,7 @@ export component SongListView inherits Rectangle {
                 show-covers: root.show-covers;
                 show-album: root.album-visible;
                 show-artists: root.artists-visible;
+                show-track-analysis: root.track-analysis-visible;
                 show-date-added: root.date-added-visible;
                 sortable: root.sortable;
                 sort-column: root.sort-column;
@@ -95,6 +101,7 @@ export component SongListView inherits Rectangle {
                         shows-cover: root.show-covers;
                         shows-album: root.album-visible;
                         shows-artists: root.artists-visible;
+                        shows-track-analysis: root.track-analysis-visible;
                         shows-date-added: root.date-added-visible;
                         shows-disc-header: root.show-disc-headers;
                         removable: root.removable;
@@ -127,6 +134,7 @@ export component SongListView inherits Rectangle {
                 show-covers: root.show-covers;
                 show-album: root.album-visible;
                 show-artists: root.artists-visible;
+                show-track-analysis: root.track-analysis-visible;
                 show-date-added: root.date-added-visible;
                 sortable: root.sortable;
                 sort-column: root.sort-column;
@@ -153,6 +161,7 @@ export component SongListView inherits Rectangle {
                 shows-cover: root.show-covers;
                 shows-album: root.album-visible;
                 shows-artists: root.artists-visible;
+                shows-track-analysis: root.track-analysis-visible;
                 shows-date-added: root.date-added-visible;
                 shows-disc-header: root.show-disc-headers;
                 removable: root.removable;

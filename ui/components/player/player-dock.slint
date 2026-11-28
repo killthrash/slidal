@@ -8,6 +8,8 @@ import { PlayerSlider } from "player-slider.slint";
 import { QueuePanel } from "queue-panel.slint";
 import { SongInfo } from "../media/song-info.slint";
 import { TrackContextMenu } from "../song-list/track-context-menu.slint";
+import { MenuItem } from "../primitives/menu-item.slint";
+import { PopupPanel } from "../primitives/popup-panel.slint";
 import { VolumePopupView } from "volume-popup.slint";
 import { Library, Navigation, Player, Lyrics } from "../../states/index.slint";
 
@@ -25,14 +27,20 @@ export component PlayerDock inherits Rectangle {
     callback open-playlist(string);
     callback open-card(MediaKind, string);
 
-    private property <bool> show-volume-slider: root.available-width >= 640px + 2 * Theme.spacing-lg;
+    private property <bool> show-volume-slider: root.dock-width >= 752px;
+    private property <bool> show-playback-modes: root.dock-width >= 568px;
+    private property <bool> show-lyrics: root.dock-width >= 616px;
     private property <length> menu-x;
     private property <length> menu-y;
     private property <length> menu-width: Theme.menu-width;
+    private property <bool> show-more: !root.show-playback-modes || (!root.show-lyrics && !Player.is-video) || Player.has-track;
     private property <length> volume-anchor-x;
     private property <length> volume-anchor-y;
+    private property <length> actions-anchor-x;
+    private property <length> actions-anchor-y;
 
-    width: Math.max(Math.max(496px, self.min-width), Math.min(816px, root.available-width - 2 * Theme.spacing-lg));
+    private property <length> dock-width: Math.max(496px, Math.min(816px, root.available-width - 2 * Theme.spacing-lg));
+    width: root.dock-width;
     height: 64px;
     background: Theme.panel-bg.with-alpha(Theme.opacity-panel);
     border-width: 1px;
@@ -58,7 +66,7 @@ export component PlayerDock inherits Rectangle {
             spacing: Theme.spacing-xs;
             cross-axis-alignment: center;
 
-            shuffle-button := IconButton {
+            if root.show-playback-modes: shuffle-button := IconButton {
                 compact: true;
                 icon-commands: Icons.shuffle;
                 icon-viewbox: 640;
@@ -92,7 +100,7 @@ export component PlayerDock inherits Rectangle {
                 clicked => { Player.next(); }
             }
 
-            repeat-button := IconButton {
+            if root.show-playback-modes: repeat-button := IconButton {
                 compact: true;
                 icon-commands: Icons.repeat;
                 icon-viewbox: 640;
@@ -206,7 +214,7 @@ export component PlayerDock inherits Rectangle {
                 open-card(kind, id) => { root.open-card(kind, id); }
             }
 
-            if !Player.is-video: lyrics-button := IconButton {
+            if root.show-lyrics && !Player.is-video: lyrics-button := IconButton {
                 compact: true;
                 icon-commands: Icons.lyrics;
                 icon-viewbox: 640;
@@ -215,19 +223,19 @@ export component PlayerDock inherits Rectangle {
                 clicked => { root.lyrics-toggled(); }
             }
 
-            share-button := IconButton {
+            if root.show-more: more-button := IconButton {
                 compact: true;
-                icon-commands: Icons.share;
+                icon-commands: Icons.more-horizontal;
                 icon-viewbox: 640;
-                label: @tr("Copy link to track");
+                label: @tr("More playback controls");
                 clicked => {
-                    if (Player.has-track) {
-                        Player.share-track(Player.current-track.id, Player.current-track.is-video);
-                    }
+                    root.actions-anchor-x = more-button.absolute-position.x + more-button.width - root.absolute-position.x;
+                    root.actions-anchor-y = more-button.absolute-position.y - root.absolute-position.y;
+                    playback-menu.show();
                 }
             }
 
-            IconButton {
+            if !root.show-more: IconButton {
                 compact: true;
                 icon-commands: Icons.sliders;
                 icon-viewbox: 640;
@@ -307,6 +315,63 @@ export component PlayerDock inherits Rectangle {
         open-album(id) => { root.open-album(id); }
     }
 
+    playback-menu := PopupWindow {
+        x: Math.max(0px, root.actions-anchor-x - self.width);
+        y: root.actions-anchor-y - self.height - Theme.spacing-xs;
+        width: Math.min(root.width, actions.preferred-width);
+        height: actions.preferred-height;
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        forward-focus: equalizer-item;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            actions := VerticalLayout {
+                padding: Theme.spacing-sm;
+                spacing: Theme.spacing-xs;
+
+                if !root.show-playback-modes: MenuItem {
+                    fit-content: true;
+                    icon-commands: Icons.shuffle;
+                    icon-viewbox: 640;
+                    text: Player.is-shuffled ? @tr("Disable shuffle") : @tr("Enable shuffle");
+                    clicked => { Player.toggle-shuffle(); playback-menu.close(); }
+                }
+                if !root.show-playback-modes: MenuItem {
+                    fit-content: true;
+                    icon-commands: Icons.repeat;
+                    icon-viewbox: 640;
+                    text: Player.repeat-mode == RepeatMode.off ? @tr("Repeat off") : (Player.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat one track"));
+                    clicked => { Player.cycle-repeat(); playback-menu.close(); }
+                }
+                if !root.show-lyrics && !Player.is-video: MenuItem {
+                    fit-content: true;
+                    icon-commands: Icons.lyrics;
+                    icon-viewbox: 640;
+                    text: Lyrics.visible ? @tr("Hide lyrics") : @tr("Show lyrics");
+                    clicked => { root.lyrics-toggled(); playback-menu.close(); }
+                }
+                equalizer-item := MenuItem {
+                    fit-content: true;
+                    text: @tr("Equalizer");
+                    icon-commands: Icons.sliders;
+                    icon-viewbox: 640;
+                    clicked => { root.equalizer-requested(); playback-menu.close(); }
+                }
+                if Player.has-track: MenuItem {
+                    fit-content: true;
+                    text: @tr("Copy link to track");
+                    icon-commands: Icons.share;
+                    icon-viewbox: 640;
+                    clicked => {
+                        Player.share-track(Player.current-track.id, Player.current-track.is-video);
+                        playback-menu.close();
+                    }
+                }
+            }
+        }
+    }
     volume-popup := PopupWindow {
         x: Math.max(0px, root.volume-anchor-x - volume-view.preferred-width);
         y: root.volume-anchor-y - volume-view.preferred-height - Theme.spacing-xs;

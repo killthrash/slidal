@@ -17,7 +17,7 @@ export component AboutDialog inherits DialogShell {
     changed open => { root.link-error = ""; }
 
     function open-link(url: string) {
-        root.link-error = Platform.open-url(url) ? "" : @tr("Could not open the link in your browser.");
+        root.link-error = Platform.open-url(url) ? "" : @tr("Couldn't open the link in your browser.");
     }
 
     DialogBody {

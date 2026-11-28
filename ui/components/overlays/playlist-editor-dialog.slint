@@ -90,7 +90,7 @@ export component PlaylistEditorDialog inherits DialogShell {
                         }
 
                         InputField {
-                            placeholder: @tr("Optional description");
+                            placeholder: @tr("Description (optional)");
                             text <=> PlaylistEditor.description;
                             enabled: !PlaylistEditor.busy;
                             label: @tr("Description");

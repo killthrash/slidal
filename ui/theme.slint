@@ -21,7 +21,8 @@ export global Theme {
 
     changed kind => { root.theme-changed(root.kind); }
 
-    private property <ThemeColors> current:
+    // keep this public so slint stores it once on the global instead of inlining it into every widget binding
+    in-out property <ThemeColors> current:
          root.kind == plum-dark ? PlumDark.palette
         : root.kind == olive-dark ? OliveDark.palette
         : root.kind == forest-dark ? ForestDark.palette
@@ -45,7 +46,7 @@ export global Theme {
     out property <color> row-alt-bg:            root.current.row-alt-bg;
     out property <color> on-accent:            root.current.on-accent;
     out property <color> title-bar-hover:      root.current.title-bar-hover;
-    out property <color> title-bar-close-hover: root.current.title-bar-close-hover;
+    out property <color> title-bar-close-hover: #c42b1c;
     out property <color> border:               root.current.border;
     out property <color> border-subtle:        root.current.border-subtle;
     out property <color> text-primary:         root.current.text-primary;
@@ -56,6 +57,17 @@ export global Theme {
     out property <color> accent-dim:            root.current.accent-dim;
     out property <color> danger:                root.current.danger;
     out property <color> danger-bright:         root.current.danger-bright;
+
+    out property <[color]> musical-key-colors:
+        root.kind == linen-light || root.kind == cobalt-light
+        ? [#a22a47, #86405d, #a23925, #823f2e, #964500, #795132,
+           #805500, #6c5533, #666200, #575a35, #4a6c16, #4a5e3a,
+           #197247, #3c6854, #00706a, #35655f, #006c89, #395f73,
+           #2255a5, #475a88, #6345a4, #5e5084, #893a8a, #764777]
+        : [#ff92a8, #eaa8ba, #ff9882, #eeb2a2, #ffa867, #ebbb94,
+           #ecc259, #dfc997, #d9d364, #ced19d, #afdc79, #bacf9a,
+           #76dea7, #a3d4b8, #66dacf, #9ccdc8, #72d4f4, #9cc8dc,
+           #92b9ff, #afc3e8, #baadff, #c4b9e7, #e9a0e7, #dcb3db];
 
     out property <[color]> equalizer-band-colors: [#62d7ab, #a093ff, #f1aa72, #6dc9ec, #ee91bc, #d9cd77];
     out property <color> equalizer-band-label: #11121a;

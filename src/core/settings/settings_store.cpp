@@ -218,6 +218,9 @@ void SettingsStore::load()
 
     settings_.hardware_acceleration = tidal::json::integer(root, "hardware_acceleration", 1) != 0;
 
+    settings_.show_track_analysis = tidal::json::boolean(root, "show_track_analysis");
+    settings_.alphanumeric_keys = tidal::json::boolean(root, "alphanumeric_keys");
+
     settings_.language = k_languages[language_index(tidal::json::str(root, "language"))].id;
 
     const auto window_x = tidal::json::integer(root, "window_x", 0);
@@ -261,6 +264,8 @@ void SettingsStore::save() const
         w.kv("sidebar_collapsed", settings_.sidebar_collapsed ? 1 : 0);
         w.kv("window_maximized", settings_.window_maximized ? 1 : 0);
         w.kv("autoplay", settings_.autoplay ? 1 : 0);
+        w.kv("show_track_analysis", settings_.show_track_analysis);
+        w.kv("alphanumeric_keys", settings_.alphanumeric_keys);
         w.kv("language", settings_.language);
         w.kv("hardware_acceleration", settings_.hardware_acceleration ? 1 : 0);
         if (settings_.window_geometry_valid()) {
@@ -369,6 +374,22 @@ void SettingsStore::set_hardware_acceleration(bool enabled)
     if (enabled == settings_.hardware_acceleration)
         return;
     settings_.hardware_acceleration = enabled;
+    save();
+}
+
+void SettingsStore::set_show_track_analysis(bool enabled)
+{
+    if (enabled == settings_.show_track_analysis)
+        return;
+    settings_.show_track_analysis = enabled;
+    save();
+}
+
+void SettingsStore::set_alphanumeric_keys(bool enabled)
+{
+    if (enabled == settings_.alphanumeric_keys)
+        return;
+    settings_.alphanumeric_keys = enabled;
     save();
 }
 

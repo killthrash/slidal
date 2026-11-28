@@ -148,7 +148,7 @@ export component ArtistPage inherits PageSurface {
             songs: ArtistView.top-tracks;
             current-track-id: Player.current-track.id;
             is-playing: Player.is-playing;
-            empty-text: @tr("No top tracks");
+            empty-text: @tr("No top tracks listed");
 
             play(index) => {
                 Player.play-context(ArtistView.top-tracks, index, { kind: PlaybackContext.artist, id: ArtistView.artist-id, title: ArtistView.name });
