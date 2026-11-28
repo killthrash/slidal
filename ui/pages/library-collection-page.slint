@@ -111,7 +111,7 @@ export component LibraryCollectionPage inherits PageSurface {
                 visible: root.sort-options.length > 0;
                 label: @tr("Sort");
                 icon-commands: Icons.sort;
-                icon-viewbox: 24;
+                icon-viewbox: 640;
                 icon-only: root.compact-header;
                 is-active: sort-popup.is-open;
                 is-disabled: root.sort-disabled;
@@ -126,6 +126,7 @@ export component LibraryCollectionPage inherits PageSurface {
                     icon-only: true;
                     label: @tr("More actions for {0}", root.page-title);
                     icon-commands: Icons.more-horizontal;
+                    icon-viewbox: 640;
                     is-active: folder-more-popup.is-open;
                     clicked => { folder-more-popup.show(); }
                 }
@@ -158,6 +159,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             MenuItem {
                                 text: @tr("Rename...");
                                 icon-commands: Icons.edit;
+                                icon-viewbox: 640;
                                 clicked => {
                                     folder-more-popup.close();
                                     root.rename-folder(root.page-folder-id, root.page-title);
@@ -167,6 +169,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             MenuItem {
                                 text: @tr("Delete");
                                 icon-commands: Icons.cancel;
+                                icon-viewbox: 640;
                                 danger: true;
                                 clicked => {
                                     folder-more-popup.close();
@@ -186,6 +189,7 @@ export component LibraryCollectionPage inherits PageSurface {
                     icon-only: true;
                     label: @tr("Create");
                     icon-commands: Icons.plus;
+                    icon-viewbox: 640;
                     is-active: create-popup.is-open;
                     clicked => { create-popup.show(); }
                 }
@@ -218,6 +222,7 @@ export component LibraryCollectionPage inherits PageSurface {
                             if root.show-create-folder: MenuItem {
                                 text: @tr("New folder...");
                                 icon-commands: Icons.folder;
+                                icon-viewbox: 640;
                                 clicked => {
                                     create-popup.close();
                                     root.create-folder();

@@ -45,6 +45,7 @@ export component AboutDialog inherits DialogShell {
                 title: @tr("Source code");
                 description: @tr("GitHub repository");
                 icon: Icons.explore;
+                icon-viewbox: 640;
                 chosen => { root.open-link(root.project-url); }
             }
 
@@ -52,6 +53,7 @@ export component AboutDialog inherits DialogShell {
                 title: @tr("Slidal license");
                 description: @tr("GNU GPL v3 or later");
                 icon: Icons.lyrics;
+                icon-viewbox: 640;
                 chosen => { root.open-link(root.project-url + "/blob/main/LICENSES/GPL-3.0-or-later.txt"); }
             }
 
@@ -59,6 +61,7 @@ export component AboutDialog inherits DialogShell {
                 title: @tr("Third-party licenses and acknowledgements");
                 description: @tr("Credits and licenses on GitHub");
                 icon: Icons.lyrics;
+                icon-viewbox: 640;
                 chosen => { root.open-link(root.project-url + "#acknowledgements"); }
             }
 

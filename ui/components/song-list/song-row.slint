@@ -84,8 +84,8 @@ export component SongRow inherits Clickable {
                 y: (parent.height - self.height) / 2;
                 width: Theme.icon-sm;
                 height: Theme.icon-sm;
-                viewbox-width: 16;
-                viewbox-height: 16;
+                viewbox-width: 640;
+                viewbox-height: 640;
                 commands: root.is-playing ? Icons.pause : Icons.play;
                 fill: Theme.accent;
             }
@@ -95,8 +95,8 @@ export component SongRow inherits Clickable {
                 y: (parent.height - self.height) / 2;
                 width: Theme.icon-sm;
                 height: Theme.icon-sm;
-                viewbox-width: 16;
-                viewbox-height: 16;
+                viewbox-width: 640;
+                viewbox-height: 640;
                 commands: Icons.play;
                 fill: Theme.text-primary;
             }
@@ -224,6 +224,7 @@ export component SongRow inherits Clickable {
                 active-color: Theme.accent;
                 idle-color: root.has-hover ? Theme.text-secondary : Theme.text-tertiary;
                 icon-commands: root.song.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                icon-viewbox: 640;
                 label: root.song.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                 is-active: root.song.is-favorite;
                 clicked => { root.toggle-favorite(); }
@@ -240,6 +241,7 @@ export component SongRow inherits Clickable {
                 flat: true;
                 idle-color: root.has-hover ? Theme.text-secondary : Theme.text-tertiary;
                 icon-commands: Icons.more-horizontal;
+                icon-viewbox: 640;
                 label: @tr("Track actions");
                 clicked => {
                     root.menu-x = root.width - root.menu-width;

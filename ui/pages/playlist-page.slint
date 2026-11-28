@@ -173,6 +173,7 @@ export component PlaylistPage inherits PageSurface {
             ActionButton {
                 label: @tr("Play");
                 icon-commands: Icons.play;
+                icon-viewbox: 640;
                 primary: true;
                 icon-only: root.compact-mode;
                 is-disabled: PlaylistView.songs.length == 0;
@@ -182,6 +183,7 @@ export component PlaylistPage inherits PageSurface {
             playlist-shuffle := ActionButton {
                 label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
+                icon-viewbox: 640;
                 icon-only: root.compact-mode;
                 is-disabled: PlaylistView.songs.length == 0;
                 clicked => { root.shuffle-playlist(); }
@@ -190,6 +192,7 @@ export component PlaylistPage inherits PageSurface {
             if !PlaylistView.is-owned: ActionButton {
                 icon-only: true;
                 icon-commands: PlaylistView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                icon-viewbox: 640;
                 label: PlaylistView.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                 is-active: PlaylistView.is-favorite;
                 clicked => {
@@ -200,6 +203,7 @@ export component PlaylistPage inherits PageSurface {
             if PlaylistView.is-owned: ActionButton {
                 label: @tr("Edit");
                 icon-commands: Icons.edit;
+                icon-viewbox: 640;
                 icon-only: root.compact-mode;
                 clicked => { root.edit-playlist(); }
             }
@@ -227,6 +231,7 @@ export component PlaylistPage inherits PageSurface {
                 more-menu := ActionButton {
                     icon-only: true;
                     icon-commands: Icons.more-horizontal;
+                    icon-viewbox: 640;
                     label: @tr("More actions");
                     is-active: more-popup.is-open;
                     clicked => { more-popup.show(); }
@@ -250,6 +255,7 @@ export component PlaylistPage inherits PageSurface {
                             if PlaylistView.songs.length > 0: MenuItem {
                                 text: @tr("Add playlist to queue");
                                 icon-commands: Icons.queue;
+                                icon-viewbox: 640;
                                 clicked => {
                                     root.add-to-queue();
                                     more-popup.close();
@@ -259,7 +265,8 @@ export component PlaylistPage inherits PageSurface {
                             if PlaylistView.is-owned: MenuItem {
                                 text: @tr("Delete playlist...");
                                 danger: true;
-                                icon-commands: Icons.window-close;
+                                icon-commands: Icons.cancel;
+                                icon-viewbox: 640;
                                 clicked => {
                                     more-popup.close();
                                     root.delete-playlist();
@@ -292,6 +299,7 @@ export component PlaylistPage inherits PageSurface {
                 ActionButton {
                     label: @tr("Try again");
                     icon-commands: Icons.repeat;
+                    icon-viewbox: 640;
                     clicked => { root.retry(); }
                 }
             }

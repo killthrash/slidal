@@ -19,6 +19,7 @@ export component QueuePanel inherits Rectangle {
     trigger := IconButton {
         compact: true;
         icon-commands: Icons.queue;
+        icon-viewbox: 640;
         label: @tr("Show queue");
         is-active: panel.is-open;
         clicked => { panel.show(); }

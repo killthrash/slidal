@@ -5,6 +5,7 @@ import { Clickable } from "../primitives/clickable.slint";
 export component SongHeaderCell inherits Clickable {
     in property <string> text: "";
     in property <string> icon-commands: "";
+    in property <int> icon-viewbox: 16;
     in property <bool> sortable: false;
     in property <bool> active: false;
     in property <bool> ascending: true;
@@ -45,8 +46,8 @@ export component SongHeaderCell inherits Clickable {
         if root.icon-commands != "" : Path {
             width: Theme.icon-sm;
             height: Theme.icon-sm;
-            viewbox-width: 16;
-            viewbox-height: 16;
+            viewbox-width: root.icon-viewbox;
+            viewbox-height: root.icon-viewbox;
             commands: root.icon-commands;
             fill: root.label-color;
         }

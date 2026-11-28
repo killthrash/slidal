@@ -37,6 +37,7 @@ export component ArtistPage inherits PageSurface {
             cover: ArtistView.portrait;
             round: true;
             icon: Icons.account;
+            icon-viewbox: 640;
             title: ArtistView.name;
 
             if ArtistView.fan-count-text != "": Text {
@@ -77,6 +78,7 @@ export component ArtistPage inherits PageSurface {
             ActionButton {
                 label: @tr("Play");
                 icon-commands: Icons.play;
+                icon-viewbox: 640;
                 primary: true;
                 icon-only: root.compact-mode;
                 is-disabled: ArtistView.top-tracks.length == 0;
@@ -86,6 +88,7 @@ export component ArtistPage inherits PageSurface {
             artist-shuffle := ActionButton {
                 label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
+                icon-viewbox: 640;
                 icon-only: root.compact-mode;
                 is-disabled: ArtistView.top-tracks.length == 0;
                 clicked => { root.shuffle-artist(); }
@@ -103,6 +106,7 @@ export component ArtistPage inherits PageSurface {
             ActionButton {
                 label: ArtistView.is-following ? @tr("Following") : @tr("Follow");
                 icon-commands: Icons.account;
+                icon-viewbox: 640;
                 icon-only: root.compact-mode;
                 is-active: ArtistView.is-following;
                 clicked => {

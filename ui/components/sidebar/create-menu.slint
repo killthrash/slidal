@@ -70,6 +70,7 @@ export component CreateMenu inherits PopupPanel {
             MenuItem {
                 text: @tr("New folder");
                 icon-commands: Icons.folder;
+                icon-viewbox: 640;
                 clicked => {
                     root.dismiss();
                     root.folder-requested();

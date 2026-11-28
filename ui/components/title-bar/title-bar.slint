@@ -1,5 +1,5 @@
 import { Theme } from "../../theme.slint";
-import { Icons } from "../../icons.slint";
+import { Icons, WindowControlIcons } from "../../icons.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { TitleBarButton } from "title-bar-button.slint";
 import { AccountButton } from "account-button.slint";
@@ -76,18 +76,18 @@ export component TitleBar inherits Rectangle {
             }
             TitleBarButton {
                 label: @tr("Minimize");
-                icon-commands: Icons.window-minimize;
+                icon-commands: WindowControlIcons.minimize;
                 clicked => { root.minimize(); }
             }
             TitleBarButton {
                 label: root.maximized ? @tr("Restore") : @tr("Maximize");
-                icon-commands: root.maximized ? Icons.window-restore : Icons.window-maximize;
+                icon-commands: root.maximized ? WindowControlIcons.restore : WindowControlIcons.maximize;
                 clicked => { root.maximize-toggled(); }
             }
             TitleBarButton {
                 label: @tr("Close");
                 hover-background: Theme.title-bar-close-hover;
-                icon-commands: Icons.window-close;
+                icon-commands: WindowControlIcons.close;
                 clicked => { root.close(); }
             }
         }

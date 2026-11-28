@@ -110,6 +110,7 @@ export component VideoPage inherits PageSurface {
                     compact: true;
                     flat: true;
                     icon-commands: Icons.chevron-left;
+                    icon-viewbox: 640;
                     label: @tr("Back");
                     pointer-event(event) => { root.poke(); }
                     clicked => { Navigation.back(); }

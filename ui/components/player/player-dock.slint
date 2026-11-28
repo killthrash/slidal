@@ -61,6 +61,7 @@ export component PlayerDock inherits Rectangle {
             shuffle-button := IconButton {
                 compact: true;
                 icon-commands: Icons.shuffle;
+                icon-viewbox: 640;
                 label: Player.is-shuffled ? @tr("Disable shuffle") : @tr("Enable shuffle");
                 is-active: Player.is-shuffled;
                 clicked => { Player.toggle-shuffle(); }
@@ -69,6 +70,7 @@ export component PlayerDock inherits Rectangle {
             previous-button := IconButton {
                 compact: true;
                 icon-commands: Icons.previous;
+                icon-viewbox: 640;
                 label: @tr("Previous track");
                 clicked => { Player.previous(); }
             }
@@ -76,6 +78,7 @@ export component PlayerDock inherits Rectangle {
             play-button := IconButton {
                 compact: true;
                 icon-commands: Player.is-playing ? Icons.pause : Icons.play;
+                icon-viewbox: 640;
                 label: Player.is-playing ? @tr("Pause") : @tr("Play");
                 prominent: true;
                 clicked => { Player.toggle-play(); }
@@ -84,6 +87,7 @@ export component PlayerDock inherits Rectangle {
             next-button := IconButton {
                 compact: true;
                 icon-commands: Icons.next;
+                icon-viewbox: 640;
                 label: @tr("Next track");
                 clicked => { Player.next(); }
             }
@@ -91,6 +95,7 @@ export component PlayerDock inherits Rectangle {
             repeat-button := IconButton {
                 compact: true;
                 icon-commands: Icons.repeat;
+                icon-viewbox: 640;
                 label: Player.repeat-mode == RepeatMode.off ? @tr("Repeat off") : (Player.repeat-mode == RepeatMode.all ? @tr("Repeat all") : @tr("Repeat one track"));
                 is-active: Player.repeat-mode != RepeatMode.off;
                 badge-text: Player.repeat-mode == RepeatMode.one ? "1" : "";
@@ -160,6 +165,7 @@ export component PlayerDock inherits Rectangle {
                     if Player.has-track: favorite-button := IconButton {
                         compact: true;
                         icon-commands: Player.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                        icon-viewbox: 640;
                         label: Player.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                         is-active: Player.is-favorite;
                         clicked => {
@@ -203,6 +209,7 @@ export component PlayerDock inherits Rectangle {
             if !Player.is-video: lyrics-button := IconButton {
                 compact: true;
                 icon-commands: Icons.lyrics;
+                icon-viewbox: 640;
                 label: Lyrics.visible ? @tr("Hide lyrics") : @tr("Show lyrics");
                 is-active: Lyrics.visible;
                 clicked => { root.lyrics-toggled(); }
@@ -211,6 +218,7 @@ export component PlayerDock inherits Rectangle {
             share-button := IconButton {
                 compact: true;
                 icon-commands: Icons.share;
+                icon-viewbox: 640;
                 label: @tr("Copy link to track");
                 clicked => {
                     if (Player.has-track) {
@@ -231,6 +239,7 @@ export component PlayerDock inherits Rectangle {
             mute-button := IconButton {
                 compact: true;
                 icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
+                icon-viewbox: 640;
                 label: root.show-volume-slider
                     ? (Player.is-muted ? @tr("Unmute") : @tr("Mute"))
                     : @tr("Show volume controls");

@@ -18,6 +18,7 @@ export component VolumePopupView inherits PopupPanel {
         mute-toggle := IconButton {
             compact: true;
             icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
+            icon-viewbox: 640;
             label: Player.is-muted ? @tr("Unmute") : @tr("Mute");
             is-active: Player.is-muted;
             clicked => { Player.toggle-mute(); }

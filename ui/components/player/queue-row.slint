@@ -72,7 +72,8 @@ export component QueueRow inherits Rectangle {
                         IconButton {
                             compact: true;
                             flat: true;
-                            icon-commands: Icons.window-close;
+                            icon-commands: Icons.cancel;
+                            icon-viewbox: 640;
                             label: root.is-history ? @tr("Remove from history") : @tr("Remove from queue");
                             idle-color: Theme.text-tertiary;
                             clicked => {
@@ -88,6 +89,7 @@ export component QueueRow inherits Rectangle {
                             compact: true;
                             flat: true;
                             icon-commands: Icons.more-horizontal;
+                            icon-viewbox: 640;
                             label: @tr("Track actions");
                             idle-color: Theme.text-tertiary;
                             clicked => {

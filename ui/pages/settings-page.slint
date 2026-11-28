@@ -73,7 +73,7 @@ export component SettingsPage inherits PageSurface {
                 SettingsComboBox {
                     title: @tr("App language");
                     description: @tr("Sets the language for Slidal and supported TIDAL content");
-                    icon: Icons.settings;
+                    icon: Icons.language;
                     icon-viewbox: 640;
                     model: SettingsView.language-options;
                     current-index <=> SettingsView.language-index;
@@ -95,7 +95,7 @@ export component SettingsPage inherits PageSurface {
                 SettingsToggle {
                     title: @tr("Hardware acceleration");
                     description: @tr("Use GPU rendering (restart required)");
-                    icon: Icons.settings;
+                    icon: Icons.hardware-acceleration;
                     icon-viewbox: 640;
                     checked: SettingsView.hardware-acceleration;
                     toggled(enabled) => { SettingsView.hardware-acceleration-changed(enabled); }
@@ -172,14 +172,14 @@ export component SettingsPage inherits PageSurface {
                             label: @tr("Normalization off"),
                             description: @tr("Play tracks at their original loudness"),
                             icon: Icons.volume-muted,
-                            icon-viewbox: 16
+                            icon-viewbox: 640
                         },
                         {
                             mode: NormalizationMode.track,
                             label: @tr("Normalize per track"),
                             description: @tr("Adjust each track to the target loudness"),
                             icon: Icons.music-note,
-                            icon-viewbox: 16
+                            icon-viewbox: 640
                         },
                         {
                             mode: NormalizationMode.album,
@@ -208,6 +208,7 @@ export component SettingsPage inherits PageSurface {
                     title: @tr("Target loudness");
                     description: @tr("Recommended: -16 LUFS");
                     icon: Icons.volume;
+                    icon-viewbox: 640;
                     value: (SettingsView.normalization-target + 24) / 14;
                     value-text: @tr("{} LUFS", Math.round(SettingsView.normalization-target));
                     changed(value) => {
@@ -339,6 +340,7 @@ export component SettingsPage inherits PageSurface {
                     title: @tr("Clear cover cache");
                     description: @tr("Free up space used by downloaded covers");
                     icon: Icons.trash;
+                    icon-viewbox: 640;
                     chosen => {
                         ConfirmDialog.action = ConfirmAction.clear-cover-cache;
                         ConfirmDialog.title = @tr("Clear cover cache");
@@ -353,6 +355,7 @@ export component SettingsPage inherits PageSurface {
                     title: @tr("TIDAL Privacy Notice");
                     description: @tr("Opens in your browser");
                     icon: Icons.lock-closed;
+                    icon-viewbox: 640;
                     chosen => {
                         if (!Platform.open-url("https://tidal.com/privacy")) {
                             Notifier.show(@tr("Could not open the TIDAL Privacy Notice"));
@@ -364,6 +367,7 @@ export component SettingsPage inherits PageSurface {
                     title: @tr("TIDAL Terms & Conditions");
                     description: @tr("Opens in your browser");
                     icon: Icons.lyrics;
+                    icon-viewbox: 640;
                     chosen => {
                         if (!Platform.open-url("https://tidal.com/terms")) {
                             Notifier.show(@tr("Could not open the TIDAL Terms & Conditions"));

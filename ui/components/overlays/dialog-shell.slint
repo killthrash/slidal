@@ -121,7 +121,8 @@ export component DialogShell inherits Rectangle {
                         }
 
                         if root.panel-closable : IconButton {
-                            icon-commands: Icons.window-close;
+                            icon-commands: Icons.cancel;
+                            icon-viewbox: 640;
                             label: @tr("Close");
                             flat: true;
                             is-disabled: root.busy;

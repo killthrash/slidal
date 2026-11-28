@@ -93,6 +93,7 @@ export component RadioPage inherits PageSurface {
             ActionButton {
                 label: @tr("Play");
                 icon-commands: Icons.play;
+                icon-viewbox: 640;
                 primary: true;
                 icon-only: root.compact-mode;
                 is-disabled: RadioView.songs.length == 0;
@@ -104,6 +105,7 @@ export component RadioPage inherits PageSurface {
             ActionButton {
                 label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
+                icon-viewbox: 640;
                 icon-only: root.compact-mode;
                 is-disabled: RadioView.songs.length == 0;
                 clicked => {
@@ -118,6 +120,7 @@ export component RadioPage inherits PageSurface {
             if RadioView.mix-id != "": ActionButton {
                 icon-only: true;
                 icon-commands: RadioView.is-favorite ? Icons.heart-filled : Icons.heart-outline;
+                icon-viewbox: 640;
                 label: RadioView.is-favorite ? @tr("Remove from favorites") : @tr("Add to favorites");
                 is-active: RadioView.is-favorite;
                 clicked => {
@@ -137,6 +140,7 @@ export component RadioPage inherits PageSurface {
                 more-menu := ActionButton {
                     icon-only: true;
                     icon-commands: Icons.more-horizontal;
+                    icon-viewbox: 640;
                     label: @tr("More actions");
                     is-disabled: !RadioView.complete;
                     is-active: more-popup.is-open;
@@ -161,6 +165,7 @@ export component RadioPage inherits PageSurface {
                             MenuItem {
                                 text: @tr("Add to playlist...");
                                 icon-commands: Icons.plus;
+                                icon-viewbox: 640;
                                 clicked => {
                                     more-popup.close();
                                     PlaylistPicker.radio-copy-opened();
@@ -193,6 +198,7 @@ export component RadioPage inherits PageSurface {
                 ActionButton {
                     label: @tr("Try again");
                     icon-commands: Icons.repeat;
+                    icon-viewbox: 640;
                     clicked => { root.retry(); }
                 }
             }

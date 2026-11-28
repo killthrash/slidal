@@ -32,6 +32,7 @@ export component CopyLinkButton inherits ActionButton {
 
     icon-only: true;
     icon-commands: root.copied ? Icons.check : Icons.share;
+    icon-viewbox: 640;
     label: root.copied ? @tr("Link copied") : root.copy-label;
     is-active: root.copied;
     is-disabled: root.share-url == "";

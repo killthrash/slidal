@@ -309,6 +309,7 @@ export component EqualizerEditor inherits PopupPanel {
                                     compact: true;
                                     label: @tr("Previous band");
                                     icon-commands: Icons.chevron-left;
+                                    icon-viewbox: 640;
                                     is-disabled: root.selected == 0;
                                     clicked => { root.select-band(root.selected - 1); }
                                 }
@@ -324,6 +325,7 @@ export component EqualizerEditor inherits PopupPanel {
                                     compact: true;
                                     label: @tr("Next band");
                                     icon-commands: Icons.chevron-right;
+                                    icon-viewbox: 640;
                                     is-disabled: root.selected + 1 >= EqualizerView.bands.length;
                                     clicked => { root.select-band(root.selected + 1); }
                                 }
@@ -404,7 +406,8 @@ export component EqualizerEditor inherits PopupPanel {
                             IconButton {
                                 compact: true;
                                 label: @tr("Hide controls");
-                                icon-commands: Icons.window-close;
+                                icon-commands: Icons.cancel;
+                                icon-viewbox: 640;
                                 clicked => { root.editor-open = false; }
                             }
 
@@ -422,6 +425,7 @@ export component EqualizerEditor inherits PopupPanel {
                                 compact: true;
                                 label: @tr("Remove band");
                                 icon-commands: Icons.trash;
+                                icon-viewbox: 640;
                                 clicked => { root.delete-selected(); }
                             }
                         }
@@ -468,6 +472,7 @@ export component EqualizerEditor inherits PopupPanel {
                             compact: true;
                             label: @tr("Add band");
                             icon-commands: Icons.plus;
+                            icon-viewbox: 640;
                             is-disabled: EqualizerView.bands.length >= 24;
                             clicked => { root.add-band(1000, 0); }
                         }

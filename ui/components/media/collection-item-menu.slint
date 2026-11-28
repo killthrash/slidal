@@ -37,6 +37,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Play");
                     icon-commands: Icons.play;
+                    icon-viewbox: 640;
                     clicked => {
                         root.play(root.target.id, root.target.title, false);
                     }
@@ -45,6 +46,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Shuffle");
                     icon-commands: Icons.shuffle;
+                    icon-viewbox: 640;
                     clicked => {
                         root.play(root.target.id, root.target.title, true);
                     }
@@ -53,6 +55,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Add to queue");
                     icon-commands: Icons.queue;
+                    icon-viewbox: 640;
                     clicked => {
                         root.queue(root.target.id, root.target.title);
                     }
@@ -61,6 +64,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Copy link");
                     icon-commands: Icons.share;
+                    icon-viewbox: 640;
                     clicked => {
                         let item = root.target;
                         root.close();
@@ -71,6 +75,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Add to playlist...");
                     icon-commands: Icons.plus;
+                    icon-viewbox: 640;
                     clicked => {
                         let item = root.target;
                         root.close();
@@ -81,6 +86,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Move to folder...");
                     icon-commands: Icons.folder;
+                    icon-viewbox: 640;
                     clicked => {
                         let item = root.target;
                         let folder-id = root.parent-folder-id;
@@ -92,6 +98,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 if root.owns-playlist : MenuItem {
                     text: @tr("Edit...");
                     icon-commands: Icons.edit;
+                    icon-viewbox: 640;
                     clicked => {
                         root.edit-playlist(root.target.id);
                     }
@@ -100,6 +107,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 if root.owns-playlist : MenuItem {
                     text: @tr("Delete");
                     icon-commands: Icons.cancel;
+                    icon-viewbox: 640;
                     danger: true;
                     clicked => {
                         let item = root.target;
@@ -115,6 +123,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Rename...");
                     icon-commands: Icons.edit;
+                    icon-viewbox: 640;
                     clicked => {
                         let item = root.target;
                         root.close();
@@ -125,6 +134,7 @@ export component CollectionItemMenu inherits PopupWindow {
                 MenuItem {
                     text: @tr("Delete");
                     icon-commands: Icons.cancel;
+                    icon-viewbox: 640;
                     danger: true;
                     clicked => {
                         root.delete-folder(root.target.id);

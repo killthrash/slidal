@@ -130,6 +130,7 @@ export component LibraryMenu inherits PopupPanel {
             tracks-item := MenuItem {
                 text: @tr("Tracks");
                 icon-commands: Icons.music-note;
+                icon-viewbox: 640;
                 clicked => {
                     root.dismiss();
                     root.selected(LibrarySection.tracks);
@@ -139,6 +140,7 @@ export component LibraryMenu inherits PopupPanel {
             profiles-item := MenuItem {
                 text: @tr("Profiles");
                 icon-commands: Icons.account;
+                icon-viewbox: 640;
                 clicked => {
                     root.dismiss();
                     root.selected(LibrarySection.profiles);

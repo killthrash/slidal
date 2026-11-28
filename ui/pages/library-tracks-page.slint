@@ -59,6 +59,7 @@ export component LibraryTracksPage inherits PageSurface {
             ActionButton {
                 label: @tr("Play");
                 icon-commands: Icons.play;
+                icon-viewbox: 640;
                 primary: true;
                 is-disabled: LibraryTracksView.songs.length == 0;
                 clicked => { Player.play-context(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: @tr("Tracks") }); }
@@ -67,6 +68,7 @@ export component LibraryTracksPage inherits PageSurface {
             ActionButton {
                 label: @tr("Shuffle");
                 icon-commands: Icons.shuffle;
+                icon-viewbox: 640;
                 is-disabled: LibraryTracksView.songs.length == 0;
                 clicked => { Player.play-context-shuffled(LibraryTracksView.songs, 0, { kind: PlaybackContext.favorites, id: "", title: @tr("Tracks") }); }
             }

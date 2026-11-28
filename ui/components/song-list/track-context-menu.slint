@@ -37,6 +37,7 @@ export component TrackContextMenu inherits PopupWindow {
             play-next-item := MenuItem {
                 text: @tr("Play next");
                 icon-commands: Icons.play;
+                icon-viewbox: 640;
                 clicked => {
                     Player.play-next(root.song);
                     root.close();
@@ -46,6 +47,7 @@ export component TrackContextMenu inherits PopupWindow {
             MenuItem {
                 text: @tr("Add to queue");
                 icon-commands: Icons.queue;
+                icon-viewbox: 640;
                 clicked => {
                     Player.add-to-queue(root.song);
                     root.close();
@@ -65,6 +67,7 @@ export component TrackContextMenu inherits PopupWindow {
             add-to-playlist-item := MenuItem {
                 text: @tr("Add to playlist");
                 icon-commands: Icons.plus;
+                icon-viewbox: 640;
                 clicked => {
                     root.close();
                     PlaylistPicker.open(root.song.track.id, root.song.track.title, root.song.track.is-video);
@@ -74,6 +77,7 @@ export component TrackContextMenu inherits PopupWindow {
             MenuItem {
                 text: @tr("Copy link");
                 icon-commands: Icons.share;
+                icon-viewbox: 640;
                 clicked => {
                     Player.share-track(root.song.track.id, root.song.track.is-video);
                     root.close();
@@ -93,6 +97,7 @@ export component TrackContextMenu inherits PopupWindow {
             if root.song.track.artists.length > 0: MenuItem {
                 text: @tr("Go to artist");
                 icon-commands: Icons.account;
+                icon-viewbox: 640;
                 clicked => {
                     root.open-artist(root.song.track.artists[0]);
                     root.close();
@@ -112,7 +117,8 @@ export component TrackContextMenu inherits PopupWindow {
             if root.removable: MenuItem {
                 text: root.remove-label;
                 danger: true;
-                icon-commands: Icons.window-close;
+                icon-commands: Icons.cancel;
+                icon-viewbox: 640;
                 clicked => {
                     root.remove();
                     root.close();

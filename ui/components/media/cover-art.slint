@@ -23,7 +23,7 @@ export component CoverArt inherits Rectangle {
     in property <int> icon-viewbox: 0;
     private property <int> placeholder-viewbox:
         root.icon-viewbox != 0 ? root.icon-viewbox
-        : root.icon == "" && (root.kind == MediaKind.album || root.kind == MediaKind.playlist) ? 640 : 16;
+        : root.icon != "" ? 16 : 640;
 
     border-width: root.bordered ? 1px : 0px;
     border-color: root.highlighted ? Theme.border : Theme.border-subtle;

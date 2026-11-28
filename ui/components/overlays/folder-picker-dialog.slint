@@ -53,6 +53,7 @@ export component FolderPickerDialog inherits DialogShell {
         if FolderPicker.can-remove : MenuItem {
             text: @tr("Remove from folder");
             icon-commands: Icons.cancel;
+            icon-viewbox: 640;
             danger: true;
             clicked => { root.remove(); }
         }
