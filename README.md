@@ -84,6 +84,10 @@ Not available, and currently not planned. Slint loses track of keyboard focus on
 
 Slidal has no built-in Discord status, and we plan to keep it that way. [Music Presence](https://github.com/ungive/discord-music-presence) shows what you play on Discord and works with Slidal out of the box. It supports Windows, macOS, and Linux. Install it once and any player you use gets a presence, not just this one.
 
+## Last.fm
+
+If you link your Last.fm account, Slidal uses the TIDAL desktop app's Last.fm API credentials to report what you're playing and submit scrobbles. Last.fm will show the connection as TIDAL when you authorize it.
+
 ## License
 
 Slidal is licensed under [GPL-3.0-or-later](LICENSES/GPL-3.0-or-later.txt). GPL is required by the Slint toolkit this project builds against.
