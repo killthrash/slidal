@@ -36,11 +36,13 @@ class AudioEngine
 
     explicit AudioEngine(Dispatcher dispatch);
     ~AudioEngine();
+    void shutdown();
 
     [[nodiscard]] bool ready() const { return init_ok_.load(std::memory_order_relaxed); }
     [[nodiscard]] std::string device_error();
 
-    void load(std::unique_ptr<AudioDecoder> decoder, bool play, float gain_db = 0.0f);
+    void load(std::unique_ptr<AudioDecoder> decoder, bool play, float gain_db = 0.0f,
+              std::function<void(std::uint64_t)> on_started = {});
     void load_next(std::unique_ptr<AudioDecoder> decoder, float gain_db = 0.0f);
     void abandon_next();
     void play();
@@ -64,14 +66,18 @@ class AudioEngine
     void invalidate_device();
 
     [[nodiscard]] std::uint64_t position_ms() const;
+    [[nodiscard]] std::uint64_t rendered_ns() const
+    {
+        return rendered_ns_.load(std::memory_order_relaxed);
+    }
     [[nodiscard]] std::uint64_t duration_ms() const
     {
         return duration_ms_.load(std::memory_order_relaxed);
     }
     [[nodiscard]] State state() const { return state_.load(std::memory_order_relaxed); }
 
-    void set_on_finished(std::function<void()> on_finished);
-    void set_on_advanced(std::function<void()> on_advanced);
+    void set_on_finished(std::function<void(std::uint64_t)> on_finished);
+    void set_on_advanced(std::function<void(std::uint64_t)> on_advanced);
     void set_on_error(std::function<void(Error)> on_error);
 
   private:
@@ -91,6 +97,7 @@ class AudioEngine
         float gain_db{0};
         std::shared_ptr<std::promise<void>> done;
         bool already_open{false};
+        std::function<void(std::uint64_t)> on_started;
     };
 
     static void render_trampoline(ma_device *device, void *output, const void *input,
@@ -117,8 +124,9 @@ class AudioEngine
     void drain_retired();
 
     Dispatcher dispatch_;
-    std::function<void()> on_finished_;
-    std::function<void()> on_advanced_;
+    std::function<void(std::uint64_t)> on_finished_;
+    std::function<void(std::uint64_t)> on_advanced_;
+    std::atomic<std::uint64_t> rendered_ns_{0};
     std::function<void(Error)> on_error_;
 
     ma_device device_;
@@ -166,7 +174,11 @@ class AudioEngine
     std::vector<std::unique_ptr<AudioDecoder>> retired_;
 
     std::atomic<bool> splicing_{false};
+    static constexpr auto no_boundary = std::uint64_t(-1);
     std::uint64_t pending_boundary_{0};
+    std::atomic<std::uint64_t> splice_boundary_frame_{no_boundary};
+    std::atomic<std::uint64_t> splice_boundary_ns_{no_boundary};
+    std::atomic<std::uint64_t> render_sequence_{0};
     std::atomic<std::uint64_t> active_start_{0};
 
     std::uint64_t decoder_rate_{0};

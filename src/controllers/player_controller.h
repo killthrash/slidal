@@ -7,6 +7,7 @@
 #include "core/audio/audio_engine.h"
 #include "core/audio/default_device_monitor.h"
 #include "core/dispatch.h"
+#include "core/last_fm/playback_reporter.h"
 #include "core/media/media_controls.h"
 #include "core/power/power_monitor.h"
 #include "core/settings/settings_store.h"
@@ -38,6 +39,9 @@ class PlayerController
                      slint::ComponentHandle<AppWindow> window);
 
     void play_track(const tidal::Track &track);
+    ~PlayerController();
+    bool disconnect_last_fm();
+
     void play_songs(std::shared_ptr<slint::Model<Song>> songs, bool shuffled,
                     const PlayContext &context);
     void play_video_solo(std::string video_id);
@@ -108,8 +112,9 @@ class PlayerController
     void push_media_metadata(std::vector<std::byte> thumbnail);
     void push_media_position();
     void update_media_status();
-    void on_finished();
-    void on_advanced();
+    void on_finished(std::uint64_t output_ns);
+    void on_advanced(std::uint64_t output_ns);
+    void begin_last_fm_track(const Track &track, std::uint64_t output_ns);
     void tick();
     void fetch_video_info(const std::string &video_id, std::uint64_t generation, bool autoplay);
     void on_video_manifest(const std::string &video_id, std::string body, std::uint64_t generation);
@@ -125,6 +130,7 @@ class PlayerController
     CoverLoader &covers_;
     SettingsStore &settings_;
     slint::ComponentHandle<AppWindow> window_;
+    last_fm::PlaybackReporter last_fm_;
     audio::AudioEngine engine_;
     EqualizerController equalizer_;
     video::VideoEngine video_engine_;

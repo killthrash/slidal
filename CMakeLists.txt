@@ -26,6 +26,10 @@ add_executable(slidal WIN32
     src/main.cpp
     src/controllers/app-window-controller.cpp
     src/core/tidal/auth.cpp
+    src/core/last_fm/auth.cpp
+    src/core/last_fm/playback_reporter.cpp
+    src/core/last_fm/reporting.cpp
+    src/core/last_fm/request.cpp
     src/core/tidal/token_store.cpp
     src/core/tidal/url_policy.cpp
     src/core/tidal/json_api.cpp

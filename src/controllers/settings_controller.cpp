@@ -2,15 +2,14 @@
 
 #include "controllers/player_controller.h"
 #include "core/autostart.h"
+#include "core/last_fm/auth.h"
 #include "core/settings/languages.h"
 #include "core/tidal/client.h"
 
 #include <algorithm>
 #include <format>
 #include <memory>
-#ifdef __linux__
 #include <thread>
-#endif
 #include <utility>
 #include <vector>
 
@@ -162,6 +161,18 @@ SettingsController::SettingsController(SettingsStore &settings, PlayerController
     : settings_(settings), player_(player), client_(client), window_(std::move(window))
 {
     const auto &view = window_->global<SettingsView>();
+    auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
+    std::thread([weak] {
+        const auto state = last_fm::playback_session().empty() ? LastFmLinkState::Idle : LastFmLinkState::Linked;
+        slint::invoke_from_event_loop([weak, state] {
+            if (auto window = weak.lock()) {
+                const auto &view = (*window)->global<SettingsView>();
+                if (view.get_last_fm_state() == LastFmLinkState::Working)
+                    view.set_last_fm_state(state);
+            }
+        });
+    }).detach();
+
     view.set_show_track_analysis(settings_.get().show_track_analysis);
     view.set_alphanumeric_keys(settings_.get().alphanumeric_keys);
     view.on_show_track_analysis_changed([this](bool enabled) {

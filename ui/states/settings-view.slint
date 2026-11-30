@@ -1,6 +1,14 @@
 import { StreamingQuality, VideoQuality, NormalizationMode } from "../enums/index.slint";
 
+export enum LastFmLinkState {
+    idle, working, linking, linked, browser-failed, expired, failed, storage-failed, unlink-failed
+}
+
 export global SettingsView {
+    in property <LastFmLinkState> last-fm-state: working;
+    callback link-last-fm();
+    callback unlink-last-fm();
+
     in property <bool> show-track-analysis;
     in property <bool> alphanumeric-keys;
     callback show-track-analysis-changed(bool);

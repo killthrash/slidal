@@ -338,7 +338,19 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
                                    SettingsStore &settings,
                                    slint::ComponentHandle<AppWindow> window)
     : client_(client), favorites_(favorites), covers_(covers), settings_(settings),
-      window_(std::move(window)), engine_(std::move(dispatch)),
+      window_(std::move(window)),
+      last_fm_([weak = slint::ComponentWeakHandle<AppWindow>(window_)] {
+          slint::invoke_from_event_loop([weak] {
+              if (auto window = weak.lock()) {
+                  const auto &view = (*window)->global<SettingsView>();
+                  const auto state = view.get_last_fm_state();
+                  if (state == LastFmLinkState::Linked || state == LastFmLinkState::UnlinkFailed ||
+                      state == LastFmLinkState::Working)
+                      view.set_last_fm_state(LastFmLinkState::Expired);
+              }
+          });
+      }),
+      engine_(std::move(dispatch)),
       equalizer_(window_->global<EqualizerView>(), engine_, settings_)
 {
     volume_ = settings_.get().volume;
@@ -460,13 +472,24 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         });
 
     engine_.set_volume(perceptual_volume(volume_));
-    engine_.set_on_finished([this] { on_finished(); });
-    engine_.set_on_advanced([this] { on_advanced(); });
+    engine_.set_on_finished([this](std::uint64_t output_ns) { on_finished(output_ns); });
+    engine_.set_on_advanced([this](std::uint64_t output_ns) { on_advanced(output_ns); });
     engine_.set_on_error(
         [this](audio::AudioEngine::Error error) { on_engine_error(error); });
 
     progress_timer_.start(slint::TimerMode::Repeated, std::chrono::milliseconds(250),
                           [this] { tick(); });
+}
+
+PlayerController::~PlayerController()
+{
+    engine_.shutdown();
+    last_fm_.end(engine_.rendered_ns());
+}
+
+bool PlayerController::disconnect_last_fm()
+{
+    return last_fm_.disconnect();
 }
 
 void PlayerController::play_songs(std::shared_ptr<slint::Model<Song>> songs, bool shuffled,
@@ -1084,7 +1107,12 @@ void PlayerController::on_playback_info(std::string body, int track_id,
     }
     engine_.resume();
     engine_.load(std::move(decoder), true,
-                 normalization_gain_db(loudness, settings_.get().normalization_target));
+                 normalization_gain_db(loudness, settings_.get().normalization_target),
+                 [this, generation, track = current_track()](std::uint64_t output_ns) {
+                     last_fm_.end(output_ns);
+                     if (generation == generation_ && !video_active_ && !media_stopped_)
+                         begin_last_fm_track(track, output_ns);
+                 });
 }
 
 void PlayerController::fallback_or_stop(int track_id, tidal::StreamingQuality quality,
@@ -1154,6 +1182,7 @@ void PlayerController::handle_playback_failure(slint::SharedString reason, bool 
 
     const auto message = window_->global<UiMessages>().invoke_track_playback_failed(slint::SharedString{title_line(current_track())}, reason);
     if (!advance) {
+        last_fm_.end(engine_.rendered_ns());
         engine_.stop();
         auto &player = window_->global<Player>();
         player.set_is_playing(false);
@@ -1293,6 +1322,7 @@ void PlayerController::ensure_media_controls()
             media_stopped_ = true;
             if (video_active_)
                 end_video({});
+            last_fm_.end(engine_.rendered_ns());
             engine_.stop();
             media_status_ = media::PlaybackStatus::stopped;
             media_controls_->set_status(*media_status_);
@@ -1374,11 +1404,13 @@ void PlayerController::update_media_status()
     push_media_position();
 }
 
-void PlayerController::on_finished()
+void PlayerController::on_finished(std::uint64_t output_ns)
 {
-    if (video_active_)
+    last_fm_.end(output_ns);
+    if (video_active_ || media_stopped_ || playing_generation_ != generation_)
         return;
     if (repeat_mode_ == RepeatMode::One) {
+        begin_last_fm_track(current_track(), output_ns);
         engine_.seek_ms(0);
         engine_.play();
         if (media_controls_)
@@ -1397,13 +1429,11 @@ void PlayerController::on_finished()
     begin_track_from_queue_front();
 }
 
-void PlayerController::on_advanced()
+void PlayerController::on_advanced(std::uint64_t output_ns)
 {
-    if (video_active_)
+    last_fm_.end(output_ns);
+    if (video_active_ || media_stopped_ || !prefetched_index_ || queue_.empty())
         return;
-    if (!prefetched_index_ || queue_.empty())
-        return;
-
     ++generation_;
     playing_generation_ = generation_;
     prefetched_index_.reset();
@@ -1420,8 +1450,23 @@ void PlayerController::on_advanced()
         push_history(current_track());
     const auto quality_label = std::exchange(pending_quality_label_, {});
     apply_track(track, generation_);
+    begin_last_fm_track(track, output_ns);
     window_->global<Player>().set_quality_label(slint::SharedString{quality_label});
     sync_history_model();
+}
+
+void PlayerController::begin_last_fm_track(const Track &track, std::uint64_t output_ns)
+{
+    const auto state = window_->global<SettingsView>().get_last_fm_state();
+    if ((state != LastFmLinkState::Linked && state != LastFmLinkState::UnlinkFailed) || !track.artists)
+        return;
+
+    const auto artist = track.artists->row_data(0);
+    if (!artist || artist->name.empty() || track.title.empty())
+        return;
+
+    last_fm_.begin({std::string{artist->name}, title_line(track), std::string{track.album},
+                    track.duration, track.track_number}, output_ns);
 }
 
 std::optional<std::size_t> PlayerController::next_index() const
@@ -1464,6 +1509,7 @@ void PlayerController::tick()
     }
     if (engine_.state() == audio::AudioEngine::State::playing && generation_ == playing_generation_)
         consecutive_failures_ = 0;
+    last_fm_.sample(engine_.rendered_ns());
     const std::uint64_t duration = engine_.duration_ms();
     const std::uint64_t position = engine_.position_ms();
     player.set_progress(duration > 0
@@ -1580,6 +1626,7 @@ void PlayerController::play_video_solo(std::string video_id)
 
 void PlayerController::play_video(std::string video_id, const Track &track)
 {
+    last_fm_.end(engine_.rendered_ns());
     media_stopped_ = false;
     const std::uint64_t generation = ++generation_;
     playing_generation_ = generation_;
@@ -1904,6 +1951,7 @@ void PlayerController::finish_video()
 
 void PlayerController::sign_out_reset()
 {
+    last_fm_.end(engine_.rendered_ns());
     media_stopped_ = false;
     ++generation_;
     engine_.stop();

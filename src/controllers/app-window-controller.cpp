@@ -5,6 +5,8 @@
 #include "controllers/song_rows.h"
 #include "controllers/ui_dispatch.h"
 #include "core/clipboard.h"
+#include "core/last_fm/auth.h"
+#include "core/last_fm/config.h"
 #include "core/settings/languages.h"
 #include "core/tidal/auth.h"
 #include "core/tidal/config.h"
@@ -81,50 +83,56 @@ class LoginService
         return service;
     }
 
-    void open(std::string url, std::shared_ptr<tidal::Session> session,
-              std::string title, std::function<void(bool, std::string)> done)
+    void open(std::string url, std::string_view redirect_url,
+              std::string title, std::function<void(std::string, std::string)> done)
     {
         if (!start()) {
-            done(false, start_error_);
+            done({}, start_error_);
             return;
         }
 
         app_->post(
-            [this, url = std::move(url), session = std::move(session),
+            [this, url = std::move(url), redirect_url = std::string{redirect_url},
              title = std::move(title), done = std::move(done)] {
+                if (window_) {
+                    done({}, "Another sign-in window is open");
+                    return;
+                }
                 auto window = saucer::window::create(app_);
                 if (!window) {
-                    done(false, {});
+                    done({}, window.error().message());
                     return;
                 }
                 (*window)->set_title(title);
 
                 auto webview = saucer::smartview::create({.window = *window});
                 if (!webview) {
-                    done(false, webview.error().message());
+                    done({}, webview.error().message());
                     return;
                 }
+                auto completed = std::make_shared<bool>(false);
                 webview->on<saucer::webview::event::navigate>(
-                    [this, session, done](const saucer::navigation &navigation) -> saucer::policy {
-                        const std::string target = navigation.url().string();
-                        auto redirect = ada::parse<ada::url_aggregator>(tidal::config::redirect_uri);
+                    [this, redirect_url, done, completed](const saucer::navigation &navigation) -> saucer::policy {
+                        std::string target = navigation.url().string();
+                        auto redirect = ada::parse<ada::url_aggregator>(redirect_url);
                         auto parsed = ada::parse<ada::url_aggregator>(target);
-                        if (!redirect || !parsed || !tidal::same_origin_path(*redirect, *parsed))
+                        if (!redirect || !parsed || !tidal::same_origin_path(*redirect, *parsed) ||
+                            redirect->get_host() != parsed->get_host())
                             return saucer::policy::allow;
 
-                        if (auto code = tidal::extract_code(target))
-                            session->code = std::move(*code);
-
-                        done(!session->code.empty(), {});
-                        close();
+                        if (!std::exchange(*completed, true)) {
+                            close();
+                            done(std::move(target), {});
+                        }
                         return saucer::policy::block;
                     });
 
                 (*window)->on<saucer::window::event::closed>(
-                    [this, session, done] {
-                        if (session->code.empty())
-                            done(false, {});
-                        close();
+                    [this, completed, done] {
+                        if (!std::exchange(*completed, true)) {
+                            close();
+                            done({}, {});
+                        }
                     });
 
                 window_ = std::move(*window);
@@ -682,6 +690,14 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         uploads_.clear();
         activity_.clear();
     });
+    window_->global<SettingsView>().on_link_last_fm([this] { link_last_fm(); });
+    window_->global<SettingsView>().on_unlink_last_fm([this] {
+        const auto &view = window_->global<SettingsView>();
+        const auto state = view.get_last_fm_state();
+        if (state == LastFmLinkState::Linked || state == LastFmLinkState::UnlinkFailed)
+            view.set_last_fm_state(player_.disconnect_last_fm() ? LastFmLinkState::Idle
+                                                              : LastFmLinkState::UnlinkFailed);
+    });
 
     window_->global<SettingsView>().on_video_quality_changed(
         [this](VideoQuality quality) { settings_.set_video_quality(quality); });
@@ -786,13 +802,13 @@ void AppWindowController::sign_in()
     window_->set_login_busy(true);
 
     auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
-    LoginService::instance().open(std::move(url), session,
+    LoginService::instance().open(std::move(url), tidal::config::redirect_uri,
         std::string{window_->global<UiMessages>().invoke_login().data()},
-                                  [this, weak, session](bool succeeded, std::string error) {
+                                  [this, weak, session](std::string target, std::string error) {
                                       bool authenticated = false;
-                                      if (succeeded) {
+                                      if (auto code = tidal::extract_code(target)) {
                                           if (auto tokens = tidal::exchange_code(
-                                                  session->code, session->verifier, session->client_unique_key,
+                                                  *code, session->verifier, session->client_unique_key,
                                                   tidal::config::client_id, tidal::config::redirect_uri, tidal::config::scope)) {
                                               tokens_.store(*tokens);
                                               authenticated = true;
@@ -815,6 +831,61 @@ void AppWindowController::sign_in()
                                               }
                                           });
                                   });
+}
+
+void AppWindowController::link_last_fm()
+{
+    const auto &view = window_->global<SettingsView>();
+    const auto current = view.get_last_fm_state();
+    if (current == LastFmLinkState::Working || current == LastFmLinkState::Linking ||
+        current == LastFmLinkState::Linked || current == LastFmLinkState::UnlinkFailed)
+        return;
+
+    const auto state = tidal::generate_code_verifier();
+    if (state.empty() || !webview::runtime_version()) {
+        view.set_last_fm_state(LastFmLinkState::BrowserFailed);
+        return;
+    }
+
+    view.set_last_fm_state(LastFmLinkState::Linking);
+    auto weak = slint::ComponentWeakHandle<AppWindow>(window_);
+    auto publish = [weak](LastFmLinkState result) {
+        slint::invoke_from_event_loop([weak, result] {
+            if (auto window = weak.lock())
+                (*window)->global<SettingsView>().set_last_fm_state(result);
+        });
+    };
+    LoginService::instance().open(last_fm::authorization_url(state), last_fm::config::callback_url,
+        std::string{window_->global<UiMessages>().invoke_connect_last_fm().data()},
+        [state, publish](std::string target, std::string error) {
+            if (target.empty()) {
+                publish(error.empty() ? LastFmLinkState::Idle : LastFmLinkState::BrowserFailed);
+                return;
+            }
+
+            auto token = last_fm::callback_token(target, state);
+            if (token.empty()) {
+                publish(LastFmLinkState::Failed);
+                return;
+            }
+
+            std::thread([token = std::move(token), publish] {
+                switch (last_fm::link_account(token)) {
+                case last_fm::LinkResult::linked:
+                    publish(LastFmLinkState::Linked);
+                    break;
+                case last_fm::LinkResult::expired:
+                    publish(LastFmLinkState::Expired);
+                    break;
+                case last_fm::LinkResult::storage_failed:
+                    publish(LastFmLinkState::StorageFailed);
+                    break;
+                case last_fm::LinkResult::failed:
+                    publish(LastFmLinkState::Failed);
+                    break;
+                }
+            }).detach();
+        });
 }
 
 void AppWindowController::open_profile()

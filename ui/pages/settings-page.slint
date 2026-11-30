@@ -25,6 +25,7 @@ import {
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
+import { SettingsButton } from "../components/settings/settings-button.slint";
 import { SettingsAction } from "../components/settings/settings-action.slint";
 import { SettingsToggle } from "../components/settings/settings-toggle.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
@@ -172,6 +173,37 @@ export component SettingsPage inherits PageSurface {
                     font-size: Theme.small-size;
                     color: Theme.text-tertiary;
                     overflow: elide;
+                }
+            }
+
+            SettingsSection {
+                title: @tr("Integrations");
+
+                SettingsButton {
+                    private property <bool> is-linked: SettingsView.last-fm-state == linked
+                        || SettingsView.last-fm-state == unlink-failed;
+
+                    title: "Last.fm";
+                    description: SettingsView.last-fm-state == working ? @tr("Checking Last.fm...")
+                        : SettingsView.last-fm-state == linking ? @tr("Linking Last.fm...")
+                        : SettingsView.last-fm-state == unlink-failed ? @tr("Couldn't disconnect Last.fm. Try again.")
+                        : self.is-linked ? @tr("Connected to Last.fm")
+                        : SettingsView.last-fm-state == browser-failed ? @tr("Couldn't open the Last.fm sign-in window")
+                        : SettingsView.last-fm-state == expired ? @tr("Last.fm access expired. Reconnect to keep sharing what you play.")
+                        : SettingsView.last-fm-state == storage-failed ? @tr("Couldn't save your Last.fm sign-in. Try again.")
+                        : SettingsView.last-fm-state == failed ? @tr("Couldn't connect to Last.fm. Try again.")
+                        : @tr("Send the tracks you play to Last.fm");
+                    icon: self.is-linked ? Icons.unlink : Icons.link;
+                    icon-viewbox: 640;
+                    button-label: self.is-linked ? @tr("Disconnect") : @tr("Connect");
+                    is-disabled: SettingsView.last-fm-state == working || SettingsView.last-fm-state == linking;
+                    chosen => {
+                        if self.is-linked {
+                            SettingsView.unlink-last-fm();
+                        } else {
+                            SettingsView.link-last-fm();
+                        }
+                    }
                 }
             }
 

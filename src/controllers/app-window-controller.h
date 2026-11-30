@@ -76,6 +76,7 @@ class AppWindowController
     void save_window_geometry();
     void open_music();
     void sign_in();
+    void link_last_fm();
     void open_profile();
     void sign_out();
     void dismiss_search();

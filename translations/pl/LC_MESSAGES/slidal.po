@@ -1353,7 +1353,7 @@ msgstr "Oznacz wszystko jako przeczytane"
 msgid "Marking as seen..."
 msgstr "Oznaczanie aktualności..."
 
-msgid "Could not mark activity as seen"
+msgid "Couldn't mark activity as seen"
 msgstr "Nie udało się oznaczyć aktualności jako przeczytanych"
 
 msgid "New"
@@ -1362,7 +1362,7 @@ msgstr "Nowość"
 msgid "{0}, New"
 msgstr "{0}, nowość"
 
-msgid "New releases and listening mixes will appear here"
+msgid "New releases and mixes will show up here"
 msgstr "Tu pojawią się premiery i miksy na podstawie tego, czego słuchasz"
 
 msgid "Single by {0}"
@@ -1374,8 +1374,47 @@ msgstr "EP · {0}"
 msgid "Album by {0}"
 msgstr "Album · {0}"
 
-msgid "Could not load new releases"
+msgid "Couldn't load new releases"
 msgstr "Nie udało się wczytać premier"
 
-msgid "Could not load listening mixes"
+msgid "Couldn't load listening mixes"
 msgstr "Nie udało się wczytać miksów"
+
+msgid "Integrations"
+msgstr "Integracje"
+
+msgid "Connect"
+msgstr "Połącz"
+
+msgid "Disconnect"
+msgstr "Rozłącz"
+
+msgid "Connect to Last.fm"
+msgstr "Połącz z Last.fm"
+
+msgid "Checking Last.fm..."
+msgstr "Sprawdzanie połączenia z Last.fm..."
+
+msgid "Linking Last.fm..."
+msgstr "Łączenie z Last.fm..."
+
+msgid "Couldn't disconnect Last.fm. Try again."
+msgstr "Nie udało się rozłączyć Last.fm. Spróbuj ponownie."
+
+msgid "Connected to Last.fm"
+msgstr "Połączono z Last.fm"
+
+msgid "Couldn't open the Last.fm sign-in window"
+msgstr "Nie udało się otworzyć okna logowania do Last.fm"
+
+msgid "Last.fm access expired. Reconnect to keep sharing what you play."
+msgstr "Dostęp do Last.fm wygasł. Połącz ponownie, by przesyłać odsłuchania."
+
+msgid "Couldn't save your Last.fm sign-in. Try again."
+msgstr "Nie udało się zapisać sesji Last.fm. Spróbuj ponownie."
+
+msgid "Couldn't connect to Last.fm. Try again."
+msgstr "Nie udało się połączyć z Last.fm. Spróbuj ponownie."
+
+msgid "Send the tracks you play to Last.fm"
+msgstr "Wysyłaj informacje o odtwarzanych utworach do Last.fm"

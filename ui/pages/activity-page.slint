@@ -89,8 +89,8 @@ component ActivityListEntry inherits VerticalLayout {
 }
 
 export component ActivityPage inherits PageSurface {
-    private property <string> load-error: ActivityView.releases-failed ? @tr("Could not load new releases.")
-        : ActivityView.mixes-failed ? @tr("Could not load listening mixes.") : "";
+    private property <string> load-error: ActivityView.releases-failed ? @tr("Couldn't load new releases")
+        : ActivityView.mixes-failed ? @tr("Couldn't load listening mixes") : "";
 
     VerticalLayout {
         padding-top: Theme.spacing-xl;
@@ -122,7 +122,7 @@ export component ActivityPage inherits PageSurface {
             }
 
             if ActivityView.mark-seen-failed: Text {
-                text: @tr("Could not mark activity as seen.");
+                text: @tr("Couldn't mark activity as seen");
                 color: Theme.danger;
                 font-size: Theme.body-size;
                 wrap: word-wrap;
@@ -132,7 +132,7 @@ export component ActivityPage inherits PageSurface {
                 height: Theme.cover-lg;
                 loading: ActivityView.loading;
                 error: root.load-error;
-                empty-text: @tr("New releases and listening mixes will appear here.");
+                empty-text: @tr("New releases and mixes will show up here");
             }
         }
 
