@@ -1,4 +1,4 @@
-import { ListView } from "std-widgets.slint";
+import { ListView } from "../primitives/list-view.slint";
 import { Theme } from "../../theme.slint";
 import { DialogShell } from "./dialog-shell.slint";
 import { DialogFooter } from "./dialog-footer.slint";
@@ -24,10 +24,9 @@ export component CollaboratorsDialogView inherits DialogShell {
                 preferred-height: Math.min(PlaylistView.collaborators.length * Theme.control-xl, 320px);
                 min-height: Theme.control-xl;
                 vertical-stretch: 1;
-                vertical-scrollbar-policy: as-needed;
-                horizontal-scrollbar-policy: always-off;
 
                 for person in PlaylistView.collaborators : Rectangle {
+                    width: 100%;
                     height: Theme.control-xl;
                     accessible-role: list-item;
                     accessible-label: person.name

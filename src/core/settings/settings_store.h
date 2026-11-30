@@ -46,7 +46,7 @@ struct Settings {
     int window_width{0};
     int window_height{0};
     bool autoplay{true};
-    bool hardware_acceleration{true};
+    bool hardware_acceleration{false};
     bool show_track_analysis{false};
     bool alphanumeric_keys{false};
     std::string language{"en"};

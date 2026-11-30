@@ -108,7 +108,7 @@ export component SettingsPage inherits PageSurface {
                 SettingsToggle {
                     title: @tr("Show BPM and key");
                     description: @tr("Show the tempo and key of each track in the list");
-                    icon: Icons.music-note;
+                    icon: Icons.drum;
                     icon-viewbox: 640;
                     checked: SettingsView.show-track-analysis;
                     toggled(enabled) => { SettingsView.show-track-analysis-changed(enabled); }
@@ -117,7 +117,7 @@ export component SettingsPage inherits PageSurface {
                 SettingsToggle {
                     title: @tr("Use Camelot notation");
                     description: @tr("Show Camelot codes such as 8A and 8B");
-                    icon: Icons.music-note;
+                    icon: Icons.camelot-key;
                     icon-viewbox: 640;
                     checked: SettingsView.alphanumeric-keys;
                     is-disabled: !SettingsView.show-track-analysis;

@@ -1,4 +1,4 @@
-import { ListView } from "std-widgets.slint";
+import { ListView } from "../primitives/list-view.slint";
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { Format } from "../../format.slint";
@@ -64,8 +64,6 @@ export component FolderPickerDialog inherits DialogShell {
             list := ListView {
                 width: 100%;
                 height: 100%;
-                vertical-scrollbar-policy: as-needed;
-                horizontal-scrollbar-policy: always-off;
 
                 for folder in Library.folders : Clickable {
                     width: 100%;

@@ -2,7 +2,14 @@ import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 import { MediaKind, NavPage, SidebarSection } from "../../enums/index.slint";
 import { FolderRef, MediaCardRef, PlaylistRef } from "../../models/index.slint";
-import { Library, SidebarState, SideRail, Navigation, PlaylistView, LibraryFolderView } from "../../states/index.slint";
+import {
+    Library,
+    SidebarState,
+    SideRail,
+    Navigation,
+    PlaylistView,
+    LibraryFolderView,
+} from "../../states/index.slint";
 import { ListView } from "../primitives/list-view.slint";
 import { SideRow } from "side-row.slint";
 import { SideFolderRow } from "side-folder-row.slint";
@@ -43,7 +50,10 @@ export component Sidebar inherits Rectangle {
 
     width: root.collapsed ? Theme.sidebar-compact-width : Theme.sidebar-width;
     min-height: 0px;
-    animate width { duration: Theme.duration-fast; easing: spring(0.3); }
+    animate width {
+        duration: Theme.duration-fast;
+        easing: spring(0.3);
+    }
     background: Theme.app-bg;
     clip: true;
 
@@ -69,8 +79,8 @@ export component Sidebar inherits Rectangle {
             title: @tr("Library");
             rail-enabled: false;
             is-selected: Navigation.page == NavPage.library-tracks || Navigation.page == NavPage.library-albums
-                            || Navigation.page == NavPage.library-profiles || Navigation.page == NavPage.library-playlists
-                            || Navigation.page == NavPage.library-videos;
+                || Navigation.page == NavPage.library-profiles || Navigation.page == NavPage.library-playlists
+                || Navigation.page == NavPage.library-videos || Navigation.page == NavPage.library-mixes;
             icon-commands: Icons.library;
             icon-viewbox: 640;
             compact: root.collapsed;
@@ -88,7 +98,7 @@ export component Sidebar inherits Rectangle {
             spacing: Theme.spacing-xs;
             alignment: root.collapsed ? center : stretch;
 
-            if !root.collapsed : Text {
+            if !root.collapsed: Text {
                 text: @tr("Collection");
                 font-size: Theme.body-size;
                 font-weight: Theme.font-weight-semibold;
@@ -110,7 +120,7 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        if !root.collapsed && Library.loading && root.collection-count == 0 : HorizontalLayout {
+        if !root.collapsed && Library.loading && root.collection-count == 0: HorizontalLayout {
             padding-left: Theme.spacing-md;
             padding-right: Theme.spacing-md;
 
@@ -123,7 +133,7 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        if !root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
+        if !root.collapsed && !Library.loading && Library.error != "": HorizontalLayout {
             padding-left: Theme.spacing-md;
             padding-right: Theme.spacing-md;
 
@@ -136,7 +146,7 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        if !root.collapsed && !Library.loading && Library.error == "" && root.collection-count == 0 : HorizontalLayout {
+        if !root.collapsed && !Library.loading && Library.error == "" && root.collection-count == 0: HorizontalLayout {
             padding-left: Theme.spacing-md;
             padding-right: Theme.spacing-md;
 
@@ -149,7 +159,7 @@ export component Sidebar inherits Rectangle {
             }
         }
 
-        if root.collapsed && !Library.loading && Library.error != "" : HorizontalLayout {
+        if root.collapsed && !Library.loading && Library.error != "": HorizontalLayout {
             alignment: center;
 
             SideIconButton {
@@ -204,8 +214,12 @@ export component Sidebar inherits Rectangle {
                         root.activate-playlist(playlist.id);
                     }
                     menu-requested => {
-                        root.open-item-menu({ id: playlist.id, title: playlist.title,
-                                              kind: MediaKind.playlist, owner-id: playlist.owner-id },
+                        root.open-item-menu({
+                            id: playlist.id,
+                            title: playlist.title,
+                            kind: MediaKind.playlist,
+                            owner-id: playlist.owner-id
+                        },
                                                 self.absolute-position.x - root.absolute-position.x,
                                                 self.absolute-position.y - root.absolute-position.y + self.height);
                     }

@@ -1,0 +1,48 @@
+name: UI/UX issue
+description: Report something that's hard to find, awkward to use, unclear, or visually off.
+body:
+  - type: dropdown
+    id: issue-type
+    attributes:
+      label: What kind of issue is this?
+      options:
+        - Findability
+        - Interaction
+        - Appearance
+        - Readability or accessibility
+        - Miscellaneous
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Where does this happen?
+      description: Name the screen, page, or action.
+    validations:
+      required: true
+  - type: textarea
+    id: friction
+    attributes:
+      label: What are you trying to do, and what gets in the way?
+      description: Describe what feels difficult, confusing, uncomfortable, or visually distracting.
+    validations:
+      required: true
+  - type: textarea
+    id: improvement
+    attributes:
+      label: What would make it feel better?
+      description: Share an idea if you have one.
+    validations:
+      required: false
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we get to this part of the app?
+      description: Add steps if the screen or issue is hard to find.
+    validations:
+      required: false
+  - type: textarea
+    id: attachment
+    attributes:
+      label: Screenshot or recording
+      description: Attach an image or short recording if it helps show the issue.

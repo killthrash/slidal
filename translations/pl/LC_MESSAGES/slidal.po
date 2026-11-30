@@ -1308,6 +1308,9 @@ msgstr "Tonacja: {0}"
 msgid "BPM"
 msgstr "BPM"
 
+msgid "N/A"
+msgstr "-"
+
 msgid "Key"
 msgstr "Tonacja"
 

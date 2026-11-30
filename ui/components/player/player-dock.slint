@@ -27,7 +27,6 @@ export component PlayerDock inherits Rectangle {
     callback open-playlist(string);
     callback open-card(MediaKind, string);
 
-    private property <bool> show-volume-slider: root.dock-width >= 752px;
     private property <bool> show-playback-modes: root.dock-width >= 568px;
     private property <bool> show-lyrics: root.dock-width >= 616px;
     private property <length> menu-x;
@@ -244,60 +243,23 @@ export component PlayerDock inherits Rectangle {
                 clicked => { root.equalizer-requested(); }
             }
 
-            mute-button := IconButton {
+            volume-button := IconButton {
                 compact: true;
                 icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
                 icon-viewbox: 640;
-                label: root.show-volume-slider
-                    ? (Player.is-muted ? @tr("Unmute") : @tr("Mute"))
-                    : @tr("Show volume controls");
+                label: @tr("Show volume controls");
                 is-active: Player.is-muted;
                 clicked => {
-                    if (root.show-volume-slider) {
-                        Player.toggle-mute();
-                    } else if (volume-popup.is-open) {
+                    if (volume-popup.is-open) {
                         volume-popup.close();
                     } else {
-                        root.volume-anchor-x = mute-button.absolute-position.x + mute-button.width - root.absolute-position.x;
-                        root.volume-anchor-y = mute-button.absolute-position.y - root.absolute-position.y;
+                        root.volume-anchor-x = volume-button.absolute-position.x + volume-button.width - root.absolute-position.x;
+                        root.volume-anchor-y = volume-button.absolute-position.y - root.absolute-position.y;
                         volume-popup.show();
                     }
                 }
             }
 
-            if root.show-volume-slider: volume-slider := PlayerSlider {
-                label: @tr("Volume");
-                value: Player.volume / 100;
-                width: 80px;
-                height: 16px;
-                scroll-step: 0.05;
-                scroll-step-fine: 0.01;
-                changed(v) => {
-                    Player.volume = round(v * 100);
-                    Player.volume-changed(Player.volume);
-                }
-            }
-
-            if root.show-volume-slider: Rectangle {
-                width: Theme.control-lg;
-                height: Theme.control-sm;
-                border-radius: Theme.radius-s;
-                background: Theme.card-bg;
-                border-width: 1px;
-                border-color: Theme.border-subtle;
-
-                Text {
-                    width: 100%;
-                    height: 100%;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    text: "\{Player.volume}%";
-                    font-family: Theme.font-mono;
-                    font-size: Theme.caption-size;
-                    color: Theme.text-secondary;
-                    accessible-role: none;
-                }
-            }
         }
     }
 

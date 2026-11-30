@@ -213,7 +213,7 @@ export component SongRow inherits Clickable {
 
         if root.show-track-analysis: Text {
             width: SongColumns.bpm;
-            text: root.song.track.bpm > 0 ? "\{root.song.track.bpm}" : "—";
+            text: root.song.track.bpm > 0 ? "\{root.song.track.bpm}" : @tr("N/A");
             font-family: Theme.font-mono;
             font-size: Theme.caption-size;
             color: Theme.text-tertiary;
@@ -224,7 +224,7 @@ export component SongRow inherits Clickable {
 
         if root.show-track-analysis: Text {
             width: SongColumns.key;
-            text: root.key-label != "" ? root.key-label : "—";
+            text: root.key-label != "" ? root.key-label : @tr("N/A");
             font-family: Theme.font-mono;
             font-size: Theme.caption-size;
             color: root.key-label != "" ? Theme.musical-key-colors[root.song.track.key-color-index] : Theme.text-tertiary;
