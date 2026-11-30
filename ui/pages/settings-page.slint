@@ -16,7 +16,12 @@ import {
     ConfirmAction,
     NormalizationMode,
 } from "../enums/index.slint";
-import { Layout, SettingsView, ConfirmDialog, Notifier } from "../states/index.slint";
+import {
+    Layout,
+    SettingsView,
+    ConfirmDialog,
+    Notifier,
+} from "../states/index.slint";
 import { PageSurface } from "../components/primitives/page-surface.slint";
 import { ScrollPage } from "../components/primitives/scroll-page.slint";
 import { SectionHeader } from "../components/primitives/section-header.slint";
@@ -24,7 +29,9 @@ import { SettingsAction } from "../components/settings/settings-action.slint";
 import { SettingsToggle } from "../components/settings/settings-toggle.slint";
 import { SettingsOption } from "../components/settings/settings-option.slint";
 import { SettingsSlider } from "../components/settings/settings-slider.slint";
-import { SettingsComboBox } from "../components/settings/settings-combo-box.slint";
+import {
+    SettingsComboBox,
+} from "../components/settings/settings-combo-box.slint";
 import { ThemeGrid } from "../components/settings/theme-grid.slint";
 
 export component SettingsSection {
@@ -94,7 +101,7 @@ export component SettingsPage inherits PageSurface {
 
                 SettingsToggle {
                     title: @tr("Hardware acceleration");
-                    description: @tr("Use your GPU for rendering. Restart Slidal to apply.");
+                    description: @tr("Use your GPU for rendering. Restart Slidal to apply");
                     icon: Icons.hardware-acceleration;
                     icon-viewbox: 640;
                     checked: SettingsView.hardware-acceleration;
@@ -189,7 +196,13 @@ export component SettingsPage inherits PageSurface {
                 }
 
                 SettingsComboBox {
-                    private property <[{ mode: NormalizationMode, label: string, description: string, icon: string, icon-viewbox: int }]> options: [
+                    private property <[{
+                        mode: NormalizationMode,
+                        label: string,
+                        description: string,
+                        icon: string,
+                        icon-viewbox: int
+                    }]> options: [
                         {
                             mode: NormalizationMode.off,
                             label: @tr("Normalization off"),
