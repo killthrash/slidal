@@ -1,0 +1,12 @@
+import { ActivityRow } from "../models/index.slint";
+
+export global ActivityView {
+    in-out property <[ActivityRow]> rows;
+    in-out property <bool> loading;
+    in-out property <bool> releases-failed;
+    in-out property <bool> mixes-failed;
+    in-out property <bool> can-mark-all-seen;
+    in-out property <bool> marking-seen;
+    in-out property <bool> mark-seen-failed;
+    callback mark-all-seen();
+}

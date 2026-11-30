@@ -3,7 +3,7 @@ import { DiscographyShelfRef, MediaCardRef, Song } from "../models/index.slint";
 export global ArtistView {
     in-out property <string> artist-id;
     in-out property <string> name;
-    in-out property <string> fan-count-text;
+    in-out property <int> fan-count;
     in-out property <styled-text> biography;
     in-out property <string> biography-short;
     in-out property <bool> biography-expandable: false;
@@ -20,7 +20,7 @@ export global ArtistView {
     public function clear() {
         artist-id = "";
         name = "";
-        fan-count-text = "";
+        fan-count = 0;
         biography = @markdown("");
         biography-short = "";
         biography-expandable = false;

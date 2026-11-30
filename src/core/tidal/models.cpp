@@ -41,38 +41,6 @@ std::string cursor_from_links(simdjson::dom::element links)
     return {};
 }
 
-std::vector<TrackArtist> parse_artists(simdjson::dom::element resource,
-                                       const IncludedMap &included)
-{
-    std::vector<TrackArtist> artists;
-
-    const auto relationships = json::field(resource, "relationships");
-    if (!relationships)
-        return artists;
-    const auto relation = json::field(*relationships, "artists");
-    if (!relation)
-        return artists;
-    const auto data = json::array(*relation, "data");
-    if (!data)
-        return artists;
-
-    for (auto reference : *data) {
-        const std::string type = json::str(reference, "type");
-        const std::string id = json::str(reference, "id");
-        const auto artist = resolve(included, type, id);
-        if (!artist)
-            continue;
-
-        TrackArtist entry;
-        entry.id = numeric_id(id);
-        if (const auto attributes = json::field(*artist, "attributes"))
-            entry.name = json::str(*attributes, "name");
-        artists.push_back(std::move(entry));
-    }
-
-    return artists;
-}
-
 MediaCard album_card(simdjson::dom::element resource, const IncludedMap &included)
 {
     MediaCard card;
@@ -227,6 +195,38 @@ std::vector<PlaylistCollaborator> playlist_collaborators(simdjson::dom::element 
 }
 
 } // namespace
+
+std::vector<TrackArtist> parse_artists(simdjson::dom::element resource,
+                                       const IncludedMap &included)
+{
+    std::vector<TrackArtist> artists;
+
+    const auto relationships = json::field(resource, "relationships");
+    if (!relationships)
+        return artists;
+    const auto relation = json::field(*relationships, "artists");
+    if (!relation)
+        return artists;
+    const auto data = json::array(*relation, "data");
+    if (!data)
+        return artists;
+
+    for (auto reference : *data) {
+        const std::string type = json::str(reference, "type");
+        const std::string id = json::str(reference, "id");
+        const auto artist = resolve(included, type, id);
+        if (!artist)
+            continue;
+
+        TrackArtist entry;
+        entry.id = numeric_id(id);
+        if (const auto attributes = json::field(*artist, "attributes"))
+            entry.name = json::str(*attributes, "name");
+        artists.push_back(std::move(entry));
+    }
+
+    return artists;
+}
 
 std::string next_page_cursor(simdjson::dom::element root)
 {

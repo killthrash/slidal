@@ -5,6 +5,7 @@
 #include "controllers/album_controller.h"
 #include "controllers/artist_controller.h"
 #include "controllers/cover_loader.h"
+#include "controllers/activity_controller.h"
 #include "controllers/feed_controller.h"
 #include "controllers/library_controller.h"
 #include "controllers/library_pages_controller.h"
@@ -51,6 +52,7 @@ class AppWindowController
             Artist,
             ArtistTopTracks,
             Radio,
+            Feed,
             AlbumCredits,
             TrackCredits,
             Playlist,
@@ -103,6 +105,7 @@ class AppWindowController
     ArtistController artists_;
     SearchController search_;
     PlayerController player_;
+    ActivityController activity_;
     RadioController radio_;
     CreditsController credits_;
     LyricsController lyrics_;

@@ -75,6 +75,15 @@ export component Sidebar inherits Rectangle {
             }
         }
 
+        SideRow {
+            title: @tr("Feed");
+            icon-commands: Icons.feed;
+            icon-viewbox: 640;
+            compact: root.collapsed;
+            is-selected: Navigation.page == NavPage.feed;
+            activated => { SideRail.dismiss(); Navigation.open-feed(); }
+        }
+
         library-row := SideRow {
             title: @tr("Library");
             rail-enabled: false;

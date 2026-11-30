@@ -294,6 +294,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
       artists_(client_, favorites_, covers_, window_),
       search_(client_, favorites_, covers_, recent_store_, window_),
       player_(client_, favorites_, covers_, dispatch_to_ui, settings_store_, window_),
+      activity_(client_, covers_, window_),
       radio_(client_, favorites_, covers_, window_),
       credits_(client_, window_),
       lyrics_(client_, window_),
@@ -388,6 +389,8 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         if (const std::string param = radio_.artist_radio_param(artist_id); !param.empty())
             open_entry({NavEntry::Radio, param}, true);
     });
+    nav.on_open_feed([this] { open_entry({NavEntry::Feed}, true); });
+    window_->global<ActivityView>().on_mark_all_seen([this] { activity_.mark_all_seen(); });
     nav.on_retry_radio([this] { radio_.retry(); });
     nav.on_open_album_credits([this](const slint::SharedString &id, const slint::SharedString &title) {
         if (!id.empty())
@@ -677,6 +680,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
         home_.clear();
         explore_.clear();
         uploads_.clear();
+        activity_.clear();
     });
 
     window_->global<SettingsView>().on_video_quality_changed(
@@ -941,6 +945,10 @@ void AppWindowController::open_entry(const NavEntry &entry, bool push,
     case NavEntry::TrackCredits:
         credits_.open(entry.kind == NavEntry::AlbumCredits, entry.str_param, entry.title);
         break;
+    case NavEntry::Feed:
+        navigation.set_page(NavPage::Feed);
+        activity_.open();
+        break;
     case NavEntry::Music:
         window_->global<MusicView>().set_tab(entry.tab);
         switch (entry.tab) {
@@ -1047,6 +1055,7 @@ void AppWindowController::sign_out()
     home_.clear();
     explore_.clear();
     uploads_.clear();
+    activity_.clear();
     history_.clear();
     history_cursor_ = -1;
     window_->global<Navigation>().set_transition(NavTransition::Refresh);

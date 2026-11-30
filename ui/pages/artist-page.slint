@@ -29,6 +29,21 @@ export component ArtistPage inherits PageSurface {
 
     private property <bool> compact-mode: root.width < Theme.compact-width-threshold;
 
+    pure function format-fan-count(count: int) -> string {
+        if count < 1000 {
+            return @tr("{n} fan" | "{n} fans" % count);
+        }
+
+        let use-millions = count >= 999950;
+        let tenths: int = Math.round(count / (use-millions ? 100000 : 100));
+        let whole = Math.floor(tenths / 10);
+        let fraction = Math.mod(tenths, 10);
+        if use-millions {
+            return fraction == 0 ? @tr("{0}M fans", whole) : @tr("{0}.{1}M fans", whole, fraction);
+        }
+        return fraction == 0 ? @tr("{0}K fans", whole) : @tr("{0}.{1}K fans", whole, fraction);
+    }
+
     ScrollPage {
         bottom-inset: Layout.page-bottom-inset;
 
@@ -40,8 +55,8 @@ export component ArtistPage inherits PageSurface {
             icon-viewbox: 640;
             title: ArtistView.name;
 
-            if ArtistView.fan-count-text != "": Text {
-                text: ArtistView.fan-count-text;
+            if ArtistView.fan-count > 0: Text {
+                text: root.format-fan-count(ArtistView.fan-count);
                 font-size: Theme.small-size;
                 color: Theme.text-secondary;
                 accessible-role: none;
@@ -49,7 +64,7 @@ export component ArtistPage inherits PageSurface {
 
             if ArtistView.biography-short != "": Text {
                 text: ArtistView.biography-short;
-                max-height: 64px;
+                max-lines: 4;
                 font-size: Theme.small-size;
                 color: Theme.text-secondary;
                 wrap: word-wrap;

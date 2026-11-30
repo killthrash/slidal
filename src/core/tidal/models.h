@@ -320,6 +320,7 @@ parse_collaborators(simdjson::dom::element root);
 
 [[nodiscard]] std::optional<std::string> parse_user_id(simdjson::dom::element root);
 
+[[nodiscard]] std::vector<TrackArtist> parse_artists(simdjson::dom::element resource, const IncludedMap &included);
 [[nodiscard]] std::string next_page_cursor(simdjson::dom::element root);
 
 } // namespace slidal::tidal

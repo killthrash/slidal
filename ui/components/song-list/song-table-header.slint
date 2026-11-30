@@ -9,6 +9,8 @@ export component SongTableHeader inherits Rectangle {
     in property <bool> show-album: true;
     in property <bool> show-artists: true;
     in property <bool> show-track-analysis: false;
+    in property <length> key-width;
+    in property <string> key-label;
     in property <bool> show-date-added: false;
     in property <bool> sortable: false;
     in property <SongSort> sort-column: SongSort.none;
@@ -115,8 +117,8 @@ export component SongTableHeader inherits Rectangle {
         }
 
         if root.show-track-analysis: Text {
-            width: SongColumns.key;
-            text: @tr("Key");
+            width: root.key-width;
+            text: root.key-label;
             font-size: Theme.caption-size;
             font-weight: Theme.font-weight-semibold;
             color: Theme.text-tertiary;

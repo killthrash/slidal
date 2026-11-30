@@ -42,6 +42,8 @@ import { PlaylistPage } from "pages/playlist-page.slint";
 import { MusicPage } from "pages/music-page.slint";
 import { AlbumPage } from "pages/album-page.slint";
 import { ArtistPage } from "pages/artist-page.slint";
+import { ActivityPage } from "pages/activity-page.slint";
+import { ActivityView } from "states/activity-view.slint";
 import { RadioPage } from "pages/radio-page.slint";
 import { CreditsPage } from "pages/credits-page.slint";
 import { CreditsView, CreditPerson, CreditRole, CreditSection } from "states/credits-view.slint";
@@ -53,6 +55,7 @@ import { SettingsPage } from "pages/settings-page.slint";
 import { VideoPage } from "pages/video-page.slint";
 
 import {
+    ActivityRow,
     FolderRef,
     HomeModuleRef,
     HomeRowRef,
@@ -110,6 +113,8 @@ import {
 } from "states/index.slint";
 import { ThemeKind, ThemeColors } from "themes/types.slint";
 export {
+    ActivityView,
+    ActivityRow,
     CreditsView,
     CreditPerson,
     CreditRole,
@@ -432,6 +437,8 @@ export component AppWindow inherits Window {
                     artist-top-tracks-page := ArtistTopTracksPage {
                         page: NavPage.artist-top-tracks;
                     }
+
+                    ActivityPage { page: NavPage.feed; }
 
                     radio-page := RadioPage {
                         page: NavPage.radio;

@@ -81,9 +81,9 @@ export component LoginOverlay inherits Rectangle {
                     Path {
                         width: 128px;
                         height: 128px;
-                        viewbox-width: root.is-logged-in ? 16 : 640;
-                        viewbox-height: root.is-logged-in ? 16 : 640;
-                        commands: root.is-logged-in ? Icons.success : Icons.cancel;
+                        viewbox-width: 640;
+                        viewbox-height: 640;
+                        commands: root.is-logged-in ? Icons.check : Icons.cancel;
                         fill: Theme.on-accent;
                     }
                 }

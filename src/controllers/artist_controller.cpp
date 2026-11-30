@@ -8,9 +8,7 @@
 
 #include <algorithm>
 #include <cstddef>
-#include <iomanip>
 #include <memory>
-#include <sstream>
 #include <utility>
 
 namespace slidal
@@ -23,29 +21,7 @@ constexpr int k_artist_cover_size = 480;
 constexpr std::size_t k_top_tracks_cap = 10;
 constexpr std::size_t k_shelf_cap = 25;
 constexpr int k_discography_section_cap = 3;
-constexpr std::size_t k_biography_limit = 240;
-
-std::string compact(double value)
-{
-    std::ostringstream out;
-    out << std::fixed << std::setprecision(1) << value;
-    std::string text = out.str();
-    if (text.size() >= 2 && text.compare(text.size() - 2, 2, ".0") == 0)
-        text.erase(text.size() - 2);
-    return text;
-}
-
-std::string fan_count_text(int count)
-{
-    if (count <= 0)
-        return {};
-    const std::string noun = count == 1 ? " fan" : " fans";
-    if (count < 1000)
-        return std::to_string(count) + noun;
-    if (count < 1000000)
-        return compact(count / 1000.0) + "K" + noun;
-    return compact(count / 1000000.0) + "M" + noun;
-}
+constexpr std::size_t k_biography_limit = 1024;
 
 std::string shortened_biography(std::string_view text, bool &expandable)
 {
@@ -137,7 +113,7 @@ void ArtistController::apply_detail(tidal::ArtistDetail detail, std::uint64_t ge
     auto &view = window_->global<ArtistView>();
 
     view.set_name(slint::SharedString{detail.artist.name});
-    view.set_fan_count_text(slint::SharedString{fan_count_text(detail.artist.number_of_followers)});
+    view.set_fan_count(detail.artist.number_of_followers);
 
     bool biography_expandable = false;
     const std::string preview = shortened_biography(detail.biography_preview, biography_expandable);

@@ -1,0 +1,147 @@
+import { Theme } from "../theme.slint";
+import { ActivityRow } from "../models/index.slint";
+import { ActivityView } from "../states/activity-view.slint";
+import { Layout } from "../states/layout.slint";
+import { Navigation } from "../states/navigation.slint";
+import { MediaKind } from "../enums/index.slint";
+import { PageSurface } from "../components/primitives/page-surface.slint";
+import { ListView } from "../components/primitives/list-view.slint";
+import { Clickable } from "../components/primitives/clickable.slint";
+import { ActionButton } from "../components/primitives/action-button.slint";
+import { LoadState } from "../components/primitives/load-state.slint";
+import { MediaInfo } from "../components/media/media-info.slint";
+
+component ActivityMediaRow inherits Clickable {
+    in property <ActivityRow> item;
+    private property <MediaKind> kind: root.item.mix ? MediaKind.mix : MediaKind.album;
+    private property <string> subtitle: root.item.description != "" || root.item.mix ? root.item.description
+        : root.item.album-type == "SINGLE"
+            ? (root.item.artists == "" ? @tr("Single") : @tr("Single by {0}", root.item.artists))
+        : root.item.album-type == "EP"
+            ? (root.item.artists == "" ? @tr("EP") : @tr("EP by {0}", root.item.artists))
+        : root.item.artists == "" ? @tr("Album") : @tr("Album by {0}", root.item.artists);
+    private property <string> label: root.subtitle == ""
+        ? root.item.title : root.item.title + ", " + root.subtitle;
+
+    height: Theme.cover-md + 2 * Theme.spacing-sm;
+    border-width: 1px;
+    border-color: root.has-focus ? Theme.accent-dim : transparent;
+    border-radius: Theme.radius-m;
+    background: root.is-pressed ? Theme.selected-bg : root.has-hover ? Theme.hover-bg : Theme.row-alt-bg;
+    animate background { duration: Theme.duration-fast; }
+
+    accessible-role: button;
+    accessible-label: root.item.unread ? @tr("{0}, New", root.label) : root.label;
+    accessible-action-default => { root.clicked(); }
+
+    clicked => {
+        Navigation.open-card(root.kind, root.item.target);
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        MediaInfo {
+            horizontal-stretch: 1;
+            cover: root.item.cover;
+            kind: root.kind;
+            highlighted: root.has-hover;
+            title: root.item.title;
+            subtitle: root.subtitle;
+        }
+
+        if root.item.unread: Text {
+            text: @tr("New");
+            color: Theme.accent;
+            font-size: Theme.caption-size;
+        }
+
+        Text {
+            text: root.item.day;
+            color: Theme.text-tertiary;
+            font-size: Theme.caption-size;
+        }
+    }
+}
+
+component ActivityListEntry inherits VerticalLayout {
+    in property <ActivityRow> item;
+    in property <length> bottom-inset;
+
+    padding-left: Theme.spacing-xl;
+    padding-right: Theme.spacing-xl;
+    padding-bottom: Theme.spacing-sm + root.bottom-inset;
+
+    if root.item.month != "": Text {
+        height: Theme.control-lg;
+        text: root.item.month;
+        vertical-alignment: center;
+        color: Theme.text-secondary;
+        font-size: Theme.section-size;
+        font-weight: Theme.font-weight-semibold;
+        overflow: elide;
+    }
+
+    ActivityMediaRow { item: root.item; }
+}
+
+export component ActivityPage inherits PageSurface {
+    private property <string> load-error: ActivityView.releases-failed ? @tr("Could not load new releases.")
+        : ActivityView.mixes-failed ? @tr("Could not load listening mixes.") : "";
+
+    VerticalLayout {
+        padding-top: Theme.spacing-xl;
+        spacing: Theme.spacing-sm;
+
+        VerticalLayout {
+            padding-left: Theme.spacing-xl;
+            padding-right: Theme.spacing-xl;
+            spacing: Theme.spacing-sm;
+
+            HorizontalLayout {
+                spacing: Theme.spacing-sm;
+                cross-axis-alignment: center;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: @tr("Feed");
+                    color: Theme.text-primary;
+                    font-size: Theme.title-size;
+                    font-weight: Theme.font-weight-bold;
+                    overflow: elide;
+                }
+
+                ActionButton {
+                    label: ActivityView.marking-seen ? @tr("Marking as seen...") : @tr("Mark all as seen");
+                    is-disabled: !ActivityView.can-mark-all-seen;
+                    clicked => { ActivityView.mark-all-seen(); }
+                }
+            }
+
+            if ActivityView.mark-seen-failed: Text {
+                text: @tr("Could not mark activity as seen.");
+                color: Theme.danger;
+                font-size: Theme.body-size;
+                wrap: word-wrap;
+            }
+
+            if root.load-error != "" || ActivityView.rows.length == 0: LoadState {
+                height: Theme.cover-lg;
+                loading: ActivityView.loading;
+                error: root.load-error;
+                empty-text: @tr("New releases and listening mixes will appear here.");
+            }
+        }
+
+        ListView {
+            vertical-stretch: 1;
+            for item[index] in ActivityView.rows: ActivityListEntry {
+                item: item;
+                bottom-inset: index == ActivityView.rows.length - 1 ? Layout.page-bottom-inset : 0px;
+            }
+        }
+    }
+}

@@ -16,6 +16,9 @@ msgstr "AAC 96 kb/s"
 msgid "About Slidal"
 msgstr "O aplikacji Slidal"
 
+msgid "Report a bug"
+msgstr "Zgłoś błąd"
+
 msgid "Keep the volume differences between tracks on the same album"
 msgstr "Zachowaj różnice głośności między utworami na albumie"
 
@@ -226,8 +229,8 @@ msgstr "Licencje zewnętrzne i podziękowania"
 msgid "Up to 1080p (most data)"
 msgstr "Do 1080p (największe zużycie danych)"
 
-msgid "Use your GPU for rendering. Restart Slidal to apply."
-msgstr "Używaj GPU do renderowania. Uruchom ponownie Slidal, aby zastosować zmianę."
+msgid "Use your GPU for rendering. Restart Slidal to apply"
+msgstr "Używaj GPU do renderowania. Uruchom ponownie Slidal, aby zastosować zmianę"
 
 msgid "Version, source code, and licenses"
 msgstr "Wersja, kod źródłowy i licencje"
@@ -948,6 +951,24 @@ msgstr[0] "{n} współtwórca"
 msgstr[1] "{n} współtwórców"
 msgstr[2] "{n} współtwórców"
 
+msgid "{n} fan"
+msgid_plural "{n} fans"
+msgstr[0] "{n} fan"
+msgstr[1] "{n} fanów"
+msgstr[2] "{n} fanów"
+
+msgid "{0}K fans"
+msgstr "{0} tys. fanów"
+
+msgid "{0}.{1}K fans"
+msgstr "{0},{1} tys. fanów"
+
+msgid "{0}M fans"
+msgstr "{0} mln fanów"
+
+msgid "{0}.{1}M fans"
+msgstr "{0},{1} mln fanów"
+
 msgid "Add anyway"
 msgstr "Dodaj mimo to"
 
@@ -1322,3 +1343,39 @@ msgstr "Pokazuj BPM i tonację"
 
 msgid "Show Camelot codes such as 8A and 8B"
 msgstr "Pokazuj oznaczenia Camelot, np. 8A i 8B"
+
+msgid "Feed"
+msgstr "Aktualności"
+
+msgid "Mark all as seen"
+msgstr "Oznacz wszystko jako przeczytane"
+
+msgid "Marking as seen..."
+msgstr "Oznaczanie aktualności..."
+
+msgid "Could not mark activity as seen"
+msgstr "Nie udało się oznaczyć aktualności jako przeczytanych"
+
+msgid "New"
+msgstr "Nowość"
+
+msgid "{0}, New"
+msgstr "{0}, nowość"
+
+msgid "New releases and listening mixes will appear here"
+msgstr "Tu pojawią się premiery i miksy na podstawie tego, czego słuchasz"
+
+msgid "Single by {0}"
+msgstr "Singiel · {0}"
+
+msgid "EP by {0}"
+msgstr "EP · {0}"
+
+msgid "Album by {0}"
+msgstr "Album · {0}"
+
+msgid "Could not load new releases"
+msgstr "Nie udało się wczytać premier"
+
+msgid "Could not load listening mixes"
+msgstr "Nie udało się wczytać miksów"

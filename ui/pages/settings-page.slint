@@ -360,6 +360,18 @@ export component SettingsPage inherits PageSurface {
                 }
 
                 SettingsAction {
+                    title: @tr("Report a bug");
+                    description: @tr("Opens in your browser");
+                    icon: Icons.bug;
+                    icon-viewbox: 640;
+                    chosen => {
+                        if (!Platform.open-url("https://github.com/szaaamerik/slidal/issues/new/choose")) {
+                            Notifier.show(@tr("Couldn't open the link in your browser."));
+                        }
+                    }
+                }
+
+                SettingsAction {
                     title: @tr("Clear cover cache");
                     description: @tr("Remove downloaded cover art to free up space");
                     icon: Icons.trash;

@@ -5,7 +5,9 @@ import { IconButton } from "../primitives/icon-button.slint";
 export component DialogShell inherits Rectangle {
     in property <bool> open;
     in property <length> panel-width: 440px;
+    out property <length> panel-actual-width: Math.min(root.panel-width, root.width - 2 * Theme.spacing-lg);
     in property <length> panel-height: 0px;
+    in property <length> panel-max-height: root.height;
     in property <string> panel-label;
     in property <string> panel-subtitle;
     in property <bool> panel-header: true;
@@ -56,6 +58,7 @@ export component DialogShell inherits Rectangle {
     }
 
     TouchArea {
+        scroll-event(event) => { accept }
         clicked => {
             if (root.open) {
                 let inside-panel = self.mouse-x >= panel.x && self.mouse-x <= panel.x + panel.width
@@ -84,9 +87,9 @@ export component DialogShell inherits Rectangle {
         panel := Rectangle {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            width: Math.min(root.panel-width, root.width - 2 * Theme.spacing-lg);
+            width: root.panel-actual-width;
             height: Math.min(root.panel-height > 0px ? root.panel-height : panel-body.preferred-height,
-                root.height - 2 * Theme.spacing-lg);
+                root.panel-max-height, root.height - 2 * Theme.spacing-lg);
             border-radius: Theme.radius-xl;
             clip: true;
             background: Theme.panel-bg;

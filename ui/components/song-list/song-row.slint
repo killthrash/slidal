@@ -22,6 +22,7 @@ export component SongRow inherits Clickable {
     in property <bool> show-album: true;
     in property <bool> show-artists: true;
     in property <bool> show-track-analysis: false;
+    in property <length> key-width;
     in property <bool> show-date-added: false;
     in property <bool> removable: false;
     in property <string> remove-label: @tr("Remove");
@@ -223,7 +224,7 @@ export component SongRow inherits Clickable {
         }
 
         if root.show-track-analysis: Text {
-            width: SongColumns.key;
+            width: root.key-width;
             text: root.key-label != "" ? root.key-label : @tr("N/A");
             font-family: Theme.font-mono;
             font-size: Theme.caption-size;

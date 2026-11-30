@@ -6,36 +6,30 @@ import { ArtistView } from "../../states/index.slint";
 export component ArtistBioDialogView inherits DialogShell {
     open: ArtistView.bio-dialog-visible;
     panel-width: Theme.dialog-wide-width;
-    panel-height: 480px;
+    panel-max-height: Theme.artist-bio-dialog-max-height;
     panel-label: @tr("About {0}", ArtistView.name);
     dismissed => { ArtistView.bio-dialog-visible = false; }
     callback bio-link(string);
 
-    Rectangle {
-        ScrollArea {
-            width: 100%;
-            height: parent.height;
-            content-width: self.width;
-            content-height: bio-layout.preferred-height;
+    if root.visible : ScrollArea {
+        min-height: 0px;
+        preferred-height: bio-text.preferred-height + Theme.spacing-lg;
+        vertical-stretch: 1;
+        content-width: self.width;
+        content-height: self.preferred-height;
 
-            bio-layout := VerticalLayout {
-                width: parent.width;
-                height: self.preferred-height;
-                padding-left: Theme.spacing-lg;
-                padding-right: Theme.spacing-lg;
-                padding-bottom: Theme.spacing-lg;
+        bio-text := StyledText {
+            x: Theme.spacing-lg;
+            y: 0;
+            width: root.panel-actual-width - 2 * Theme.spacing-lg;
+            text: ArtistView.biography;
+            default-font-size: Theme.small-size;
+            default-color: Theme.text-secondary;
+            link-color: Theme.accent;
 
-                text := StyledText {
-                    text: ArtistView.biography;
-                    default-font-size: Theme.small-size;
-                    default-color: Theme.text-secondary;
-                    link-color: Theme.accent;
-
-                    link-clicked(link) => {
-                        ArtistView.bio-dialog-visible = false;
-                        root.bio-link(link);
-                    }
-                }
+            link-clicked(link) => {
+                ArtistView.bio-dialog-visible = false;
+                root.bio-link(link);
             }
         }
     }

@@ -8,6 +8,7 @@ export global Navigation {
     in-out property <NavTransition> transition: NavTransition.refresh;
     in-out property <bool> armed: true;
     in-out property <int> tick: 0;
+    callback open-feed();
     callback back();
     callback forward();
     callback open-album(int);

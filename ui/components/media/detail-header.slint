@@ -29,11 +29,11 @@ export component DetailHeader inherits HorizontalLayout {
         spacing: Theme.spacing-sm;
         alignment: center;
 
-        if root.eyebrow != "" || root.eyebrow-badge != "" : HorizontalLayout {
+        if root.eyebrow != "" || root.eyebrow-badge != "": HorizontalLayout {
             alignment: start;
             spacing: Theme.spacing-xs;
 
-            if root.eyebrow != "" : Text {
+            if root.eyebrow != "": Text {
                 text: root.eyebrow;
                 font-size: Theme.caption-size;
                 font-weight: Theme.font-weight-semibold;
@@ -42,7 +42,7 @@ export component DetailHeader inherits HorizontalLayout {
                 accessible-role: none;
             }
 
-            if root.eyebrow-badge != "" : Badge {
+            if root.eyebrow-badge != "": Badge {
                 text: root.eyebrow-badge;
                 auto-width: true;
                 badge-color: Theme.text-secondary;

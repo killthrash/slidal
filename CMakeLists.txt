@@ -54,6 +54,8 @@ add_executable(slidal WIN32
     src/controllers/search_controller.cpp
     src/controllers/equalizer_controller.cpp
     src/controllers/player_controller.cpp
+    src/core/tidal/activity.cpp
+    src/controllers/activity_controller.cpp
     src/controllers/radio_controller.cpp
     src/controllers/credits_controller.cpp
     src/controllers/lyrics_controller.cpp
