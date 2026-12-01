@@ -55,6 +55,7 @@ try {
         ''
         (Get-Content -LiteralPath "$sourceLicenses/CC-BY-4.0.txt" -Raw -Encoding utf8)
     ) | Set-Content -LiteralPath "$licenses/FontAwesome.txt" -Encoding utf8
+    Copy-Item -LiteralPath "$sourceLicenses/Apache-2.0.txt" -Destination $licenses.FullName
     Copy-Item -LiteralPath "$sourceLicenses/LGPL-2.1-or-later.txt" -Destination "$licenses/FAAD.txt"
     Copy-Item -LiteralPath "$build/_deps/bento4-src/Documents/LICENSE.txt" -Destination "$licenses/Bento4.txt"
     Copy-Item -LiteralPath "$build/_deps/slint-src/LICENSES" -Destination "$licenses/Slint" -Recurse

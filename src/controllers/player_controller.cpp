@@ -350,14 +350,15 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
               }
           });
       }),
-      engine_(std::move(dispatch)),
+      engine_(std::move(dispatch), settings_.get().audio_output),
+      audio_output_(window_->global<AudioOutputView>(), engine_, settings_),
       equalizer_(window_->global<EqualizerView>(), engine_, settings_)
 {
     volume_ = settings_.get().volume;
     power_monitor_ =
         power::PowerMonitor::create([this] { engine_.invalidate_device(); });
     default_device_monitor_ =
-        audio::DefaultDeviceMonitor::create([this] { engine_.invalidate_device(); });
+        audio::DefaultDeviceMonitor::create([this](bool default_changed) { engine_.refresh_outputs(default_changed); });
 
     auto &player = window_->global<Player>();
     player.set_volume(volume_);
@@ -483,6 +484,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
 
 PlayerController::~PlayerController()
 {
+    default_device_monitor_.reset();
     engine_.shutdown();
     last_fm_.end(engine_.rendered_ns());
 }

@@ -10,6 +10,8 @@ install(FILES "${CMAKE_CURRENT_LIST_DIR}/io.github.szaaamerik.slidal.png"
         COMPONENT SlidalRuntime)
 install(FILES "${PROJECT_SOURCE_DIR}/LICENSES/GPL-3.0-or-later.txt" DESTINATION share/doc/slidal RENAME copyright
         COMPONENT SlidalRuntime)
+install(FILES "${PROJECT_SOURCE_DIR}/LICENSES/Apache-2.0.txt"
+        DESTINATION share/doc/slidal COMPONENT SlidalRuntime)
 
 set(CPACK_GENERATOR DEB)
 set(CPACK_PACKAGE_NAME slidal)

@@ -1,13 +1,27 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
 
+import { MenuItem } from "../primitives/menu-item.slint";
+import { PopupPanel } from "../primitives/popup-panel.slint";
+
+component EditMenuItem inherits MenuItem {
+    accessible-enabled: root.interactive;
+    opacity: root.interactive ? 1 : Theme.opacity-disabled;
+    accessible-action-default => {
+        if root.interactive { root.clicked(); }
+    }
+}
+
 export component SearchBar inherits Rectangle {
     in-out property <string> text <=> search-input.text;
     in property <string> placeholder-text: @tr("Search TIDAL...");
     in property <bool> enabled: true;
-    out property <bool> has-focus: search-input.has-focus;
+    out property <bool> has-focus: search-input.has-focus || edit-menu.is-open;
     out property <length> anchor-x: self.absolute-position.x;
     out property <length> anchor-y: self.absolute-position.y + self.height;
+
+    private property <length> menu-x;
+    private property <length> menu-y;
 
     callback accepted(string);
     callback edited(string);
@@ -34,9 +48,28 @@ export component SearchBar inherits Rectangle {
     height: Theme.control-md;
     background: Theme.card-bg;
     border-width: 1px;
-    border-color: self.has-focus ? Theme.accent : Theme.border;
+    border-color: root.enabled && self.has-focus ? Theme.accent : Theme.border;
     border-radius: Theme.radius-l;
     forward-focus: search-input;
+
+    opacity: root.enabled ? 1 : Theme.opacity-disabled;
+
+    function show-edit-menu(x: length, y: length) {
+        search-input.focus();
+        root.menu-x = x;
+        root.menu-y = y;
+        edit-menu.show();
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.text;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                root.show-edit-menu(self.mouse-x, self.mouse-y);
+            }
+        }
+    }
 
     HorizontalLayout {
         padding-left: Theme.spacing-sm;
@@ -75,7 +108,7 @@ export component SearchBar inherits Rectangle {
                 property <length> computed-x;
 
                 x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.computed-x));
-                width: max(parent.width, self.preferred-width);
+                width: max(parent.width - self.text-cursor-width, self.preferred-width);
                 height: 100%;
                 vertical-alignment: center;
                 font-size: Theme.body-size;
@@ -83,11 +116,13 @@ export component SearchBar inherits Rectangle {
                 selection-background-color: Theme.selected-bg;
                 selection-foreground-color: Theme.text-primary;
                 enabled: root.enabled;
+                accessible-label: root.placeholder-text;
+                accessible-placeholder-text: root.placeholder-text;
 
                 cursor-position-changed(cursor-position) => {
-                    if cursor-position.x + self.computed-x < 0px {
+                    if cursor-position.x + self.x < 0px {
                         self.computed-x = - cursor-position.x;
-                    } else if cursor-position.x + self.computed-x > parent.width - self.text-cursor-width {
+                    } else if cursor-position.x + self.x > parent.width - self.text-cursor-width {
                         self.computed-x = parent.width - cursor-position.x - self.text-cursor-width;
                     }
                     root.interacted();
@@ -97,6 +132,10 @@ export component SearchBar inherits Rectangle {
                 edited => { root.edited(self.text); }
 
                 key-pressed(event) => {
+                    if event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift) {
+                        root.show-edit-menu(Theme.spacing-sm + Theme.icon-sm + Theme.spacing-sm, root.height);
+                        return accept;
+                    }
                     if event.text == Key.DownArrow {
                         root.move-selection(1);
                         return accept;
@@ -111,6 +150,60 @@ export component SearchBar inherits Rectangle {
                         return accept;
                     }
                     return reject;
+                }
+            }
+        }
+    }
+
+    edit-menu := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: root.menu-x;
+        y: root.menu-y;
+        width: Theme.menu-width;
+        height: menu-layout.preferred-height;
+        forward-focus: paste-item;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            FocusScope {
+                focus-on-tab-navigation: false;
+                key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        edit-menu.close();
+                        accept
+                    } else {
+                        reject
+                    }
+                }
+
+                menu-layout := VerticalLayout {
+                    padding: Theme.spacing-sm;
+                    spacing: Theme.spacing-xs;
+
+                    EditMenuItem {
+                        text: @tr("Cut");
+                        interactive: search-input.has-selection;
+                        clicked => { search-input.cut(); edit-menu.close(); }
+                    }
+
+                    EditMenuItem {
+                        text: @tr("Copy");
+                        interactive: search-input.has-selection;
+                        clicked => { search-input.copy(); edit-menu.close(); }
+                    }
+
+                    paste-item := MenuItem {
+                        text: @tr("Paste");
+                        clicked => { search-input.paste(); edit-menu.close(); }
+                    }
+
+                    EditMenuItem {
+                        text: @tr("Select all");
+                        interactive: !root.text.is-empty;
+                        clicked => { search-input.select-all(); edit-menu.close(); }
+                    }
                 }
             }
         }

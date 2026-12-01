@@ -1,4 +1,6 @@
 import { EqualizerPopup } from "components/equalizer/equalizer-popup.slint";
+import { AudioOutputDialog } from "components/overlays/audio-output-dialog.slint";
+export { AudioOutputView, AudioOutputRow } from "states/audio-output-view.slint";
 export { EqualizerView, EqBandRow, FilterShape } from "states/equalizer-view.slint";
 import { Theme } from "theme.slint";
 import { Icons } from "icons.slint";
@@ -253,6 +255,7 @@ export component AppWindow inherits Window {
     // Resize-driven lyrics mode flips must land at their final geometry on the
     // same frame; the spring transition is for discrete open/close only.
     private property <bool> live-resize: false;
+    private property <bool> audio-output-from-settings: false;
     private property <duration> lyrics-anim-duration: root.live-resize ? 0ms : Theme.duration-normal;
 
     init => { Layout.page-bottom-inset = root.page-bottom-inset; }
@@ -599,6 +602,10 @@ export component AppWindow inherits Window {
 
                     settings-page := SettingsPage {
                         equalizer-requested => { equalizer-popup.show(); }
+                        audio-output-requested => {
+                            root.audio-output-from-settings = true;
+                            audio-output-dialog.open = true;
+                        }
                         page: NavPage.settings;
                         open-about => { about-dialog.open = true; }
                     }
@@ -680,8 +687,11 @@ export component AppWindow inherits Window {
                         enabled: !root.live-resize;
                     }
                     available-width: pages-host.width;
-                    equalizer-open: equalizer-popup.is-open;
                     equalizer-requested => { equalizer-popup.show(); }
+                    audio-output-requested => {
+                        root.audio-output-from-settings = false;
+                        audio-output-dialog.open = true;
+                    }
 
                     open-artist(artist) => { Navigation.open-artist(artist.id); }
                     open-album(id) => { Navigation.open-album(id); }
@@ -777,6 +787,17 @@ export component AppWindow inherits Window {
     join-playlist-dialog := JoinPlaylistDialogView { }
 
     confirm-dialog-view := ConfirmDialogView { }
+
+    audio-output-dialog := AudioOutputDialog {
+        dismissed => {
+            self.open = false;
+            if root.audio-output-from-settings {
+                settings-page.focus-audio-output();
+            } else {
+                dock.focus-more();
+            }
+        }
+    }
 
     about-dialog := AboutDialog {
         build-version: root.build-version;

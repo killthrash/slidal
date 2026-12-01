@@ -15,9 +15,11 @@ import { Library, Navigation, Player, Lyrics } from "../../states/index.slint";
 
 export component PlayerDock inherits Rectangle {
     in property <length> available-width: 0px;
-    in property <bool> equalizer-open;
     callback equalizer-requested();
+    callback audio-output-requested();
     callback lyrics-toggled;
+
+    public function focus-more() { more-button.focus(); }
 
     private property <bool> seeking-drag: false;
     private property <float> drag-value: 0;
@@ -32,7 +34,6 @@ export component PlayerDock inherits Rectangle {
     private property <length> menu-x;
     private property <length> menu-y;
     private property <length> menu-width: Theme.menu-width;
-    private property <bool> show-more: !root.show-playback-modes || (!root.show-lyrics && !Player.is-video) || Player.has-track;
     private property <length> volume-anchor-x;
     private property <length> volume-anchor-y;
     private property <length> actions-anchor-x;
@@ -222,7 +223,7 @@ export component PlayerDock inherits Rectangle {
                 clicked => { root.lyrics-toggled(); }
             }
 
-            if root.show-more: more-button := IconButton {
+            more-button := IconButton {
                 compact: true;
                 icon-commands: Icons.more-horizontal;
                 icon-viewbox: 640;
@@ -232,15 +233,6 @@ export component PlayerDock inherits Rectangle {
                     root.actions-anchor-y = more-button.absolute-position.y - root.absolute-position.y;
                     playback-menu.show();
                 }
-            }
-
-            if !root.show-more: IconButton {
-                compact: true;
-                icon-commands: Icons.sliders;
-                icon-viewbox: 640;
-                label: @tr("Equalizer");
-                is-active: root.equalizer-open;
-                clicked => { root.equalizer-requested(); }
             }
 
             volume-button := IconButton {
@@ -283,7 +275,7 @@ export component PlayerDock inherits Rectangle {
         width: Math.min(root.width, actions.preferred-width);
         height: actions.preferred-height;
         close-policy: PopupClosePolicy.close-on-click-outside;
-        forward-focus: equalizer-item;
+        forward-focus: audio-output-item;
 
         PopupPanel {
             width: 100%;
@@ -314,7 +306,14 @@ export component PlayerDock inherits Rectangle {
                     text: Lyrics.visible ? @tr("Hide lyrics") : @tr("Show lyrics");
                     clicked => { root.lyrics-toggled(); playback-menu.close(); }
                 }
-                equalizer-item := MenuItem {
+                audio-output-item := MenuItem {
+                    fit-content: true;
+                    text: @tr("Audio output");
+                    icon-commands: Icons.audio-output;
+                    icon-viewbox: 24;
+                    clicked => { playback-menu.close(); root.audio-output-requested(); }
+                }
+                MenuItem {
                     fit-content: true;
                     text: @tr("Equalizer");
                     icon-commands: Icons.sliders;

@@ -1,4 +1,5 @@
 import { Theme } from "../theme.slint";
+import { AudioOutputView } from "../states/audio-output-view.slint";
 import { PlumDark } from "../themes/plum-dark.slint";
 import { OliveDark } from "../themes/olive-dark.slint";
 import { ForestDark } from "../themes/forest-dark.slint";
@@ -57,6 +58,8 @@ export component SettingsSection {
 
 export component SettingsPage inherits PageSurface {
     callback equalizer-requested();
+    callback audio-output-requested();
+    public function focus-audio-output() { audio-output-action.focus(); }
     callback open-about();
 
     ScrollPage {
@@ -209,6 +212,19 @@ export component SettingsPage inherits PageSurface {
 
             SettingsSection {
                 title: @tr("Playback");
+
+                audio-output-action := SettingsAction {
+                    title: @tr("Audio output");
+                    description: AudioOutputView.fallback
+                        ? @tr("Using system default. Saved output unavailable.")
+                        : AudioOutputView.active-key == ""
+                            ? (AudioOutputView.active-name == "" ? @tr("System default")
+                                : @tr("System default ({0})", AudioOutputView.active-name))
+                            : AudioOutputView.active-name;
+                    icon: Icons.audio-output;
+                    icon-viewbox: 24;
+                    chosen => { root.audio-output-requested(); }
+                }
 
                 SettingsAction {
                     title: @tr("Equalizer");

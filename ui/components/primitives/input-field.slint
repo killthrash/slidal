@@ -1,18 +1,30 @@
 import { Theme } from "../../theme.slint";
+import { MenuItem } from "menu-item.slint";
+import { PopupPanel } from "popup-panel.slint";
+
+component EditMenuItem inherits MenuItem {
+    accessible-enabled: root.interactive;
+    opacity: root.interactive ? 1 : Theme.opacity-disabled;
+    accessible-action-default => {
+        if root.interactive { root.clicked(); }
+    }
+}
 
 export component InputField inherits Rectangle {
     in property <string> placeholder;
     in-out property <string> text;
     in property <bool> enabled: true;
     in property <string> label;
+    private property <length> menu-x;
+    private property <length> menu-y;
     callback accepted();
 
     height: Theme.control-md;
     border-radius: Theme.radius-m;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.border;
+    border-color: root.enabled && input.has-focus ? Theme.accent : Theme.border;
     background: Theme.card-bg;
-    clip: true;
+    opacity: root.enabled ? 1 : Theme.opacity-disabled;
 
     public function focus-input() {
         input.focus();
@@ -22,28 +34,127 @@ export component InputField inherits Rectangle {
         input.clear-focus();
     }
 
-    input := TextInput {
+    function show-edit-menu(x: length, y: length) {
+        input.focus();
+        root.menu-x = x;
+        root.menu-y = y;
+        edit-menu.show();
+    }
+
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.text;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right {
+                root.show-edit-menu(self.mouse-x, self.mouse-y);
+            }
+        }
+    }
+
+    Rectangle {
         x: Theme.spacing-sm;
         width: parent.width - 2 * Theme.spacing-sm;
         height: 100%;
-        vertical-alignment: center;
-        font-size: Theme.body-size;
-        color: Theme.text-primary;
-        selection-background-color: Theme.selected-bg;
-        selection-foreground-color: Theme.text-primary;
-        enabled: root.enabled;
-        text <=> root.text;
-        accepted => { root.accepted(); }
-        accessible-label: root.label;
+        clip: true;
+
+        Text {
+            width: 100%;
+            height: 100%;
+            vertical-alignment: center;
+            text: root.text == "" && input.preedit-text == "" ? root.placeholder : "";
+            font-size: Theme.body-size;
+            color: Theme.text-tertiary;
+            accessible-role: none;
+        }
+
+        input := TextInput {
+            property <length> scroll-offset;
+
+            x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.scroll-offset));
+            width: max(parent.width - self.text-cursor-width, self.preferred-width);
+            height: 100%;
+            vertical-alignment: center;
+            font-size: Theme.body-size;
+            color: Theme.text-primary;
+            selection-background-color: Theme.selected-bg;
+            selection-foreground-color: Theme.text-primary;
+            enabled: root.enabled;
+            text <=> root.text;
+            accessible-label: root.label;
+            accessible-placeholder-text: root.placeholder;
+
+            cursor-position-changed(position) => {
+                if position.x + self.x < 0px {
+                    self.scroll-offset = -position.x;
+                } else if position.x + self.x > parent.width - self.text-cursor-width {
+                    self.scroll-offset = parent.width - position.x - self.text-cursor-width;
+                }
+            }
+
+            key-pressed(event) => {
+                if root.enabled && (event.text == Key.Menu || (event.text == Key.F10 && event.modifiers.shift)) {
+                    root.show-edit-menu(Theme.spacing-sm, root.height);
+                    accept
+                } else {
+                    reject
+                }
+            }
+
+            accepted => { root.accepted(); }
+        }
     }
 
-    if root.text == "": Text {
-        x: Theme.spacing-sm;
-        height: 100%;
-        vertical-alignment: center;
-        text: root.placeholder;
-        font-size: Theme.body-size;
-        color: Theme.text-tertiary;
-        accessible-role: none;
+    edit-menu := PopupWindow {
+        close-policy: PopupClosePolicy.close-on-click-outside;
+        x: root.menu-x;
+        y: root.menu-y;
+        width: Theme.menu-width;
+        height: menu-layout.preferred-height;
+        forward-focus: paste-item;
+
+        PopupPanel {
+            width: 100%;
+            height: 100%;
+
+            FocusScope {
+                focus-on-tab-navigation: false;
+                key-pressed(event) => {
+                    if event.text == Key.Escape {
+                        edit-menu.close();
+                        accept
+                    } else {
+                        reject
+                    }
+                }
+
+                menu-layout := VerticalLayout {
+                    padding: Theme.spacing-sm;
+                    spacing: Theme.spacing-xs;
+
+                    EditMenuItem {
+                        text: @tr("Cut");
+                        interactive: input.has-selection;
+                        clicked => { input.cut(); edit-menu.close(); }
+                    }
+
+                    EditMenuItem {
+                        text: @tr("Copy");
+                        interactive: input.has-selection;
+                        clicked => { input.copy(); edit-menu.close(); }
+                    }
+
+                    paste-item := MenuItem {
+                        text: @tr("Paste");
+                        clicked => { input.paste(); edit-menu.close(); }
+                    }
+
+                    EditMenuItem {
+                        text: @tr("Select all");
+                        interactive: !root.text.is-empty;
+                        clicked => { input.select-all(); edit-menu.close(); }
+                    }
+                }
+            }
+        }
     }
 }

@@ -222,6 +222,7 @@ void SettingsStore::load()
     settings_.alphanumeric_keys = tidal::json::boolean(root, "alphanumeric_keys");
 
     settings_.language = k_languages[language_index(tidal::json::str(root, "language"))].id;
+    settings_.audio_output = tidal::json::str(root, "audio_output");
 
     const auto window_x = tidal::json::integer(root, "window_x", 0);
     const auto window_y = tidal::json::integer(root, "window_y", 0);
@@ -267,6 +268,7 @@ void SettingsStore::save() const
         w.kv("show_track_analysis", settings_.show_track_analysis);
         w.kv("alphanumeric_keys", settings_.alphanumeric_keys);
         w.kv("language", settings_.language);
+        w.kv("audio_output", settings_.audio_output);
         w.kv("hardware_acceleration", settings_.hardware_acceleration ? 1 : 0);
         if (settings_.window_geometry_valid()) {
             w.kv("window_x", settings_.window_x);
@@ -366,6 +368,14 @@ void SettingsStore::set_language(std::string_view language)
     if (language == settings_.language)
         return;
     settings_.language = language;
+    save();
+}
+
+void SettingsStore::set_audio_output(std::string_view output)
+{
+    if (settings_.audio_output == output)
+        return;
+    settings_.audio_output = output;
     save();
 }
 

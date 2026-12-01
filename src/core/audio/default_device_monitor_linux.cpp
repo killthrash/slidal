@@ -17,8 +17,8 @@ namespace
 class DefaultDeviceMonitorLinux final : public DefaultDeviceMonitor
 {
   public:
-    explicit DefaultDeviceMonitorLinux(std::function<void()> on_default_changed)
-        : on_default_changed_(std::move(on_default_changed))
+    explicit DefaultDeviceMonitorLinux(std::function<void(bool)> on_outputs_changed)
+        : on_outputs_changed_(std::move(on_outputs_changed))
     {
     }
 
@@ -58,7 +58,8 @@ class DefaultDeviceMonitorLinux final : public DefaultDeviceMonitor
     {
         if (pa_context_get_state(context) != PA_CONTEXT_READY)
             return;
-        if (auto *operation = pa_context_subscribe(context, PA_SUBSCRIPTION_MASK_SERVER, nullptr, nullptr))
+        constexpr auto mask = static_cast<pa_subscription_mask_t>(PA_SUBSCRIPTION_MASK_SERVER | PA_SUBSCRIPTION_MASK_SINK);
+        if (auto *operation = pa_context_subscribe(context, mask, nullptr, nullptr))
             pa_operation_unref(operation);
         read_default_sink(context, data);
     }
@@ -68,6 +69,9 @@ class DefaultDeviceMonitorLinux final : public DefaultDeviceMonitor
     {
         if ((event & PA_SUBSCRIPTION_EVENT_FACILITY_MASK) == PA_SUBSCRIPTION_EVENT_SERVER)
             read_default_sink(context, data);
+        else if ((event & PA_SUBSCRIPTION_EVENT_FACILITY_MASK) == PA_SUBSCRIPTION_EVENT_SINK &&
+                 (event & PA_SUBSCRIPTION_EVENT_TYPE_MASK) != PA_SUBSCRIPTION_EVENT_CHANGE)
+            static_cast<DefaultDeviceMonitorLinux *>(data)->on_outputs_changed_(false);
     }
 
     static void read_default_sink(pa_context *context, void *data)
@@ -84,11 +88,11 @@ class DefaultDeviceMonitorLinux final : public DefaultDeviceMonitor
         std::string sink = info->default_sink_name ? info->default_sink_name : "";
         const bool changed = monitor.default_sink_ && *monitor.default_sink_ != sink;
         monitor.default_sink_ = std::move(sink);
-        if (changed && monitor.on_default_changed_)
-            monitor.on_default_changed_();
+        if (changed)
+            monitor.on_outputs_changed_(true);
     }
 
-    std::function<void()> on_default_changed_;
+    std::function<void(bool)> on_outputs_changed_;
     std::optional<std::string> default_sink_;
     pa_threaded_mainloop *loop_{nullptr};
     pa_context *context_{nullptr};
@@ -99,11 +103,11 @@ class DefaultDeviceMonitorLinux final : public DefaultDeviceMonitor
 #endif
 
 std::unique_ptr<DefaultDeviceMonitor> DefaultDeviceMonitor::create(
-    [[maybe_unused]] std::function<void()> on_default_changed)
+    [[maybe_unused]] std::function<void(bool)> on_outputs_changed)
 {
 #ifdef SLIDAL_HAVE_PULSE
     // shortcut: monitor the initial PulseAudio connection, add reconnection if server restarts need recovery.
-    auto monitor = std::make_unique<DefaultDeviceMonitorLinux>(std::move(on_default_changed));
+    auto monitor = std::make_unique<DefaultDeviceMonitorLinux>(std::move(on_outputs_changed));
     if (monitor->start())
         return monitor;
 #endif

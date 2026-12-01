@@ -2,6 +2,7 @@
 
 #include "app-window.h"
 
+#include "controllers/audio_output_controller.h"
 #include "controllers/cover_loader.h"
 #include "controllers/equalizer_controller.h"
 #include "core/audio/audio_engine.h"
@@ -132,6 +133,7 @@ class PlayerController
     slint::ComponentHandle<AppWindow> window_;
     last_fm::PlaybackReporter last_fm_;
     audio::AudioEngine engine_;
+    AudioOutputController audio_output_;
     EqualizerController equalizer_;
     video::VideoEngine video_engine_;
     slint::Timer progress_timer_;

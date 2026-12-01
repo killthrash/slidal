@@ -1,0 +1,101 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { AudioOutputView } from "../../states/audio-output-view.slint";
+import { Clickable } from "../primitives/clickable.slint";
+import { DialogShell } from "./dialog-shell.slint";
+import { DialogBody } from "./dialog-body.slint";
+
+component OutputRow inherits Clickable {
+    in property <string> label;
+    in property <string> output-key;
+    private property <bool> selected: !AudioOutputView.loading && AudioOutputView.active-key == root.output-key;
+
+    height: Theme.control-lg;
+    border-radius: Theme.radius-m;
+    border-width: 1px;
+    border-color: root.has-focus ? Theme.accent : transparent;
+    background: root.selected || root.is-pressed ? Theme.selected-bg
+        : root.has-hover ? Theme.hover-bg : transparent;
+    accessible-role: radio-button;
+    accessible-label: root.label;
+    accessible-checked: root.selected;
+    accessible-enabled: !AudioOutputView.switching;
+    accessible-action-default => { root.clicked(); }
+    clicked => {
+        if !AudioOutputView.switching {
+            AudioOutputView.select(root.output-key);
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: Theme.spacing-sm;
+        padding-right: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        Text {
+            text: root.label;
+            color: Theme.text-primary;
+            font-size: Theme.body-size;
+            overflow: elide;
+            horizontal-stretch: 1;
+            accessible-role: none;
+        }
+
+        if root.selected : Path {
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            viewbox-width: 640;
+            viewbox-height: 640;
+            commands: Icons.check;
+            fill: Theme.accent;
+        }
+    }
+}
+
+export component AudioOutputDialog inherits DialogShell {
+    panel-label: @tr("Audio output");
+    panel-subtitle: @tr("Choose a playback device");
+    focus-target => { system-output.focus(); }
+    changed open => {
+        if root.open {
+            AudioOutputView.selection-failed = false;
+            AudioOutputView.refresh();
+        }
+    }
+
+    DialogBody {
+        VerticalLayout {
+            padding-left: Theme.spacing-lg;
+            padding-right: Theme.spacing-lg;
+            padding-bottom: Theme.spacing-lg;
+            spacing: Theme.spacing-xs;
+
+            system-output := OutputRow {
+                label: AudioOutputView.active-key == "" && AudioOutputView.active-name != ""
+                    ? @tr("System default ({0})", AudioOutputView.active-name)
+                    : @tr("System default");
+            }
+
+            for device in AudioOutputView.devices : OutputRow {
+                label: device.name;
+                output-key: device.key;
+            }
+
+            if AudioOutputView.loading || AudioOutputView.switching || AudioOutputView.selection-failed
+                || AudioOutputView.enumeration-failed || AudioOutputView.fallback
+                || AudioOutputView.devices.length == 0 : Text {
+                text: AudioOutputView.switching ? @tr("Switching audio output...")
+                    : AudioOutputView.selection-failed ? @tr("Couldn't switch audio output. Try again.")
+                    : AudioOutputView.loading ? @tr("Looking for audio devices...")
+                    : AudioOutputView.enumeration-failed ? @tr("Couldn't find audio devices. Reopen this window to try again.")
+                    : AudioOutputView.fallback ? @tr("Saved output unavailable. Using system default.")
+                    : @tr("No other audio outputs found.");
+                color: AudioOutputView.selection-failed || AudioOutputView.enumeration-failed
+                    ? Theme.danger : Theme.text-secondary;
+                font-size: Theme.small-size;
+                wrap: word-wrap;
+            }
+        }
+    }
+}

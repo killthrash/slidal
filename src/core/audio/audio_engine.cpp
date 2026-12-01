@@ -16,8 +16,8 @@ namespace slidal::audio
 
 using namespace std::chrono_literals;
 
-AudioEngine::AudioEngine(Dispatcher dispatch)
-    : dispatch_(std::move(dispatch)), device_{}
+AudioEngine::AudioEngine(Dispatcher dispatch, std::string preferred_output)
+    : dispatch_(std::move(dispatch)), device_{}, preferred_output_(std::move(preferred_output))
 {
     if (!rb_.init(ma_format_f32, static_cast<ma_uint32>(output_channels_),
                   static_cast<ma_uint32>(ring_capacity_))) {
@@ -32,9 +32,9 @@ AudioEngine::AudioEngine(Dispatcher dispatch)
     worker_ = std::jthread(
         [this](std::stop_token stop) {
             run(std::move(stop));
-            if (ma_device_get_state(&device_) == ma_device_state_started)
-                ma_device_stop(&device_);
-            ma_device_uninit(&device_);
+            close_device();
+            if (audio_context_ready_)
+                ma_context_uninit(&audio_context_);
         });
 }
 
@@ -44,9 +44,21 @@ std::string AudioEngine::device_error()
     return device_error_;
 }
 
-bool AudioEngine::init_device(std::uint64_t rate)
+bool AudioEngine::init_device(std::uint64_t rate, bool start)
 {
+    if (!ensure_audio_context())
+        return false;
+
     ma_device_config config = ma_device_config_init(ma_device_type_playback);
+    auto endpoint = active_output_;
+    if (!endpoint && audio_context_.backend == ma_backend_pulseaudio) {
+        ma_device_info default_output{};
+        if (ma_context_get_device_info(&audio_context_, ma_device_type_playback, nullptr,
+                                       &default_output) != MA_SUCCESS)
+            return false;
+        endpoint = default_output.id;
+    }
+    config.playback.pDeviceID = endpoint ? &*endpoint : nullptr;
     config.playback.format = ma_format_f32;
     config.playback.channels = static_cast<ma_uint32>(output_channels_);
     config.sampleRate = static_cast<ma_uint32>(rate);
@@ -54,19 +66,35 @@ bool AudioEngine::init_device(std::uint64_t rate)
     config.pUserData = this;
     // ponytail: miniaudio's auto-reroute stops/reinits the device from the OS notification
     // thread and deadlocked against our uninit (dump: OnDeviceStateChanged -> ma_device_stop
-    // vs ensure_device_running -> ma_device_uninit). All device recovery and default-device
-    // following goes through DefaultDeviceMonitor -> invalidate_device() -> the engine worker.
+    // vs ensure_device_running -> ma_device_uninit). The engine worker owns device recovery.
     config.wasapi.noAutoStreamRouting = MA_TRUE;
 
-    if (ma_device_init(nullptr, &config, &device_) != MA_SUCCESS)
+    if (ma_device_init(&audio_context_, &config, &device_) != MA_SUCCESS)
         return false;
+    if (!start) {
+        ma_device_uninit(&device_);
+        return true;
+    }
+    ma_device_set_master_volume(&device_, volume_.load(std::memory_order_relaxed));
     if (ma_device_start(&device_) != MA_SUCCESS) {
         ma_device_uninit(&device_);
         return false;
     }
+    opened_output_ = endpoint;
+    if (audio_context_.backend == ma_backend_wasapi)
+        opened_output_ = device_.playback.id;
     device_rate_.store(device_.playback.internalSampleRate);
-    ma_device_set_master_volume(&device_, volume_.load(std::memory_order_relaxed));
     return true;
+}
+
+void AudioEngine::close_device()
+{
+    opened_output_.reset();
+    device_rate_.store(0);
+    if (ma_device_get_state(&device_) != ma_device_state_uninitialized) {
+        ma_device_uninit(&device_);
+        spectrum_buffer_.flush();
+    }
 }
 
 bool AudioEngine::select_output_rate(std::uint64_t rate)
@@ -74,16 +102,21 @@ bool AudioEngine::select_output_rate(std::uint64_t rate)
     if (rate == output_rate_.load() && ma_device_get_state(&device_) == ma_device_state_started)
         return true;
 
-    if (ma_device_get_state(&device_) != ma_device_state_uninitialized)
-        ma_device_uninit(&device_);
-    device_rate_.store(0);
+    close_device();
     // The callback is stopped, so the worker can discard the outgoing track's frames.
     rb_.check_flush();
     auto selected_rate = rate;
-    if (!suspended_.load(std::memory_order_relaxed) && !init_device(rate)) {
-        if (!init_device(0))
-            return false;
-        selected_rate = device_.sampleRate;
+    if (!suspended_.load(std::memory_order_relaxed)) {
+        while (!init_device(rate)) {
+            if (init_device(0)) {
+                selected_rate = device_.sampleRate;
+                break;
+            }
+            if (!active_output_)
+                return false;
+            active_output_.reset();
+            publish_outputs();
+        }
     }
 
     std::lock_guard lock(equalizer_mutex_);
@@ -107,14 +140,20 @@ void AudioEngine::set_equalizer(const EqSettings &settings)
 
 void AudioEngine::ensure_device_running(std::stop_token stop)
 {
-    if (suspended_.load(std::memory_order_relaxed) || state() == State::stopped)
+    if (suspended_.load(std::memory_order_relaxed))
         return;
 
     if (ma_device_get_state(&device_) == ma_device_state_started)
         return;
 
-    if (ma_device_get_state(&device_) != ma_device_state_uninitialized)
-        ma_device_uninit(&device_);
+    if (opened_output_) {
+        update_outputs(false);
+        close_device();
+    }
+    if (state() != State::playing)
+        return;
+
+    close_device();
 
     while (!stopped_.load(std::memory_order_relaxed) && !stop.stop_requested()) {
         if (init_device(output_rate_.load())) {
@@ -122,6 +161,11 @@ void AudioEngine::ensure_device_running(std::stop_token stop)
             device_error_.clear();
             device_error_reported_.store(false, std::memory_order_relaxed);
             return;
+        }
+        if (active_output_) {
+            active_output_.reset();
+            publish_outputs();
+            continue;
         }
         std::function<void(Error)> on_error;
         {
@@ -704,14 +748,17 @@ void AudioEngine::execute(Command command, const std::function<void(Error)> &on_
     }
     case Command::Kind::suspend:
     case Command::Kind::rebuild: {
-        device_rate_.store(0);
-        spectrum_buffer_.flush();
-        if (ma_device_get_state(&device_) != ma_device_state_uninitialized)
-            ma_device_uninit(&device_);
+        close_device();
         if (command.done)
             command.done->set_value();
         return;
     }
+    case Command::Kind::refresh_outputs:
+        update_outputs(command.default_changed);
+        return;
+    case Command::Kind::select_output:
+        switch_output(command.output_key);
+        return;
     case Command::Kind::set_volume: {
         std::lock_guard lock(command_mutex_);
         if (ma_device_get_state(&device_) == ma_device_state_started)
@@ -992,7 +1039,7 @@ void AudioEngine::run(std::stop_token stop)
         const bool drained = !finished_posted_ && decode_done_ && !splicing_.load(std::memory_order_relaxed) &&
             rb_.available_read() == 0 && !compatible_next && !pending_present_.load(std::memory_order_relaxed) &&
             !prepare_busy_.load(std::memory_order_relaxed) && state() == State::playing &&
-            !suspended_.load(std::memory_order_relaxed);
+            !suspended_.load(std::memory_order_relaxed) && device_rate() != 0;
         if (!drained) {
             reopen_after.reset();
         } else if (prepared_next) {

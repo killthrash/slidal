@@ -10,7 +10,7 @@ class DefaultDeviceMonitor
 {
   public:
     static std::unique_ptr<DefaultDeviceMonitor> create(
-        std::function<void()> on_default_changed);
+        std::function<void(bool default_changed)> on_outputs_changed);
 
     virtual ~DefaultDeviceMonitor() = default;
 

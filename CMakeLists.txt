@@ -46,6 +46,7 @@ add_executable(slidal WIN32
     src/core/audio/flac_decoder.cpp
     src/core/audio/equalizer.cpp
     src/core/audio/audio_engine.cpp
+    src/core/audio/audio_output.cpp
     src/core/image/image_store.cpp
     src/controllers/cover_loader.cpp
     src/controllers/card_rows.cpp
@@ -57,6 +58,7 @@ add_executable(slidal WIN32
     src/controllers/artist_controller.cpp
     src/controllers/search_controller.cpp
     src/controllers/equalizer_controller.cpp
+    src/controllers/audio_output_controller.cpp
     src/controllers/player_controller.cpp
     src/core/tidal/activity.cpp
     src/controllers/activity_controller.cpp

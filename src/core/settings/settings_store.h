@@ -50,6 +50,7 @@ struct Settings {
     bool show_track_analysis{false};
     bool alphanumeric_keys{false};
     std::string language{"en"};
+    std::string audio_output;
 
     [[nodiscard]] bool window_geometry_valid() const { return window_width > 0 && window_height > 0; }
 };
@@ -71,6 +72,7 @@ class SettingsStore
     void set_sidebar_collapsed(bool collapsed);
     void set_autoplay(bool enabled);
     void set_language(std::string_view language);
+    void set_audio_output(std::string_view output);
     void set_hardware_acceleration(bool enabled);
     void set_show_track_analysis(bool enabled);
     void set_alphanumeric_keys(bool enabled);

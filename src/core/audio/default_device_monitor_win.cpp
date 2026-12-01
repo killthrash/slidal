@@ -13,8 +13,8 @@ namespace
 class DeviceNotificationClient final : public IMMNotificationClient
 {
   public:
-    explicit DeviceNotificationClient(std::function<void()> on_default_changed)
-        : on_default_changed_(std::move(on_default_changed))
+    explicit DeviceNotificationClient(std::function<void(bool)> on_outputs_changed)
+        : on_outputs_changed_(std::move(on_outputs_changed))
     {
     }
 
@@ -41,30 +41,29 @@ class DeviceNotificationClient final : public IMMNotificationClient
         return remaining;
     }
 
-    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR device_id, DWORD new_state) override
+    HRESULT STDMETHODCALLTYPE OnDeviceStateChanged(LPCWSTR, DWORD) override
     {
-        (void)device_id;
-        (void)new_state;
+        on_outputs_changed_(false);
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR device_id) override
+    HRESULT STDMETHODCALLTYPE OnDeviceAdded(LPCWSTR) override
     {
-        (void)device_id;
+        on_outputs_changed_(false);
         return S_OK;
     }
 
-    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR device_id) override
+    HRESULT STDMETHODCALLTYPE OnDeviceRemoved(LPCWSTR) override
     {
-        (void)device_id;
+        on_outputs_changed_(false);
         return S_OK;
     }
 
     HRESULT STDMETHODCALLTYPE OnDefaultDeviceChanged(EDataFlow flow, ERole role,
-                                                     LPCWSTR default_device_id) override
+                                                     LPCWSTR) override
     {
-        if (flow == eRender && role == eConsole && default_device_id && on_default_changed_)
-            on_default_changed_();
+        if (flow == eRender && role == eConsole)
+            on_outputs_changed_(true);
         return S_OK;
     }
 
@@ -77,15 +76,15 @@ class DeviceNotificationClient final : public IMMNotificationClient
     }
 
   private:
-    std::function<void()> on_default_changed_;
+    std::function<void(bool)> on_outputs_changed_;
     std::atomic<ULONG> ref_count_{1};
 };
 
 class DefaultDeviceMonitorWin final : public DefaultDeviceMonitor
 {
   public:
-    explicit DefaultDeviceMonitorWin(std::function<void()> on_default_changed)
-        : client_(new DeviceNotificationClient(std::move(on_default_changed)))
+    explicit DefaultDeviceMonitorWin(std::function<void(bool)> on_outputs_changed)
+        : client_(new DeviceNotificationClient(std::move(on_outputs_changed)))
     {
         const HRESULT hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL,
                                             __uuidof(IMMDeviceEnumerator),
@@ -100,10 +99,10 @@ class DefaultDeviceMonitorWin final : public DefaultDeviceMonitor
 
     ~DefaultDeviceMonitorWin() override
     {
-        if (!enumerator_)
-            return;
-        enumerator_->UnregisterEndpointNotificationCallback(client_);
-        enumerator_->Release();
+        if (enumerator_) {
+            enumerator_->UnregisterEndpointNotificationCallback(client_);
+            enumerator_->Release();
+        }
         client_->Release();
     }
 
@@ -115,9 +114,9 @@ class DefaultDeviceMonitorWin final : public DefaultDeviceMonitor
 } // namespace
 
 std::unique_ptr<DefaultDeviceMonitor> DefaultDeviceMonitor::create(
-    std::function<void()> on_default_changed)
+    std::function<void(bool)> on_outputs_changed)
 {
-    return std::make_unique<DefaultDeviceMonitorWin>(std::move(on_default_changed));
+    return std::make_unique<DefaultDeviceMonitorWin>(std::move(on_outputs_changed));
 }
 
 } // namespace slidal::audio

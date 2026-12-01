@@ -1418,3 +1418,48 @@ msgstr "Nie udało się połączyć z Last.fm. Spróbuj ponownie."
 
 msgid "Send the tracks you play to Last.fm"
 msgstr "Wysyłaj informacje o odtwarzanych utworach do Last.fm"
+
+msgid "Cut"
+msgstr "Wytnij"
+
+msgid "Copy"
+msgstr "Kopiuj"
+
+msgid "Paste"
+msgstr "Wklej"
+
+msgid "Select all"
+msgstr "Zaznacz wszystko"
+
+msgid "Audio output"
+msgstr "Wyjście audio"
+
+msgid "Choose a playback device"
+msgstr "Wybierz urządzenie do odtwarzania"
+
+msgid "System default"
+msgstr "Domyślne urządzenie systemowe"
+
+msgid "System default ({0})"
+msgstr "Domyślne urządzenie systemowe ({0})"
+
+msgid "Using system default. Saved output unavailable."
+msgstr "Używane jest urządzenie domyślne. Zapisane wyjście audio jest niedostępne."
+
+msgid "Switching audio output..."
+msgstr "Zmienianie wyjścia audio..."
+
+msgid "Couldn't switch audio output. Try again."
+msgstr "Nie udało się zmienić wyjścia audio. Spróbuj ponownie."
+
+msgid "Looking for audio devices..."
+msgstr "Wyszukiwanie urządzeń audio..."
+
+msgid "Couldn't find audio devices. Reopen this window to try again."
+msgstr "Nie udało się wyszukać urządzeń audio. Otwórz ponownie to okno, aby spróbować jeszcze raz."
+
+msgid "Saved output unavailable. Using system default."
+msgstr "Zapisane wyjście audio jest niedostępne. Używane jest urządzenie domyślne."
+
+msgid "No other audio outputs found."
+msgstr "Nie znaleziono innych wyjść audio."

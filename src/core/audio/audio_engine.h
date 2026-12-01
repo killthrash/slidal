@@ -16,6 +16,7 @@
 #include <future>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <span>
 #include <stop_token>
 #include <string>
@@ -34,7 +35,23 @@ class AudioEngine
 
     enum class Error { no_output_device, conversion_failed, stream_failed, decode_failed, seek_failed };
 
-    explicit AudioEngine(Dispatcher dispatch);
+    struct OutputDevice {
+        std::string key;
+        std::string name;
+        bool is_default;
+        bool operator==(const OutputDevice &) const = default;
+    };
+
+    struct Outputs {
+        std::vector<OutputDevice> devices;
+        std::string preferred_key;
+        std::string active_key;
+        bool enumeration_failed{false};
+        bool selection_failed{false};
+        bool selection_finished{false};
+    };
+
+    explicit AudioEngine(Dispatcher dispatch, std::string preferred_output = {});
     ~AudioEngine();
     void shutdown();
 
@@ -64,6 +81,9 @@ class AudioEngine
     void suspend();
     void resume();
     void invalidate_device();
+    void refresh_outputs(bool default_changed = false);
+    void select_output(std::string key);
+    void set_on_outputs_changed(std::function<void(Outputs)> callback);
 
     [[nodiscard]] std::uint64_t position_ms() const;
     [[nodiscard]] std::uint64_t rendered_ns() const
@@ -89,7 +109,9 @@ class AudioEngine
                           seek,
                           suspend,
                           set_volume,
-                          rebuild } kind;
+                          rebuild,
+                          refresh_outputs,
+                          select_output } kind;
         std::unique_ptr<AudioDecoder> decoder;
         bool play{false};
         std::uint64_t target_ms{0};
@@ -98,13 +120,26 @@ class AudioEngine
         std::shared_ptr<std::promise<void>> done;
         bool already_open{false};
         std::function<void(std::uint64_t)> on_started;
+        std::string output_key;
+        bool default_changed{false};
+    };
+
+    struct OutputEndpoint {
+        OutputDevice device;
+        ma_device_id id;
     };
 
     static void render_trampoline(ma_device *device, void *output, const void *input,
                                   ma_uint32 frame_count);
     void render(float *output, ma_uint32 frame_count);
     void run(std::stop_token stop);
-    bool init_device(std::uint64_t rate);
+    bool ensure_audio_context();
+    bool init_device(std::uint64_t rate, bool start = true);
+    void close_device();
+    bool enumerate_outputs();
+    void update_outputs(bool default_changed);
+    void switch_output(const std::string &key);
+    void publish_outputs(bool selection_finished = false, bool selection_failed = false);
     bool select_output_rate(std::uint64_t rate);
     bool can_splice() const;
     void advance_after_drain(const std::function<void(Error)> &on_error);
@@ -130,6 +165,15 @@ class AudioEngine
     std::function<void(Error)> on_error_;
 
     ma_device device_;
+    ma_context audio_context_{};
+    bool audio_context_ready_{false};
+    std::vector<OutputEndpoint> output_endpoints_;
+    std::string preferred_output_;
+    std::optional<ma_device_id> active_output_;
+    std::optional<ma_device_id> opened_output_;
+    bool resolve_preferred_output_{true};
+    bool output_enumeration_failed_{false};
+    std::function<void(Outputs)> on_outputs_changed_;
     ma_data_converter converter_;
     bool converter_active_{false};
     std::vector<float> input_scratch_;

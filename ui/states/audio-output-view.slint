@@ -1,0 +1,18 @@
+export struct AudioOutputRow {
+    key: string,
+    name: string,
+}
+
+export global AudioOutputView {
+    in property <[AudioOutputRow]> devices;
+    in property <string> active-key;
+    in property <string> active-name;
+    in property <bool> fallback;
+    in property <bool> loading: true;
+    in property <bool> enumeration-failed;
+    in property <bool> switching;
+    in-out property <bool> selection-failed;
+
+    callback refresh();
+    callback select(string);
+}
