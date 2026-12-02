@@ -9,7 +9,7 @@
   </div>
   <p>
     <a href="LICENSES/GPL-3.0-or-later.txt"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
-    <a href="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml"><img src="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml/badge.svg?branch=main" alt="REUSE compliance"></a>
+    <a href="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml"><img src="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml/badge.svg?branch=main" alt="Pull request CI"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/downloads/szaaamerik/slidal/total" alt="Downloads across all releases"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/v/release/szaaamerik/slidal?display_name=tag&include_prereleases&sort=semver&label=release" alt="Latest release"></a>
   </p>
@@ -21,7 +21,7 @@
 
 Download Slidal for your platform, then open it and sign in with your TIDAL account. [Browse GitHub Releases](https://github.com/szaaamerik/slidal/releases).
 
-The [development prerelease](https://github.com/szaaamerik/slidal/releases/tag/development) tracks successful builds from `main`.
+The [development prerelease](https://github.com/szaaamerik/slidal/releases/tag/development) contains the latest manually published Windows and Linux preview from `main`.
 
 ### Windows specifics
 
