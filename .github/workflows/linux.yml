@@ -45,7 +45,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
             "-DSLIDAL_BUILD_VERSION=$build_version" "-DSLIDAL_RELEASE_BUILD=$release_build"
-          cmake --build build -j 1
+          cmake --build build
       - name: Package DEB and AppImage
         if: github.event_name != 'pull_request'
         env:

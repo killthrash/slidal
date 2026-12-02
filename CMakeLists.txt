@@ -9,7 +9,12 @@ set_property(SOURCE src/main.cpp PROPERTY COMPILE_DEFINITIONS
     "SLIDAL_RELEASE_BUILD=$<BOOL:${SLIDAL_RELEASE_BUILD}>"
 )
 
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+option(SLIDAL_STATIC_CRT "Link the Windows CRT statically for distribution" OFF)
+if(SLIDAL_STATIC_CRT)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+else()
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

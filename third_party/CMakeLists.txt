@@ -11,16 +11,7 @@ endif()
 
 set(SLINT_FEATURE_RENDERER_SKIA ON)
 set(SLINT_FEATURE_RENDERER_FEMTOVG OFF)
-if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-  set(SLINT_FEATURE_MCP ON)
-  set(SLINT_FEATURE_SYSTEM_TESTING ON)
-  set(SLINT_FEATURE_LIVE_PREVIEW ON)
-else()
-  set(SLINT_FEATURE_MCP OFF)
-  set(SLINT_FEATURE_SYSTEM_TESTING OFF)
-  set(SLINT_FEATURE_LIVE_PREVIEW OFF)
-  set(SLINT_FEATURE_INTERPRETER OFF)
-endif()
+set(SLINT_FEATURE_INTERPRETER OFF)
 
 FetchContent_Declare(
   Slint
@@ -32,22 +23,16 @@ set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(Slint)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 
-if (WIN32 AND TARGET slint_cpp)
+if (WIN32 AND SLIDAL_STATIC_CRT AND TARGET slint_cpp)
     corrosion_add_target_rustflags(slint_cpp "-Ctarget-feature=+crt-static")
 endif()
 
-get_target_property(SLIDAL_SLINT_FEATURES Slint::Slint SLINT_ENABLED_FEATURES)
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-  if (NOT "MCP" IN_LIST SLIDAL_SLINT_FEATURES)
-    message(FATAL_ERROR "Debug build requires a Slint with the MCP feature enabled; got: ${SLIDAL_SLINT_FEATURES}")
-  endif()
   foreach(slidal_slint_crate slint_cpp slint-cpp slint-compiler slint_compiler)
     if (TARGET ${slidal_slint_crate})
       set_property(TARGET ${slidal_slint_crate} PROPERTY INTERFACE_CORROSION_CARGO_PROFILE release)
     endif()
   endforeach()
-elseif ("MCP" IN_LIST SLIDAL_SLINT_FEATURES)
-  message(FATAL_ERROR "Release build must not embed the Slint MCP debug server; got: ${SLIDAL_SLINT_FEATURES}")
 endif()
 
 set(SAUCER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -171,3 +156,6 @@ FetchContent_Declare(
     GIT_TAG        dc264854d1f76c370b65b18d9f303a95f7f21ab1 # v1.6.0-641
 )
 FetchContent_MakeAvailable(Bento4)
+if(MSVC)
+    set_property(TARGET ap4 PROPERTY MSVC_RUNTIME_LIBRARY "${CMAKE_MSVC_RUNTIME_LIBRARY}")
+endif()

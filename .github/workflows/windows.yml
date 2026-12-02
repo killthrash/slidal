@@ -120,8 +120,8 @@ jobs:
             $packageVersion = $buildVersion
           }
           "PACKAGE_VERSION=$packageVersion" >> $env:GITHUB_ENV
-          $env:BUILD_CMAKE_ARGS = "-DCMAKE_C_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_CXX_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DSLIDAL_BUILD_VERSION=$buildVersion -DSLIDAL_RELEASE_BUILD=$releaseBuild"
-          & platform\windows\build.bat -j 1
+          $env:BUILD_CMAKE_ARGS = "-DCMAKE_C_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_CXX_COMPILER_LAUNCHER=`"$sccache`" -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCMAKE_POLICY_DEFAULT_CMP0141=NEW -DSLIDAL_BUILD_VERSION=$buildVersion -DSLIDAL_STATIC_CRT=ON -DSLIDAL_RELEASE_BUILD=$releaseBuild"
+          & platform\windows\build.bat
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compiler cache stats
         if: success()
