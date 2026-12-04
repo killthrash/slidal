@@ -1481,3 +1481,78 @@ msgstr "{0}: {1}"
 
 msgid "Dismiss notification"
 msgstr "Zamknij powiadomienie"
+
+msgid "Choose a playback device and set up bit-perfect output."
+msgstr "Wybierz urządzenie do odtwarzania i ustaw tryb bit-perfect."
+
+msgid "Playback devices"
+msgstr "Urządzenia do odtwarzania"
+
+msgid "The saved device is unavailable. Choose a playback device."
+msgstr "Zapisane urządzenie jest niedostępne. Wybierz urządzenie do odtwarzania."
+
+msgid "Bit-perfect options"
+msgstr "Opcje trybu bit-perfect"
+
+msgid "Exclusive mode"
+msgstr "Tryb wyłączny"
+
+msgid "Choose a playback device to use exclusive mode."
+msgstr "Wybierz urządzenie do odtwarzania, aby użyć trybu wyłącznego."
+
+msgid "While exclusive playback is active, only Slidal can play audio through this device."
+msgstr "Podczas odtwarzania w trybie wyłącznym tylko Slidal może odtwarzać dźwięk na tym urządzeniu."
+
+msgid "Turn down the volume on your device before enabling exclusive mode. The app's volume control will be disabled."
+msgstr "Przed włączeniem trybu wyłącznego ścisz urządzenie. Regulacja głośności w aplikacji będzie niedostępna."
+
+msgid "Enable exclusive mode"
+msgstr "Włącz tryb wyłączny"
+
+msgid "Require bit-perfect output"
+msgstr "Wymagaj trybu bit-perfect"
+
+msgid "Stop playback if bit-perfect output is unavailable."
+msgstr "Zatrzymaj odtwarzanie, jeśli tryb bit-perfect jest niedostępny."
+
+msgid "Playback stopped. {0}"
+msgstr "Odtwarzanie zatrzymane. {0}"
+
+msgid "Bit-perfect ({0}-bit, {1} Hz). EQ and volume normalization are off."
+msgstr "Bit-perfect ({0} bitów, {1} Hz). Korektor i normalizacja głośności są wyłączone."
+
+msgid "Playing with audio processing."
+msgstr "Odtwarzanie z przetwarzaniem dźwięku."
+
+msgid "Unmute the app and set its volume to 100% before trying again."
+msgstr "Wyłącz wyciszenie w aplikacji i ustaw głośność na 100%, zanim spróbujesz ponownie."
+
+msgid "Checking for a compatible audio format..."
+msgstr "Sprawdzanie zgodności formatów audio..."
+
+msgid "The app can't access this device directly."
+msgstr "Aplikacja nie ma bezpośredniego dostępu do tego urządzenia."
+
+msgid "Use your device's volume control."
+msgstr "Użyj regulacji głośności na urządzeniu."
+
+msgid "Play with audio processing"
+msgstr "Odtwórz z przetwarzaniem dźwięku"
+
+msgid "Adjust volume on your device"
+msgstr "Reguluj głośność na urządzeniu"
+
+msgid "Unmute the app and set its volume to 100%, then try bit-perfect playback again."
+msgstr "Wyłącz wyciszenie w aplikacji i ustaw głośność na 100%, a potem spróbuj ponownie odtworzyć utwór w trybie bit-perfect."
+
+msgid "Bit-perfect playback is unavailable on the selected device."
+msgstr "Na wybranym urządzeniu odtwarzanie w trybie bit-perfect jest niedostępne."
+
+msgid "This device can't play this track in bit-perfect mode."
+msgstr "To urządzenie nie może odtworzyć tego utworu w trybie bit-perfect."
+
+msgid "Videos require audio processing."
+msgstr "Odtwarzanie wideo wymaga przetwarzania dźwięku."
+
+msgid "{0}. {1}"
+msgstr "{0}. {1}"

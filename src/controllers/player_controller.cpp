@@ -351,12 +351,13 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
           });
       }),
       engine_(std::move(dispatch), settings_.get().audio_output),
-      audio_output_(window_->global<AudioOutputView>(), engine_, settings_),
+      audio_output_(window_->global<AudioOutputView>(), engine_, settings_,
+                    [this] { renegotiate_audio_output(); }),
       equalizer_(window_->global<EqualizerView>(), engine_, settings_)
 {
     volume_ = settings_.get().volume;
     power_monitor_ =
-        power::PowerMonitor::create([this] { engine_.invalidate_device(); });
+        power::PowerMonitor::create([this](bool sleeping) { engine_.set_system_sleeping(sleeping); });
     default_device_monitor_ =
         audio::DefaultDeviceMonitor::create([this](bool default_changed) { engine_.refresh_outputs(default_changed); });
 
@@ -373,6 +374,9 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
     player.on_play_context_shuffled(
         [this](std::shared_ptr<slint::Model<Song>> songs, int index, const PlayContext &context) { play_context(std::move(songs), index, true, context); });
     player.on_toggle_play([this] { toggle_playback(); });
+    window_->global<AudioOutputView>().on_recover_playback([this](bool use_processing) {
+        recover_bit_perfect(use_processing);
+    });
     player.on_next([this] { skip_forward(); });
     player.on_previous([this] { go_back(); });
     player.on_toggle_shuffle([this] { toggle_shuffle(); });
@@ -386,8 +390,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
             muted_ = !muted_;
             if (video_active_)
                 video_engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
-            else
-                engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
+            engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume_));
             window_->global<Player>().set_is_muted(muted_);
             if (media_controls_)
                 media_controls_->set_volume(muted_ ? 0.0 : volume_ / 100.0);
@@ -409,11 +412,14 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         });
     player.on_volume_changed(
         [this](int volume) {
+            if (!video_active_ && engine_.direct_active()) {
+                window_->global<Player>().set_volume(volume_);
+                return;
+            }
             volume_ = volume;
             if (video_active_)
                 video_engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume));
-            else
-                engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume));
+            engine_.set_volume(muted_ ? 0.0f : perceptual_volume(volume));
             if (media_controls_)
                 media_controls_->set_volume(muted_ ? 0.0 : volume_ / 100.0);
             settings_timer_.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(400),
@@ -473,6 +479,7 @@ PlayerController::PlayerController(tidal::TidalClient &client, tidal::FavoritesS
         });
 
     engine_.set_volume(perceptual_volume(volume_));
+    engine_.set_direct_output(settings_.get().bit_perfect, settings_.get().bit_perfect_strict);
     engine_.set_on_finished([this](std::uint64_t output_ns) { on_finished(output_ns); });
     engine_.set_on_advanced([this](std::uint64_t output_ns) { on_advanced(output_ns); });
     engine_.set_on_error(
@@ -516,17 +523,8 @@ void PlayerController::play_context(std::shared_ptr<slint::Model<Song>> songs, i
         const bool same_media = current.id == clicked->track.id && current.is_video == clicked->track.is_video;
         if (same_media && (clicked->track.is_video
                                ? video_engine_.state() != video::VideoEngine::State::stopped
-                               : engine_.state() != audio::AudioEngine::State::stopped)) {
-            if (clicked->track.is_video) {
-                if (video_engine_.state() == video::VideoEngine::State::playing)
-                    video_engine_.pause();
-                else
-                    video_engine_.play();
-            } else if (engine_.state() == audio::AudioEngine::State::playing) {
-                engine_.pause();
-            } else {
-                engine_.play();
-            }
+                               : audio_loading_ || engine_.state() != audio::AudioEngine::State::stopped)) {
+            toggle_playback();
             return;
         }
     }
@@ -639,6 +637,7 @@ void PlayerController::extend_radio()
 void PlayerController::stop_after_queue_end()
 {
     invalidate_prefetch();
+    play_requested_ = false;
     window_->global<Player>().set_is_playing(false);
 }
 
@@ -681,6 +680,9 @@ void PlayerController::play_history(int position)
 
 void PlayerController::start_track(const Track &track)
 {
+    restore_position_ms_ = 0;
+    use_processing_ = false;
+    play_requested_ = true;
     if (track.is_video) {
         play_video(std::to_string(track.id), track);
         sync_history_model();
@@ -689,11 +691,66 @@ void PlayerController::start_track(const Track &track)
     if (video_active_)
         end_video({});
     ++generation_;
-    prefetched_index_.reset();
-    prefetch_in_flight_ = false;
+    invalidate_prefetch();
     apply_track(track, generation_);
-    resolve(track.id, settings_.get().streaming_quality, generation_);
+    resolve_current_audio();
     sync_history_model();
+}
+
+void PlayerController::resolve_current_audio()
+{
+    audio_loading_ = true;
+    resolving_audio_ = true;
+    retrying_lossless_ = false;
+    fallback_to_processing_ = false;
+    engine_.pause();
+    resolve(current_track().id, settings_.get().streaming_quality, generation_);
+}
+
+void PlayerController::renegotiate_audio_output()
+{
+    invalidate_prefetch();
+    if (has_current() && window_->global<AudioOutputView>().get_playback_blocked()) {
+        recover_bit_perfect(false);
+        return;
+    }
+    if (!has_current() || current_track().is_video || media_stopped_ ||
+        (!audio_loading_ && engine_.state() == audio::AudioEngine::State::stopped))
+        return;
+
+    if (!audio_loading_)
+        restore_position_ms_ = engine_.position_ms();
+    ++generation_;
+    window_->global<Player>().set_error(slint::SharedString{});
+    resolve_current_audio();
+}
+
+void PlayerController::recover_bit_perfect(bool use_processing)
+{
+    if (!has_current() || window_->global<AudioOutputView>().get_switching() ||
+        !window_->global<AudioOutputView>().get_playback_blocked())
+        return;
+    const auto &notifier = window_->global<Notifier>();
+    if (notifier.get_audio_output_action())
+        notifier.invoke_dismiss();
+    if (current_track().is_video) {
+        play_video(current_video_id_, current_track(), use_processing);
+        return;
+    }
+    ++generation_;
+    use_processing_ = use_processing;
+    play_requested_ = true;
+    media_stopped_ = false;
+    window_->global<AudioOutputView>().set_playback_error(slint::SharedString{});
+    window_->global<Player>().set_error(slint::SharedString{});
+    resolve_current_audio();
+}
+
+void PlayerController::block_bit_perfect(slint::SharedString reason)
+{
+    media_stopped_ = true;
+    window_->global<AudioOutputView>().set_playback_error(reason);
+    handle_playback_failure(reason, false);
 }
 
 void PlayerController::begin_track_from_queue_front()
@@ -1102,19 +1159,33 @@ void PlayerController::on_playback_info(std::string body, int track_id,
     current_loudness_ = loudness;
     playing_generation_ = generation;
     pending_quality_label_.clear();
-    window_->global<Player>().set_quality_label(slint::SharedString{label});
     if (!engine_.ready()) {
         handle_playback_failure(window_->global<UiMessages>().invoke_no_audio_output_device_available(), false);
         return;
     }
+    resolving_audio_ = false;
     engine_.resume();
-    engine_.load(std::move(decoder), true,
+    engine_.load(std::move(decoder), play_requested_,
                  normalization_gain_db(loudness, settings_.get().normalization_target),
-                 [this, generation, track = current_track()](std::uint64_t output_ns) {
-                     last_fm_.end(output_ns);
-                     if (generation == generation_ && !video_active_ && !media_stopped_)
+                 [this, generation, label, track = current_track()](std::uint64_t output_ns, unsigned bits, unsigned rate) {
+                     if (generation == generation_ && !video_active_ && !media_stopped_) {
+                         audio_loading_ = false;
+                         last_fm_.end(output_ns);
                          begin_last_fm_track(track, output_ns);
-                 });
+                         const auto format = bits && rate ? tidal::format_quality(bits, rate, 0) : label;
+                         window_->global<Player>().set_quality_label(slint::SharedString{format});
+                         push_media_position();
+                     }
+                 },
+                 quality == tidal::StreamingQuality::hi_res_lossless && !use_processing_ && !fallback_to_processing_
+                     ? std::function<void()>{[this, generation, track_id] {
+                           if (generation == generation_ && !video_active_ && !media_stopped_) {
+                               resolving_audio_ = true;
+                               retrying_lossless_ = true;
+                               resolve(track_id, tidal::StreamingQuality::lossless, generation, false);
+                           }
+                       }}
+                     : std::function<void()>{}, restore_position_ms_, use_processing_ || fallback_to_processing_);
 }
 
 void PlayerController::fallback_or_stop(int track_id, tidal::StreamingQuality quality,
@@ -1124,6 +1195,16 @@ void PlayerController::fallback_or_stop(int track_id, tidal::StreamingQuality qu
     if (generation_ != generation)
         return;
 
+    if (!next && retrying_lossless_) {
+        retrying_lossless_ = false;
+        if (!settings_.get().audio_output.empty() && settings_.get().bit_perfect && settings_.get().bit_perfect_strict) {
+            block_bit_perfect(window_->global<UiMessages>().invoke_bit_perfect_incompatible());
+            return;
+        }
+        fallback_to_processing_ = true;
+        resolve(track_id, settings_.get().streaming_quality, generation, false);
+        return;
+    }
     if (error.status != 401) {
         if (const auto fallback = tidal::next_quality(quality)) {
             resolve(track_id, *fallback, generation, next);
@@ -1149,6 +1230,12 @@ void PlayerController::on_engine_error(audio::AudioEngine::Error error)
         switch (error) {
             case audio::AudioEngine::Error::no_output_device:
                 return messages.invoke_no_audio_output_device_available();
+            case audio::AudioEngine::Error::direct_volume_blocked:
+                return messages.invoke_bit_perfect_volume_blocked();
+            case audio::AudioEngine::Error::direct_incompatible:
+                return messages.invoke_bit_perfect_incompatible();
+            case audio::AudioEngine::Error::direct_unavailable:
+                return messages.invoke_bit_perfect_output_unavailable();
             case audio::AudioEngine::Error::conversion_failed:
                 return messages.invoke_audio_conversion_failed();
             case audio::AudioEngine::Error::stream_failed:
@@ -1160,6 +1247,14 @@ void PlayerController::on_engine_error(audio::AudioEngine::Error error)
         }
         return messages.invoke_playback_failed();
     }();
+    if (error == audio::AudioEngine::Error::direct_unavailable ||
+        error == audio::AudioEngine::Error::direct_incompatible ||
+        error == audio::AudioEngine::Error::direct_volume_blocked) {
+        if (engine_.duration_ms() != 0)
+            restore_position_ms_ = engine_.position_ms();
+        block_bit_perfect(message);
+        return;
+    }
     const bool fatal = engine_.state() == audio::AudioEngine::State::stopped || engine_.duration_ms() == 0;
     if (!fatal) {
         window_->global<Player>().set_error(message);
@@ -1170,6 +1265,8 @@ void PlayerController::on_engine_error(audio::AudioEngine::Error error)
 
 void PlayerController::handle_playback_failure(slint::SharedString reason, bool skip)
 {
+    audio_loading_ = false;
+    resolving_audio_ = false;
     if (skip && ++consecutive_failures_ >= k_max_consecutive_failures) {
         reason = window_->global<UiMessages>().invoke_consecutive_playback_failures(k_max_consecutive_failures);
         skip = false;
@@ -1192,7 +1289,11 @@ void PlayerController::handle_playback_failure(slint::SharedString reason, bool 
         player.set_quality_label(slint::SharedString{});
         player.set_error(message);
     }
-    window_->global<Notifier>().invoke_show(message, NotificationSeverity::Error);
+    const auto &notifier = window_->global<Notifier>();
+    if (window_->global<AudioOutputView>().get_playback_blocked())
+        notifier.invoke_show_audio_output_error(message);
+    else
+        notifier.invoke_show(message, NotificationSeverity::Error);
 
     if (advance)
         begin_track_from_queue_front();
@@ -1201,6 +1302,10 @@ void PlayerController::handle_playback_failure(slint::SharedString reason, bool 
 void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 {
     media_stopped_ = false;
+    window_->global<AudioOutputView>().set_playback_error(slint::SharedString{});
+    const auto &notifier = window_->global<Notifier>();
+    if (notifier.get_audio_output_action())
+        notifier.invoke_dismiss();
     if (track_sink_)
         track_sink_(track.id);
 
@@ -1210,6 +1315,7 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
     const tidal::fav_kind fav = track.is_video ? tidal::fav_kind::video : tidal::fav_kind::track;
     player.set_is_favorite(favorites_.is_favorite(fav, std::to_string(track.id)));
     player.set_error(slint::SharedString{});
+    player.set_quality_label(slint::SharedString{});
     player.set_progress(0);
     pending_quality_label_.clear();
     update_media_metadata(track);
@@ -1236,6 +1342,10 @@ void PlayerController::apply_track(const Track &track, std::uint64_t generation)
 
 void PlayerController::toggle_playback()
 {
+    if (window_->global<AudioOutputView>().get_playback_blocked()) {
+        recover_bit_perfect(false);
+        return;
+    }
     if (media_stopped_) {
         media_stopped_ = false;
         if (has_current())
@@ -1249,9 +1359,15 @@ void PlayerController::toggle_playback()
             video_engine_.play();
         return;
     }
-    if (engine_.state() == audio::AudioEngine::State::playing)
+    set_audio_playing(audio_loading_ ? !play_requested_ : engine_.state() != audio::AudioEngine::State::playing);
+}
+
+void PlayerController::set_audio_playing(bool play)
+{
+    play_requested_ = play;
+    if (!play)
         engine_.pause();
-    else
+    else if (!resolving_audio_)
         engine_.play();
 }
 
@@ -1278,7 +1394,7 @@ void PlayerController::ensure_media_controls()
                     return;
                 }
                 if (engine_.state() != audio::AudioEngine::State::playing)
-                    engine_.play();
+                    set_audio_playing(true);
             });
     };
     sink.pause = [this] {
@@ -1289,8 +1405,7 @@ void PlayerController::ensure_media_controls()
                         video_engine_.pause();
                     return;
                 }
-                if (engine_.state() == audio::AudioEngine::State::playing)
-                    engine_.pause();
+                set_audio_playing(false);
             });
     };
     sink.toggle = [this] { dispatch_to_ui([this] { toggle_playback(); }); };
@@ -1322,6 +1437,9 @@ void PlayerController::ensure_media_controls()
             ++generation_;
             invalidate_prefetch();
             media_stopped_ = true;
+            audio_loading_ = false;
+            resolving_audio_ = false;
+            play_requested_ = false;
             if (video_active_)
                 end_video({});
             last_fm_.end(engine_.rendered_ns());
@@ -1333,6 +1451,8 @@ void PlayerController::ensure_media_controls()
     };
     sink.volume = [this](double level) {
         dispatch_to_ui([this, level] {
+            if (!video_active_ && engine_.direct_active())
+                return;
             auto &player = window_->global<Player>();
             muted_ = false;
             player.set_is_muted(false);
@@ -1373,7 +1493,7 @@ void PlayerController::push_media_metadata(std::vector<std::byte> thumbnail)
 
 void PlayerController::push_media_position()
 {
-    if (!media_controls_ || media_stopped_)
+    if (!media_controls_ || media_stopped_ || audio_loading_)
         return;
 #ifdef __linux__
     if (generation_ != playing_generation_)
@@ -1394,6 +1514,7 @@ void PlayerController::update_media_status()
         video_active_ ? (video_engine_.state() == video::VideoEngine::State::playing
                              ? media::PlaybackStatus::playing
                              : media::PlaybackStatus::paused)
+                      : audio_loading_ ? (play_requested_ ? media::PlaybackStatus::playing : media::PlaybackStatus::paused)
                       : (engine_.state() == audio::AudioEngine::State::playing
                              ? media::PlaybackStatus::playing
                          : engine_.state() == audio::AudioEngine::State::stopped
@@ -1509,6 +1630,11 @@ void PlayerController::tick()
         update_media_status();
         return;
     }
+    if (audio_loading_) {
+        player.set_is_playing(play_requested_);
+        update_media_status();
+        return;
+    }
     if (engine_.state() == audio::AudioEngine::State::playing && generation_ == playing_generation_)
         consecutive_failures_ = 0;
     last_fm_.sample(engine_.rendered_ns());
@@ -1524,7 +1650,8 @@ void PlayerController::tick()
     if (position_sink_)
         position_sink_(static_cast<std::int64_t>(position));
 
-    if (prefetch_in_flight_ || prefetched_index_ || duration == 0 || engine_.state() != audio::AudioEngine::State::playing)
+    if ((!settings_.get().audio_output.empty() && settings_.get().bit_perfect) || prefetch_in_flight_ || prefetched_index_ || duration == 0 ||
+        engine_.state() != audio::AudioEngine::State::playing)
         return;
     if (position >= duration || duration - position > k_prefetch_remaining_ms)
         return;
@@ -1626,8 +1753,10 @@ void PlayerController::play_video_solo(std::string video_id)
     sync_history_model();
 }
 
-void PlayerController::play_video(std::string video_id, const Track &track)
+void PlayerController::play_video(std::string video_id, const Track &track, bool use_processing)
 {
+    audio_loading_ = false;
+    resolving_audio_ = false;
     last_fm_.end(engine_.rendered_ns());
     media_stopped_ = false;
     const std::uint64_t generation = ++generation_;
@@ -1659,6 +1788,11 @@ void PlayerController::play_video(std::string video_id, const Track &track)
     player.set_quality_label(slint::SharedString{});
     player.set_is_playing(false);
     apply_track(track, generation);
+    if (!settings_.get().audio_output.empty() && settings_.get().bit_perfect && settings_.get().bit_perfect_strict && !use_processing) {
+        end_video({});
+        block_bit_perfect(window_->global<UiMessages>().invoke_bit_perfect_video_blocked());
+        return;
+    }
 
     client_.get_raw(
         tidal::routes::video_manifest(video_id),
@@ -1955,6 +2089,10 @@ void PlayerController::sign_out_reset()
 {
     last_fm_.end(engine_.rendered_ns());
     media_stopped_ = false;
+    audio_loading_ = false;
+    resolving_audio_ = false;
+    play_requested_ = false;
+    window_->global<AudioOutputView>().set_playback_error(slint::SharedString{});
     ++generation_;
     engine_.stop();
     end_video({});

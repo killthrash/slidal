@@ -4,11 +4,18 @@ export global Notifier {
     out property <string> message;
     out property <bool> visible: false;
     out property <NotificationSeverity> severity;
+    out property <bool> audio-output-action;
 
     public function show(msg: string, level: NotificationSeverity) {
         message = msg;
         severity = level;
+        audio-output-action = false;
         visible = true;
+    }
+
+    public function show-audio-output-error(msg: string) {
+        show(msg, NotificationSeverity.error);
+        audio-output-action = true;
     }
 
     public function cover-cache-cleared(files: int, megabytes: string) {

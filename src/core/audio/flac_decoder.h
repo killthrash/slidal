@@ -21,6 +21,8 @@ class FlacDecoder final : public AudioDecoder
     [[nodiscard]] int channels() const override { return channels_; }
     [[nodiscard]] std::uint64_t total_frames() const override { return total_frames_; }
     std::uint64_t read_f32(float *destination, std::uint64_t frames) override;
+    [[nodiscard]] unsigned pcm_bits() const override;
+    std::uint64_t read_s32(std::int32_t *destination, std::uint64_t frames) override;
     bool seek_frame(std::uint64_t frame) override;
     void cancel() override;
     [[nodiscard]] bool failed() const override;

@@ -7142,6 +7142,7 @@ struct ma_device_config
         ma_wasapi_usage usage;              /* When configured, uses Avrt APIs to set the thread characteristics. */
         ma_bool8 noAutoConvertSRC;          /* When set to true, disables the use of AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM. */
         ma_bool8 noDefaultQualitySRC;       /* When set to true, disables the use of AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY. */
+        ma_uint8 exactExclusiveValidBits;
         ma_bool8 noAutoStreamRouting;       /* Disables automatic stream routing. */
         ma_bool8 noHardwareOffloading;      /* Disables WASAPI's hardware offloading feature. */
         ma_uint32 loopbackProcessID;        /* The process ID to include or exclude for loopback mode. Set to 0 to capture audio from all processes. Ignored when an explicit device ID is specified. */
@@ -7152,6 +7153,7 @@ struct ma_device_config
         ma_bool32 noMMap;           /* Disables MMap mode. */
         ma_bool32 noAutoFormat;     /* Opens the ALSA device with SND_PCM_NO_AUTO_FORMAT. */
         ma_bool32 noAutoChannels;   /* Opens the ALSA device with SND_PCM_NO_AUTO_CHANNELS. */
+        ma_uint8 exactExclusiveValidBits;
         ma_bool32 noAutoResample;   /* Opens the ALSA device with SND_PCM_NO_AUTO_RESAMPLE. */
     } alsa;
     struct
@@ -7459,6 +7461,7 @@ struct ma_context
             ma_proc snd_pcm_hw_params_set_buffer_size_near;
             ma_proc snd_pcm_hw_params_set_periods_near;
             ma_proc snd_pcm_hw_params_set_access;
+            ma_proc snd_pcm_hw_params_get_sbits;
             ma_proc snd_pcm_hw_params_get_format;
             ma_proc snd_pcm_hw_params_get_channels;
             ma_proc snd_pcm_hw_params_get_channels_min;
@@ -23683,6 +23686,7 @@ typedef struct
     ma_bool32 noAutoConvertSRC;
     ma_bool32 noDefaultQualitySRC;
     ma_bool32 noHardwareOffloading;
+    ma_uint8 exactExclusiveValidBits;
     ma_uint32 loopbackProcessID;
     ma_bool32 loopbackProcessExclude;
 
@@ -23769,7 +23773,32 @@ static ma_result ma_device_init_internal__wasapi(ma_context* pContext, ma_device
 
     /* Here is where we try to determine the best format to use with the device. If the client if wanting exclusive mode, first try finding the best format for that. If this fails, fall back to shared mode. */
     result = MA_FORMAT_NOT_SUPPORTED;
-    if (pData->shareMode == ma_share_mode_exclusive) {
+    if (pData->shareMode == ma_share_mode_exclusive && pData->exactExclusiveValidBits != 0) {
+        MA_ZERO_OBJECT(&wf);
+        wf.wFormatTag = WAVE_FORMAT_EXTENSIBLE;
+        wf.nChannels = (WORD)pData->channelsIn;
+        wf.nSamplesPerSec = pData->sampleRateIn;
+        wf.wBitsPerSample = (WORD)(ma_get_bytes_per_sample(pData->formatIn) * 8);
+        wf.nBlockAlign = (WORD)(wf.nChannels * wf.wBitsPerSample / 8);
+        wf.nAvgBytesPerSec = wf.nSamplesPerSec * wf.nBlockAlign;
+        wf.cbSize = 22;
+        wf.Samples.wValidBitsPerSample = pData->exactExclusiveValidBits;
+        wf.dwChannelMask = SPEAKER_FRONT_LEFT | SPEAKER_FRONT_RIGHT;
+        wf.SubFormat = MA_GUID_KSDATAFORMAT_SUBTYPE_PCM;
+
+        shareMode = MA_AUDCLNT_SHAREMODE_EXCLUSIVE;
+        hr = ma_IAudioClient_IsFormatSupported((ma_IAudioClient*)pData->pAudioClient, shareMode, (MA_WAVEFORMATEX*)&wf, NULL);
+        if (hr != S_OK && wf.Samples.wValidBitsPerSample < wf.wBitsPerSample) {
+            wf.Samples.wValidBitsPerSample = wf.wBitsPerSample;
+            hr = ma_IAudioClient_IsFormatSupported((ma_IAudioClient*)pData->pAudioClient, shareMode, (MA_WAVEFORMATEX*)&wf, NULL);
+        }
+        if (hr != S_OK && wf.Samples.wValidBitsPerSample == wf.wBitsPerSample) {
+            wf.wFormatTag = WAVE_FORMAT_PCM;
+            wf.cbSize = 0;
+            hr = ma_IAudioClient_IsFormatSupported((ma_IAudioClient*)pData->pAudioClient, shareMode, (MA_WAVEFORMATEX*)&wf, NULL);
+        }
+        result = hr == S_OK ? MA_SUCCESS : hr == S_FALSE ? MA_FORMAT_NOT_SUPPORTED : ma_result_from_HRESULT(hr);
+    } else if (pData->shareMode == ma_share_mode_exclusive) {
     #if defined(MA_WIN32_DESKTOP) || defined(MA_WIN32_GDK)
         /* In exclusive mode on desktop we always use the backend's native format. */
         ma_IPropertyStore* pStore = NULL;
@@ -23874,7 +23903,7 @@ static ma_result ma_device_init_internal__wasapi(ma_context* pContext, ma_device
         wf.nAvgBytesPerSec = wf.nSamplesPerSec * wf.nBlockAlign;
     }
 
-    pData->formatOut = ma_format_from_WAVEFORMATEX((MA_WAVEFORMATEX*)&wf);
+    pData->formatOut = shareMode == MA_AUDCLNT_SHAREMODE_EXCLUSIVE && pData->exactExclusiveValidBits ? pData->formatIn : ma_format_from_WAVEFORMATEX((MA_WAVEFORMATEX*)&wf);
     if (pData->formatOut == ma_format_unknown) {
         /*
         The format isn't supported. This is almost certainly because the exclusive mode format isn't supported by miniaudio. We need to return MA_SHARE_MODE_NOT_SUPPORTED
@@ -24410,6 +24439,8 @@ static ma_result ma_device_init__wasapi(ma_device* pDevice, const ma_device_conf
         data.noHardwareOffloading       = pConfig->wasapi.noHardwareOffloading;
         data.loopbackProcessID          = pConfig->wasapi.loopbackProcessID;
         data.loopbackProcessExclude     = pConfig->wasapi.loopbackProcessExclude;
+
+        data.exactExclusiveValidBits    = pConfig->wasapi.exactExclusiveValidBits;
 
         result = ma_device_init_internal__wasapi(pDevice->pContext, ma_device_type_playback, pDescriptorPlayback->pDeviceID, &data);
         if (result != MA_SUCCESS) {
@@ -28415,6 +28446,7 @@ typedef int                  (* ma_snd_pcm_hw_params_set_rate_minmax_proc)     (
 typedef int                  (* ma_snd_pcm_hw_params_set_buffer_size_near_proc)(ma_snd_pcm_t *pcm, ma_snd_pcm_hw_params_t *params, ma_snd_pcm_uframes_t *val);
 typedef int                  (* ma_snd_pcm_hw_params_set_periods_near_proc)    (ma_snd_pcm_t *pcm, ma_snd_pcm_hw_params_t *params, unsigned int *val, int *dir);
 typedef int                  (* ma_snd_pcm_hw_params_set_access_proc)          (ma_snd_pcm_t *pcm, ma_snd_pcm_hw_params_t *params, ma_snd_pcm_access_t _access);
+typedef int                  (* ma_snd_pcm_hw_params_get_sbits_proc)           (const ma_snd_pcm_hw_params_t *params);
 typedef int                  (* ma_snd_pcm_hw_params_get_format_proc)          (const ma_snd_pcm_hw_params_t *params, ma_snd_pcm_format_t *format);
 typedef int                  (* ma_snd_pcm_hw_params_get_channels_proc)        (const ma_snd_pcm_hw_params_t *params, unsigned int *val);
 typedef int                  (* ma_snd_pcm_hw_params_get_channels_min_proc)    (const ma_snd_pcm_hw_params_t *params, unsigned int *val);
@@ -29513,6 +29545,17 @@ static ma_result ma_device_init_by_type__alsa(ma_device* pDevice, const ma_devic
         return ma_result_from_errno(-resultALSA);
     }
 
+    if (deviceType == ma_device_type_playback && pDescriptor->shareMode == ma_share_mode_exclusive &&
+        pConfig->alsa.exactExclusiveValidBits != 0) {
+        ma_snd_pcm_hw_params_get_sbits_proc getSignificantBits =
+            (ma_snd_pcm_hw_params_get_sbits_proc)pDevice->pContext->alsa.snd_pcm_hw_params_get_sbits;
+        if (getSignificantBits == NULL || getSignificantBits(pHWParams) < pConfig->alsa.exactExclusiveValidBits) {
+            ma_free(pHWParams, &pDevice->pContext->allocationCallbacks);
+            ((ma_snd_pcm_close_proc)pDevice->pContext->alsa.snd_pcm_close)(pPCM);
+            return MA_FORMAT_NOT_SUPPORTED;
+        }
+    }
+
     ma_free(pHWParams, &pDevice->pContext->allocationCallbacks);
     pHWParams = NULL;
 
@@ -30117,6 +30160,7 @@ static ma_result ma_context_init__alsa(ma_context* pContext, const ma_context_co
     pContext->alsa.snd_pcm_hw_params_set_buffer_size_near = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->alsa.asoundSO, "snd_pcm_hw_params_set_buffer_size_near");
     pContext->alsa.snd_pcm_hw_params_set_periods_near     = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->alsa.asoundSO, "snd_pcm_hw_params_set_periods_near");
     pContext->alsa.snd_pcm_hw_params_set_access           = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->alsa.asoundSO, "snd_pcm_hw_params_set_access");
+    pContext->alsa.snd_pcm_hw_params_get_sbits            = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->alsa.asoundSO, "snd_pcm_hw_params_get_sbits");
     pContext->alsa.snd_pcm_hw_params_get_format           = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->alsa.asoundSO, "snd_pcm_hw_params_get_format");
     pContext->alsa.snd_pcm_hw_params_get_channels         = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->alsa.asoundSO, "snd_pcm_hw_params_get_channels");
     pContext->alsa.snd_pcm_hw_params_get_channels_min     = (ma_proc)ma_dlsym(ma_context_get_log(pContext), pContext->alsa.asoundSO, "snd_pcm_hw_params_get_channels_min");
@@ -30186,6 +30230,7 @@ static ma_result ma_context_init__alsa(ma_context* pContext, const ma_context_co
     ma_snd_pcm_hw_params_set_buffer_size_near_proc _snd_pcm_hw_params_set_buffer_size_near = snd_pcm_hw_params_set_buffer_size_near;
     ma_snd_pcm_hw_params_set_periods_near_proc     _snd_pcm_hw_params_set_periods_near     = snd_pcm_hw_params_set_periods_near;
     ma_snd_pcm_hw_params_set_access_proc           _snd_pcm_hw_params_set_access           = snd_pcm_hw_params_set_access;
+    ma_snd_pcm_hw_params_get_sbits_proc            _snd_pcm_hw_params_get_sbits            = snd_pcm_hw_params_get_sbits;
     ma_snd_pcm_hw_params_get_format_proc           _snd_pcm_hw_params_get_format           = snd_pcm_hw_params_get_format;
     ma_snd_pcm_hw_params_get_channels_proc         _snd_pcm_hw_params_get_channels         = snd_pcm_hw_params_get_channels;
     ma_snd_pcm_hw_params_get_channels_min_proc     _snd_pcm_hw_params_get_channels_min     = snd_pcm_hw_params_get_channels_min;
@@ -30254,6 +30299,7 @@ static ma_result ma_context_init__alsa(ma_context* pContext, const ma_context_co
     pContext->alsa.snd_pcm_hw_params_set_buffer_size_near = (ma_proc)_snd_pcm_hw_params_set_buffer_size_near;
     pContext->alsa.snd_pcm_hw_params_set_periods_near     = (ma_proc)_snd_pcm_hw_params_set_periods_near;
     pContext->alsa.snd_pcm_hw_params_set_access           = (ma_proc)_snd_pcm_hw_params_set_access;
+    pContext->alsa.snd_pcm_hw_params_get_sbits            = (ma_proc)_snd_pcm_hw_params_get_sbits;
     pContext->alsa.snd_pcm_hw_params_get_format           = (ma_proc)_snd_pcm_hw_params_get_format;
     pContext->alsa.snd_pcm_hw_params_get_channels         = (ma_proc)_snd_pcm_hw_params_get_channels;
     pContext->alsa.snd_pcm_hw_params_get_channels_min     = (ma_proc)_snd_pcm_hw_params_get_channels_min;

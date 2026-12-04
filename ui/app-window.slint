@@ -760,6 +760,10 @@ export component AppWindow inherits Window {
 
     if !(root.video-mode && Player.video-chrome-hidden): NotificationBar {
         available-width: dock.width;
+        open-audio-output => {
+            root.audio-output-from-settings = false;
+            audio-output-dialog.open = true;
+        }
         x: dock.absolute-position.x + (dock.width - self.width) / 2;
         y: dock.absolute-position.y - self.height - Theme.spacing-sm + self.slide-offset;
     }

@@ -13,8 +13,8 @@ namespace
 class PowerMonitorLinux final : public PowerMonitor
 {
   public:
-    explicit PowerMonitorLinux(std::function<void()> on_resume)
-        : on_resume_(std::move(on_resume)), listener_([this](std::stop_token stop) { listen(stop); })
+    explicit PowerMonitorLinux(std::function<void(bool)> on_sleep_changed)
+        : on_sleep_changed_(std::move(on_sleep_changed)), listener_([this](std::stop_token stop) { listen(stop); })
     {
     }
 
@@ -28,8 +28,8 @@ class PowerMonitorLinux final : public PowerMonitor
         gboolean sleeping = FALSE;
         g_variant_get(parameters, "(b)", &sleeping);
         auto &monitor = *static_cast<PowerMonitorLinux *>(data);
-        if (!sleeping && monitor.on_resume_)
-            monitor.on_resume_();
+        if (monitor.on_sleep_changed_)
+            monitor.on_sleep_changed_(sleeping != FALSE);
     }
 
     void listen(std::stop_token stop)
@@ -63,15 +63,15 @@ class PowerMonitorLinux final : public PowerMonitor
         g_main_context_unref(context);
     }
 
-    std::function<void()> on_resume_;
+    std::function<void(bool)> on_sleep_changed_;
     std::jthread listener_;
 };
 
 } // namespace
 
-std::unique_ptr<PowerMonitor> PowerMonitor::create(std::function<void()> on_resume)
+std::unique_ptr<PowerMonitor> PowerMonitor::create(std::function<void(bool)> on_sleep_changed)
 {
-    return std::make_unique<PowerMonitorLinux>(std::move(on_resume));
+    return std::make_unique<PowerMonitorLinux>(std::move(on_sleep_changed));
 }
 
 } // namespace slidal::power

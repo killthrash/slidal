@@ -222,6 +222,8 @@ void SettingsStore::load()
     settings_.alphanumeric_keys = tidal::json::boolean(root, "alphanumeric_keys");
 
     settings_.language = k_languages[language_index(tidal::json::str(root, "language"))].id;
+    settings_.bit_perfect = tidal::json::integer(root, "bit_perfect", 0) != 0;
+    settings_.bit_perfect_strict = tidal::json::integer(root, "bit_perfect_strict", 0) != 0;
     settings_.audio_output = tidal::json::str(root, "audio_output");
 
     const auto window_x = tidal::json::integer(root, "window_x", 0);
@@ -269,6 +271,8 @@ void SettingsStore::save() const
         w.kv("alphanumeric_keys", settings_.alphanumeric_keys);
         w.kv("language", settings_.language);
         w.kv("audio_output", settings_.audio_output);
+        w.kv("bit_perfect", settings_.bit_perfect ? 1 : 0);
+        w.kv("bit_perfect_strict", settings_.bit_perfect_strict ? 1 : 0);
         w.kv("hardware_acceleration", settings_.hardware_acceleration ? 1 : 0);
         if (settings_.window_geometry_valid()) {
             w.kv("window_x", settings_.window_x);
@@ -368,6 +372,15 @@ void SettingsStore::set_language(std::string_view language)
     if (language == settings_.language)
         return;
     settings_.language = language;
+    save();
+}
+
+void SettingsStore::set_bit_perfect(bool enabled, bool strict)
+{
+    if (settings_.bit_perfect == enabled && settings_.bit_perfect_strict == strict)
+        return;
+    settings_.bit_perfect = enabled;
+    settings_.bit_perfect_strict = strict;
     save();
 }
 

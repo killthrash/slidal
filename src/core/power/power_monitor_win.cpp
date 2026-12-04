@@ -14,7 +14,7 @@ namespace
 class PowerMonitorWin : public PowerMonitor
 {
   public:
-    explicit PowerMonitorWin(std::function<void()> on_resume) : on_resume_(std::move(on_resume))
+    explicit PowerMonitorWin(std::function<void(bool)> on_sleep_changed) : on_sleep_changed_(std::move(on_sleep_changed))
     {
         DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS params{};
         params.Callback = &PowerMonitorWin::device_notify_callback;
@@ -40,19 +40,19 @@ class PowerMonitorWin : public PowerMonitor
 
     void on_notify(ULONG type)
     {
-        if (type == PBT_APMRESUMEAUTOMATIC && on_resume_)
-            on_resume_();
+        if ((type == PBT_APMSUSPEND || type == PBT_APMRESUMEAUTOMATIC) && on_sleep_changed_)
+            on_sleep_changed_(type == PBT_APMSUSPEND);
     }
 
-    std::function<void()> on_resume_;
+    std::function<void(bool)> on_sleep_changed_;
     HPOWERNOTIFY registration_{nullptr};
 };
 
 } // namespace
 
-std::unique_ptr<PowerMonitor> PowerMonitor::create(std::function<void()> on_resume)
+std::unique_ptr<PowerMonitor> PowerMonitor::create(std::function<void(bool)> on_sleep_changed)
 {
-    return std::make_unique<PowerMonitorWin>(std::move(on_resume));
+    return std::make_unique<PowerMonitorWin>(std::move(on_sleep_changed));
 }
 
 } // namespace slidal::power

@@ -1,5 +1,6 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
+import { AudioOutputView, DirectOutputStatus } from "../../states/audio-output-view.slint";
 import { Player } from "../../states/index.slint";
 import { IconButton } from "../primitives/icon-button.slint";
 import { PlayerSlider } from "player-slider.slint";
@@ -24,7 +25,7 @@ export component VolumePopupView inherits PopupPanel {
             clicked => { Player.toggle-mute(); }
         }
 
-        volume-slider := PlayerSlider {
+        if AudioOutputView.direct-status != DirectOutputStatus.active : PlayerSlider {
             label: @tr("Volume");
             value: Player.volume / 100;
             width: 96px;
@@ -36,7 +37,14 @@ export component VolumePopupView inherits PopupPanel {
             }
         }
 
-        Rectangle {
+        if AudioOutputView.direct-status == DirectOutputStatus.active : Text {
+            text: @tr("Adjust volume on your device");
+            color: Theme.text-secondary;
+            font-size: Theme.small-size;
+            vertical-alignment: center;
+        }
+
+        if AudioOutputView.direct-status != DirectOutputStatus.active : Rectangle {
             width: 40px;
             height: Theme.control-sm;
             border-radius: Theme.radius-s;

@@ -3,7 +3,19 @@ export struct AudioOutputRow {
     name: string,
 }
 
+export enum DirectOutputStatus { idle, active, incompatible, unavailable, volume-changed }
+
 export global AudioOutputView {
+    in property <bool> bit-perfect;
+    in property <bool> bit-perfect-strict;
+    in property <DirectOutputStatus> direct-status;
+    in property <int> direct-bits;
+    in property <int> direct-rate;
+    in property <bool> processed-fallback;
+    in property <string> playback-error;
+    out property <bool> playback-blocked: root.playback-error != "";
+    callback recover-playback(bool);
+    callback set-bit-perfect(bool, bool);
     in property <[AudioOutputRow]> devices;
     in property <string> active-key;
     in property <string> active-name;

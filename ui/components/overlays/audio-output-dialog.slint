@@ -1,6 +1,11 @@
 import { Theme } from "../../theme.slint";
 import { Icons } from "../../icons.slint";
-import { AudioOutputView } from "../../states/audio-output-view.slint";
+import {
+    AudioOutputView,
+    DirectOutputStatus,
+} from "../../states/audio-output-view.slint";
+import { CheckboxCard } from "../primitives/checkbox-card.slint";
+import { ActionButton } from "../primitives/action-button.slint";
 import { Clickable } from "../primitives/clickable.slint";
 import { DialogShell } from "./dialog-shell.slint";
 import { DialogBody } from "./dialog-body.slint";
@@ -15,7 +20,7 @@ component OutputRow inherits Clickable {
     border-width: 1px;
     border-color: root.has-focus ? Theme.accent : transparent;
     background: root.selected || root.is-pressed ? Theme.selected-bg
-        : root.has-hover ? Theme.hover-bg : transparent;
+        : root.has-hover ? Theme.hover-bg : Theme.card-bg;
     accessible-role: radio-button;
     accessible-label: root.label;
     accessible-checked: root.selected;
@@ -42,7 +47,7 @@ component OutputRow inherits Clickable {
             accessible-role: none;
         }
 
-        if root.selected : Path {
+        if root.selected: Path {
             width: Theme.icon-sm;
             height: Theme.icon-sm;
             viewbox-width: 640;
@@ -54,10 +59,16 @@ component OutputRow inherits Clickable {
 }
 
 export component AudioOutputDialog inherits DialogShell {
+    private property <bool> confirm-device-volume: false;
+    private property <string> active-output: AudioOutputView.active-key;
+    private property <bool> bit-perfect-disabled: root.active-output == "" || AudioOutputView.switching;
+    changed active-output => { root.confirm-device-volume = false; }
     panel-label: @tr("Audio output");
-    panel-subtitle: @tr("Choose a playback device");
+    panel-width: Theme.dialog-wide-width;
+    panel-subtitle: @tr("Choose a playback device and set up bit-perfect output.");
     focus-target => { system-output.focus(); }
     changed open => {
+        root.confirm-device-volume = false;
         if root.open {
             AudioOutputView.selection-failed = false;
             AudioOutputView.refresh();
@@ -65,36 +76,146 @@ export component AudioOutputDialog inherits DialogShell {
     }
 
     DialogBody {
-        VerticalLayout {
+        HorizontalLayout {
             padding-left: Theme.spacing-lg;
             padding-right: Theme.spacing-lg;
             padding-bottom: Theme.spacing-lg;
-            spacing: Theme.spacing-xs;
+            spacing: Theme.spacing-md;
 
-            system-output := OutputRow {
-                label: AudioOutputView.active-key == "" && AudioOutputView.active-name != ""
-                    ? @tr("System default ({0})", AudioOutputView.active-name)
-                    : @tr("System default");
+            VerticalLayout {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                spacing: Theme.spacing-sm;
+                alignment: start;
+
+                Text {
+                    text: @tr("Playback devices");
+                    font-size: Theme.body-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-primary;
+                }
+
+                system-output := OutputRow {
+                    label: AudioOutputView.active-key == "" && AudioOutputView.active-name != ""
+                        ? @tr("System default ({0})", AudioOutputView.active-name)
+                        : @tr("System default");
+                }
+
+                for device in AudioOutputView.devices: OutputRow {
+                    label: device.name;
+                    output-key: device.key;
+                }
+
+                if AudioOutputView.loading || AudioOutputView.switching || AudioOutputView.selection-failed
+                    || AudioOutputView.enumeration-failed || AudioOutputView.fallback
+                    || AudioOutputView.devices.length == 0: Text {
+                    text: AudioOutputView.switching ? @tr("Switching audio output...")
+                        : AudioOutputView.selection-failed ? @tr("Couldn't switch audio output. Try again.")
+                        : AudioOutputView.loading ? @tr("Looking for audio devices...")
+                        : AudioOutputView.enumeration-failed ? @tr("Couldn't find audio devices. Reopen this window to try again.")
+                        : AudioOutputView.fallback ? (AudioOutputView.bit-perfect ? @tr("The saved device is unavailable. Choose a playback device.") : @tr("Saved output unavailable. Using system default."))
+                        : @tr("No other audio outputs found.");
+                    color: AudioOutputView.selection-failed || AudioOutputView.enumeration-failed
+                        ? Theme.danger : Theme.text-secondary;
+                    font-size: Theme.small-size;
+                    wrap: word-wrap;
+                }
             }
 
-            for device in AudioOutputView.devices : OutputRow {
-                label: device.name;
-                output-key: device.key;
+            Rectangle {
+                width: 1px;
+                background: Theme.border-subtle;
             }
 
-            if AudioOutputView.loading || AudioOutputView.switching || AudioOutputView.selection-failed
-                || AudioOutputView.enumeration-failed || AudioOutputView.fallback
-                || AudioOutputView.devices.length == 0 : Text {
-                text: AudioOutputView.switching ? @tr("Switching audio output...")
-                    : AudioOutputView.selection-failed ? @tr("Couldn't switch audio output. Try again.")
-                    : AudioOutputView.loading ? @tr("Looking for audio devices...")
-                    : AudioOutputView.enumeration-failed ? @tr("Couldn't find audio devices. Reopen this window to try again.")
-                    : AudioOutputView.fallback ? @tr("Saved output unavailable. Using system default.")
-                    : @tr("No other audio outputs found.");
-                color: AudioOutputView.selection-failed || AudioOutputView.enumeration-failed
-                    ? Theme.danger : Theme.text-secondary;
-                font-size: Theme.small-size;
-                wrap: word-wrap;
+            VerticalLayout {
+                min-width: 0px;
+                preferred-width: 0px;
+                horizontal-stretch: 1;
+                spacing: Theme.spacing-sm;
+                alignment: start;
+
+                Text {
+                    text: @tr("Bit-perfect options");
+                    font-size: Theme.body-size;
+                    font-weight: Theme.font-weight-semibold;
+                    color: Theme.text-primary;
+                }
+
+                CheckboxCard {
+                    title: @tr("Exclusive mode");
+                    description: AudioOutputView.active-key == ""
+                        ? @tr("Choose a playback device to use exclusive mode.")
+                        : @tr("While exclusive playback is active, only Slidal can play audio through this device.");
+                    checked: AudioOutputView.bit-perfect;
+                    is-disabled: root.bit-perfect-disabled;
+                    toggled(enabled) => {
+                        root.confirm-device-volume = enabled;
+                        if !enabled {
+                            AudioOutputView.set-bit-perfect(false, AudioOutputView.bit-perfect-strict);
+                        }
+                    }
+                }
+
+                if root.confirm-device-volume: Text {
+                    text: @tr("Turn down the volume on your device before enabling exclusive mode. The app's volume control will be disabled.");
+                    color: Theme.text-secondary;
+                    font-size: Theme.small-size;
+                    wrap: word-wrap;
+                }
+
+                if root.confirm-device-volume: HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.spacing-sm;
+
+                    ActionButton {
+                        is-disabled: root.bit-perfect-disabled;
+                        label: @tr("Enable exclusive mode");
+                        clicked => {
+                            AudioOutputView.set-bit-perfect(true, AudioOutputView.bit-perfect-strict);
+                            root.confirm-device-volume = false;
+                            system-output.focus();
+                        }
+                    }
+
+                    ActionButton {
+                        label: @tr("Cancel");
+                        init => { self.focus(); }
+                        clicked => {
+                            root.confirm-device-volume = false;
+                            system-output.focus();
+                        }
+                    }
+                }
+
+                if AudioOutputView.bit-perfect: CheckboxCard {
+                    title: @tr("Require bit-perfect output");
+                    description: @tr("Stop playback if bit-perfect output is unavailable.");
+                    checked: AudioOutputView.bit-perfect-strict;
+                    is-disabled: root.bit-perfect-disabled;
+                    toggled(strict) => { AudioOutputView.set-bit-perfect(true, strict); }
+                }
+
+                if AudioOutputView.playback-blocked
+                    || (AudioOutputView.bit-perfect && (AudioOutputView.active-key != "" || AudioOutputView.fallback))
+                    || AudioOutputView.direct-status == DirectOutputStatus.active
+                    || AudioOutputView.processed-fallback: Text {
+                    text: AudioOutputView.playback-blocked ? @tr("Playback stopped. {0}", AudioOutputView.playback-error)
+                        : AudioOutputView.direct-status == DirectOutputStatus.active
+                        ? @tr("Bit-perfect ({0}-bit, {1} Hz). EQ and volume normalization are off.",
+                              AudioOutputView.direct-bits, AudioOutputView.direct-rate)
+                        : AudioOutputView.processed-fallback ? @tr("Playing with audio processing.")
+                        : AudioOutputView.direct-status == DirectOutputStatus.volume-changed
+                        ? @tr("Unmute the app and set its volume to 100% before trying again.")
+                        : AudioOutputView.direct-status == DirectOutputStatus.incompatible
+                        ? @tr("Checking for a compatible audio format...")
+                        : AudioOutputView.direct-status == DirectOutputStatus.unavailable
+                        ? @tr("The app can't access this device directly.")
+                        : @tr("Use your device's volume control.");
+                    color: Theme.text-secondary;
+                    font-size: Theme.small-size;
+                    wrap: word-wrap;
+                }
             }
         }
     }

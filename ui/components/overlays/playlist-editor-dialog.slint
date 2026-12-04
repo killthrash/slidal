@@ -3,7 +3,7 @@ import { DialogShell } from "./dialog-shell.slint";
 import { DialogBody } from "./dialog-body.slint";
 import { DialogFooter } from "./dialog-footer.slint";
 import { ActionButton } from "../primitives/action-button.slint";
-import { Checkbox } from "../primitives/checkbox.slint";
+import { CheckboxCard } from "../primitives/checkbox-card.slint";
 import { InputField } from "../primitives/input-field.slint";
 import { CoverArt } from "../media/cover-art.slint";
 import { MediaKind } from "../../enums/index.slint";
@@ -97,47 +97,12 @@ export component PlaylistEditorDialog inherits DialogShell {
                         }
                     }
 
-                    Rectangle {
-                        border-radius: Theme.radius-l;
-                        border-width: 1px;
-                        border-color: Theme.border;
-                        background: Theme.card-bg;
-
-                        HorizontalLayout {
-                            padding: Theme.spacing-md;
-                            spacing: Theme.spacing-md;
-                            cross-axis-alignment: center;
-
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                spacing: Theme.spacing-sm;
-
-                                Text {
-                                    text: @tr("Public playlist");
-                                    font-size: Theme.body-size;
-                                    font-weight: Theme.font-weight-semibold;
-                                    color: Theme.text-primary;
-                                    overflow: elide;
-                                    accessible-role: none;
-                                }
-
-                                Text {
-                                    text: @tr("Anyone can find this playlist on your profile.");
-                                    font-size: Theme.small-size;
-                                    line-height-factor: 1.35;
-                                    color: Theme.text-secondary;
-                                    wrap: word-wrap;
-                                    accessible-role: none;
-                                }
-                            }
-
-                            Checkbox {
-                                checked: PlaylistEditor.is-public;
-                                label: @tr("Public playlist. Anyone can find this playlist on your profile.");
-                                is-disabled: PlaylistEditor.busy;
-                                toggled(checked) => { PlaylistEditor.is-public = checked; }
-                            }
-                        }
+                    CheckboxCard {
+                        title: @tr("Public playlist");
+                        description: @tr("Anyone can find this playlist on your profile.");
+                        checked: PlaylistEditor.is-public;
+                        is-disabled: PlaylistEditor.busy;
+                        toggled(checked) => { PlaylistEditor.is-public = checked; }
                     }
 
                     if PlaylistEditor.error != "" : Text {

@@ -72,7 +72,12 @@ class PlayerController
     void play_queue_index(int position, bool open_video_page = true);
     void play_history(int position);
     void start_track(const Track &track);
-    void play_video(std::string video_id, const Track &track);
+    void resolve_current_audio();
+    void renegotiate_audio_output();
+    void recover_bit_perfect(bool use_processing);
+    void block_bit_perfect(slint::SharedString reason);
+    void set_audio_playing(bool play);
+    void play_video(std::string video_id, const Track &track, bool use_processing = false);
     void notify_video_page(const Track &track);
     void begin_track_from_queue_front();
     void refill_context();
@@ -167,6 +172,13 @@ class PlayerController
     media::MediaMetadata media_metadata_;
     std::optional<media::PlaybackStatus> media_status_;
     bool media_stopped_{false};
+    bool play_requested_{false};
+    bool audio_loading_{false};
+    bool resolving_audio_{false};
+    bool use_processing_{false};
+    bool retrying_lossless_{false};
+    bool fallback_to_processing_{false};
+    std::uint64_t restore_position_ms_{0};
     int consecutive_failures_{0};
     std::optional<std::size_t> prefetched_index_;
     bool prefetch_in_flight_{false};

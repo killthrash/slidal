@@ -37,7 +37,7 @@ If **Open at login** is unavailable in the Flatpak, check whether your desktop p
 
 ## Features
 
-Slidal has nearly full feature parity with the official TIDAL desktop client. Stream in HiRes Lossless, watch music videos, and follow along with lyrics. Browse your saved music, start radio from a track or artist, or put on one of your mixes.
+Slidal has nearly full feature parity with the official TIDAL desktop client. Stream in HiRes Lossless, watch music videos, and follow along with lyrics. Browse your saved music, start radio from a track or artist, or put on one of your mixes. Slidal supports bit-perfect playback in exclusive mode.
 
 ## Privacy
 

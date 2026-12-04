@@ -9,7 +9,7 @@ namespace slidal::power
 class PowerMonitor
 {
   public:
-    static std::unique_ptr<PowerMonitor> create(std::function<void()> on_resume);
+    static std::unique_ptr<PowerMonitor> create(std::function<void(bool)> on_sleep_changed);
 
     virtual ~PowerMonitor() = default;
 

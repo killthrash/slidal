@@ -70,6 +70,16 @@ std::uint64_t FlacDecoder::read_f32(float *destination, std::uint64_t frames)
     return drflac_read_pcm_frames_f32(flac_, frames, destination);
 }
 
+unsigned FlacDecoder::pcm_bits() const
+{
+    return flac_ ? flac_->bitsPerSample : 0;
+}
+
+std::uint64_t FlacDecoder::read_s32(std::int32_t *destination, std::uint64_t frames)
+{
+    return drflac_read_pcm_frames_s32(flac_, frames, destination);
+}
+
 bool FlacDecoder::seek_frame(std::uint64_t frame)
 {
     if (!flac_)

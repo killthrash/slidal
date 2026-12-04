@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstddef>
 #include <cstring>
 
 namespace slidal::audio
@@ -14,7 +15,7 @@ class AudioRingBuffer
   public:
     bool init(ma_format format, ma_uint32 channels, ma_uint32 capacity, void *storage = nullptr)
     {
-        channels_ = channels;
+        frame_bytes_ = ma_get_bytes_per_frame(format, channels);
         return ma_pcm_rb_init(format, channels, capacity, storage, nullptr, &rb_) == MA_SUCCESS;
     }
 
@@ -55,7 +56,7 @@ class AudioRingBuffer
         return false;
     }
 
-    std::size_t read(float *out, std::size_t frame_count)
+    std::size_t read(void *out, std::size_t frame_count)
     {
         std::size_t filled = 0;
         while (filled < frame_count) {
@@ -63,15 +64,15 @@ class AudioRingBuffer
             void *src = nullptr;
             if (ma_pcm_rb_acquire_read(&rb_, &want, &src) != MA_SUCCESS || want == 0)
                 break;
-            std::memcpy(out + filled * channels_, src,
-                        static_cast<std::size_t>(want) * channels_ * sizeof(float));
+            std::memcpy(static_cast<std::byte *>(out) + filled * frame_bytes_, src,
+                        static_cast<std::size_t>(want) * frame_bytes_);
             ma_pcm_rb_commit_read(&rb_, want);
             filled += want;
         }
         return filled;
     }
 
-    void push(const float *frames, std::size_t count)
+    void push(const void *frames, std::size_t count)
     {
         std::size_t written = 0;
         while (written < count) {
@@ -79,8 +80,8 @@ class AudioRingBuffer
             void *dst = nullptr;
             if (ma_pcm_rb_acquire_write(&rb_, &want, &dst) != MA_SUCCESS || want == 0)
                 break;
-            std::memcpy(dst, frames + written * channels_,
-                        static_cast<std::size_t>(want) * channels_ * sizeof(float));
+            std::memcpy(dst, static_cast<const std::byte *>(frames) + written * frame_bytes_,
+                        static_cast<std::size_t>(want) * frame_bytes_);
             ma_pcm_rb_commit_write(&rb_, want);
             written += want;
         }
@@ -90,7 +91,7 @@ class AudioRingBuffer
 
   private:
     ma_pcm_rb rb_;
-    ma_uint32 channels_{2};
+    ma_uint32 frame_bytes_{0};
     std::atomic<std::uint64_t> flush_generation_{0};
     std::uint64_t last_seen_flush_gen_{0};
     std::atomic<std::uint64_t> flush_observed_gen_{0};
