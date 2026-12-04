@@ -6,7 +6,7 @@ namespace slidal::tidal
 {
 struct FeedActivity {
     std::string id, target, title, description, album_type, artists, timestamp, artwork;
-    bool mix{}, unread{};
+    bool mix{}, inbox{}, unread{};
 };
 
 struct ActivityPageData {

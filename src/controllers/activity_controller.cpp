@@ -76,7 +76,7 @@ void ActivityController::load(bool inbox)
             }
             if (page.cursor.empty()) {
                 std::erase_if(entries_, [&](const auto &entry) {
-                    return entry.second.mix == inbox && !state.seen.contains(entry.first);
+                    return entry.second.inbox == inbox && !state.seen.contains(entry.first);
                 });
             }
             publish();

@@ -22,20 +22,24 @@ std::optional<ActivityPageData> parse_page(simdjson::dom::element root, bool inb
             continue;
         auto details = json::field(*attrs, "activityDetails");
         auto media = json::field(*subject, "attributes");
-        if (!details || !media || json::str(*details, "activityType") !=
-            (inbox ? "HISTORY_MIX_READY" : "ALBUM_RELEASED"))
+        if (!details || !media)
+            continue;
+        const auto activity_type = json::str(*details, "activityType");
+        const bool mix = activity_type == "HISTORY_MIX_READY";
+        if (!mix && activity_type != "ALBUM_RELEASED")
             continue;
         FeedActivity entry;
         entry.id = json::str(item, "id");
         entry.target = json::str(*subject, "id");
         entry.timestamp = json::str(*attrs, "lastAt");
         entry.unread = json::boolean(*attrs, "unread");
-        entry.mix = inbox;
+        entry.mix = mix;
+        entry.inbox = inbox;
         entry.artwork = cover_url(artwork_files(*subject, "coverArt", included), 96);
-        entry.title = inbox ? json::str(*media, "name", json::str(*details, "period"))
-                            : json::str(*media, "title");
+        entry.title = mix ? json::str(*media, "name", json::str(*details, "period"))
+                          : json::str(*media, "title");
         entry.description = json::str(*media, "description");
-        if (!inbox && entry.description.empty()) {
+        if (!mix && entry.description.empty()) {
             entry.album_type = json::str(*media, "albumType");
             for (const auto &artist : parse_artists(*subject, included)) {
                 if (artist.name.empty())
