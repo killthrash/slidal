@@ -1,0 +1,86 @@
+import { Theme } from "../../theme.slint";
+import { Icons } from "../../icons.slint";
+import { NotificationSeverity } from "../../enums/index.slint";
+import { Notifier } from "../../states/index.slint";
+import { IconButton } from "../primitives/icon-button.slint";
+
+export component NotificationBar inherits Rectangle {
+    in property <length> available-width;
+    out property <length> slide-offset;
+
+    private property <NotificationSeverity> severity: Notifier.severity;
+    private property <string> severity-label: root.severity == NotificationSeverity.success ? @tr("Success")
+        : root.severity == NotificationSeverity.warning ? @tr("Warning")
+        : root.severity == NotificationSeverity.error ? @tr("Error")
+        : @tr("Information");
+
+    width: Math.min(content.preferred-width, root.available-width);
+    height: Math.max(Theme.control-xl, content.preferred-height);
+    border-radius: Theme.radius-xl;
+    background: Theme.panel-bg;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-color: Theme.shadow-color;
+    drop-shadow-blur: Theme.elevation-md-blur;
+    drop-shadow-offset-y: Theme.elevation-md-offset-y;
+
+    visible: Notifier.visible || root.opacity > 0;
+
+    states [
+        hidden when !Notifier.visible: {
+            opacity: 0;
+            slide-offset: Theme.spacing-sm + Theme.spacing-xs;
+        }
+        shown when Notifier.visible: {
+            opacity: 1;
+            slide-offset: 0px;
+            in { animate opacity, slide-offset { duration: Theme.duration-fast; easing: ease-out; } }
+            out { animate opacity, slide-offset { duration: Theme.duration-normal; easing: ease-in; } }
+        }
+    ]
+
+    TouchArea { enabled: Notifier.visible; }
+
+    content := HorizontalLayout {
+        padding-left: Theme.spacing-md;
+        padding-right: Theme.spacing-sm;
+        padding-top: Theme.spacing-sm;
+        padding-bottom: Theme.spacing-sm;
+        spacing: Theme.spacing-sm;
+        cross-axis-alignment: center;
+
+        Path {
+            width: Theme.icon-sm;
+            height: Theme.icon-sm;
+            viewbox-width: 640;
+            viewbox-height: 640;
+            commands: root.severity == NotificationSeverity.success ? Icons.check
+                : root.severity == NotificationSeverity.warning ? Icons.warning
+                : root.severity == NotificationSeverity.error ? Icons.cancel
+                : Icons.circle-info;
+            fill: root.severity == NotificationSeverity.success ? Theme.success
+                : root.severity == NotificationSeverity.warning ? Theme.warning
+                : root.severity == NotificationSeverity.error ? Theme.danger-bright
+                : Theme.text-secondary;
+        }
+
+        Text {
+            text: Notifier.message;
+            font-size: Theme.small-size;
+            color: Theme.text-primary;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            wrap: word-wrap;
+            accessible-label: @tr("{0}: {1}", root.severity-label, self.text);
+            accessible-live-region: root.severity == NotificationSeverity.error ? assertive : polite;
+        }
+
+        IconButton {
+            icon-commands: Icons.cancel;
+            icon-viewbox: 640;
+            label: @tr("Dismiss notification");
+            is-disabled: !Notifier.visible;
+            clicked => { Notifier.dismiss(); }
+        }
+    }
+}

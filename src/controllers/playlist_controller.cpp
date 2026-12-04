@@ -334,7 +334,7 @@ void PlaylistController::create_playlist(std::string name, std::string descripti
                     finish_create(created_id, folder_id);
                 },
                 [this, created_id, folder_id](tidal::Error) {
-                    window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_playlist_created_but_the_cover_could_not_be_uploaded());
+                    window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_playlist_created_but_the_cover_could_not_be_uploaded(), NotificationSeverity::Warning);
                     finish_create(created_id, folder_id);
                 });
         },
@@ -517,12 +517,12 @@ void PlaylistController::delete_folder_now(const std::string &folder_id,
         refresh_views();
         if (std::string_view{window_->global<LibraryFolderView>().get_folder_id()} == folder_id)
             window_->global<Navigation>().invoke_open_library(LibrarySection::Playlists);
-        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_folder_deleted());
+        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_folder_deleted(), NotificationSeverity::Success);
     };
 
     if (!contents->playlists.empty()) {
         window_->global<Notifier>().invoke_show(
-            window_->global<UiMessages>().invoke_cannot_delete_playlists_inside());
+            window_->global<UiMessages>().invoke_cannot_delete_playlists_inside(), NotificationSeverity::Warning);
         return;
     }
 
@@ -704,11 +704,11 @@ void PlaylistController::add_track_to_playlist(std::string playlist_id, int trac
             }
 
             if (result.not_found) {
-                window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_track_unavailable());
+                window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_track_unavailable(), NotificationSeverity::Warning);
                 return;
             }
 
-            window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_added_to_playlist());
+            window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_added_to_playlist(), NotificationSeverity::Success);
             library_.reload_items(playlist_id);
             library_pages_.refresh_current();
         },
@@ -748,7 +748,7 @@ void PlaylistController::copy_playlist(std::string source_id, std::string target
 {
     if (source_id == target_id) {
         window_->global<Notifier>().invoke_show(
-            window_->global<UiMessages>().invoke_pick_a_different_playlist());
+            window_->global<UiMessages>().invoke_pick_a_different_playlist(), NotificationSeverity::Warning);
         return;
     }
 
@@ -764,7 +764,7 @@ void PlaylistController::prepare_playlist_copy(std::string target_id, std::uint6
                                                std::shared_ptr<ItemRefs> refs)
 {
     if (refs->empty()) {
-        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_nothing_to_copy());
+        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_nothing_to_copy(), NotificationSeverity::Informational);
         return;
     }
 
@@ -876,7 +876,7 @@ void PlaylistController::post_playlist_copy_batch(
                 library_.reload_items(target_id);
                 library_pages_.refresh_current();
                 window_->global<Notifier>().invoke_show(
-                    window_->global<UiMessages>().invoke_playlist_tracks_copied());
+                    window_->global<UiMessages>().invoke_playlist_tracks_copied(), NotificationSeverity::Success);
             }
         },
         [this](tidal::Error error) { notify_failure(error, window_->global<UiMessages>().invoke_could_not_copy_tracks()); });
@@ -1146,7 +1146,7 @@ void PlaylistController::revoke_invite()
             dialog.set_link(slint::SharedString{});
             dialog.set_expires_text(slint::SharedString{});
             window_->global<Notifier>().invoke_show(
-                window_->global<UiMessages>().invoke_invite_link_revoked());
+                window_->global<UiMessages>().invoke_invite_link_revoked(), NotificationSeverity::Success);
         },
         [this](tidal::Error error) {
             auto &dialog = window_->global<InviteDialog>();
@@ -1207,7 +1207,7 @@ void PlaylistController::join_with_code(std::string code)
                     dialog.set_visible(false);
                     dialog.set_code(slint::SharedString{});
                     window_->global<Notifier>().invoke_show(
-                        window_->global<UiMessages>().invoke_joined_playlist());
+                        window_->global<UiMessages>().invoke_joined_playlist(), NotificationSeverity::Success);
                     refresh_views();
                     window_->global<Navigation>().invoke_open_playlist(
                         slint::SharedString{playlist_id});
@@ -1262,7 +1262,7 @@ void PlaylistController::edit_playlist(std::string playlist_id, bool was_public,
             const bool now_public = playlist.access_type == "PUBLIC";
             if (now_public != was_public)
                 window_->global<Notifier>().invoke_show(now_public ? window_->global<UiMessages>().invoke_playlist_is_now_public()
-                               : window_->global<UiMessages>().invoke_playlist_is_now_unlisted());
+                               : window_->global<UiMessages>().invoke_playlist_is_now_unlisted(), NotificationSeverity::Success);
 
             const std::string edited_id = playlist.id;
             const auto finish = [this, edited_id] {
@@ -1316,7 +1316,7 @@ void PlaylistController::fail_folder_editor(slint::SharedString fallback,
 
 void PlaylistController::notify_failure(const tidal::Error &error, slint::SharedString fallback)
 {
-    window_->global<Notifier>().invoke_show(ui_error(window_, error.message, fallback));
+    window_->global<Notifier>().invoke_show(ui_error(window_, error.message, fallback), NotificationSeverity::Error);
 }
 
 } // namespace slidal

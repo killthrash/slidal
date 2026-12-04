@@ -422,7 +422,7 @@ void LibraryController::fetch_card_songs(
             if (generation != card_songs_generation_)
                 return;
             window_->global<Notifier>().invoke_show(
-                window_->global<UiMessages>().invoke_could_not_load_playlist());
+                window_->global<UiMessages>().invoke_could_not_load_playlist(), NotificationSeverity::Error);
             on_ready(std::make_shared<slint::VectorModel<Song>>(std::vector<Song>{}));
         });
 }

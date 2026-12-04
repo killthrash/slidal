@@ -1192,7 +1192,7 @@ void PlayerController::handle_playback_failure(slint::SharedString reason, bool 
         player.set_quality_label(slint::SharedString{});
         player.set_error(message);
     }
-    window_->global<Notifier>().invoke_show(message);
+    window_->global<Notifier>().invoke_show(message, NotificationSeverity::Error);
 
     if (advance)
         begin_track_from_queue_front();
@@ -1919,7 +1919,7 @@ void PlayerController::end_video(std::string_view error_message)
     player.set_quality_label(slint::SharedString{});
     if (!error_message.empty()) {
         player.set_video_error(slint::SharedString{error_message});
-        window_->global<Notifier>().invoke_show(slint::SharedString{error_message});
+        window_->global<Notifier>().invoke_show(slint::SharedString{error_message}, NotificationSeverity::Error);
     } else if (was_active) {
         auto &navigation = window_->global<Navigation>();
         if (navigation.get_page() == NavPage::Video && navigation.get_can_go_back())

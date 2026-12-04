@@ -37,8 +37,8 @@ import {
     ArtistBioDialogView,
 } from "components/overlays/artist-bio-dialog.slint";
 import {
-    NotificationToast,
-} from "components/overlays/notification-toast.slint";
+    NotificationBar,
+} from "components/overlays/notification-bar.slint";
 import { LoginOverlay } from "components/overlays/login-overlay.slint";
 import { PlaylistPage } from "pages/playlist-page.slint";
 import { MusicPage } from "pages/music-page.slint";
@@ -758,9 +758,10 @@ export component AppWindow inherits Window {
         max-y: parent.height - Theme.spacing-sm;
     }
 
-    notification-toast := NotificationToast {
-        x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - 104px;
+    if !(root.video-mode && Player.video-chrome-hidden): NotificationBar {
+        available-width: dock.width;
+        x: dock.absolute-position.x + (dock.width - self.width) / 2;
+        y: dock.absolute-position.y - self.height - Theme.spacing-sm + self.slide-offset;
     }
 
     playlist-editor-dialog := PlaylistEditorDialog { }

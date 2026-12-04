@@ -1,24 +1,26 @@
+import { NotificationSeverity } from "../enums/index.slint";
+
 export global Notifier {
     out property <string> message;
     out property <bool> visible: false;
-    out property <int> trigger;
+    out property <NotificationSeverity> severity;
 
-    public function show(msg: string) {
+    public function show(msg: string, level: NotificationSeverity) {
         message = msg;
+        severity = level;
         visible = true;
-        trigger += 1;
     }
 
     public function cover-cache-cleared(files: int, megabytes: string) {
         if (files == 0) {
-            show(@tr("Cover cache is already empty"));
+            show(@tr("Cover cache is already empty"), NotificationSeverity.informational);
         } else {
-            show(@tr("Removed {n} cover ({0} MB)" | "Removed {n} covers ({0} MB)" % files, megabytes));
+            show(@tr("Removed {n} cover ({0} MB)" | "Removed {n} covers ({0} MB)" % files, megabytes), NotificationSeverity.success);
         }
     }
 
     public function tracks-added-to-queue(count: int) {
-        show(@tr("{n} track added to queue" | "{n} tracks added to queue" % count));
+        show(@tr("{n} track added to queue" | "{n} tracks added to queue" % count), NotificationSeverity.success);
     }
 
     public function dismiss() {

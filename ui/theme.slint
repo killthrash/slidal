@@ -57,6 +57,8 @@ export global Theme {
     out property <color> accent-dim:            root.current.accent-dim;
     out property <color> danger:                root.current.danger;
     out property <color> danger-bright:         root.current.danger-bright;
+    out property <color> success: root.kind == linen-light || root.kind == cobalt-light ? #197247 : #62d7ab;
+    out property <color> warning: root.kind == linen-light || root.kind == cobalt-light ? #864600 : #e7c06d;
 
     out property <[color]> musical-key-colors:
         root.kind == linen-light || root.kind == cobalt-light

@@ -349,7 +349,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                     }
                     return slint::SharedString{};
                 }();
-                window_->global<Notifier>().invoke_show(message);
+                window_->global<Notifier>().invoke_show(message, NotificationSeverity::Error);
             });
         });
 
@@ -510,7 +510,7 @@ AppWindowController::AppWindowController(slint::ComponentHandle<AppWindow> windo
                     tidal::parse_track,
                     [this](tidal::Track track) { player_.play_track(std::move(track)); },
                     [this](tidal::Error) {
-                        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_could_not_load_track());
+                        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_could_not_load_track(), NotificationSeverity::Error);
                     });
             }
             break;
@@ -764,13 +764,13 @@ void AppWindowController::restore_session()
             case tidal::SessionRestore::missing:
                 break;
             case tidal::SessionRestore::keychain_failed:
-                notifier.invoke_show(messages.invoke_keychain_read_failed());
+                notifier.invoke_show(messages.invoke_keychain_read_failed(), NotificationSeverity::Error);
                 break;
             case tidal::SessionRestore::expired:
-                notifier.invoke_show(messages.invoke_session_expired());
+                notifier.invoke_show(messages.invoke_session_expired(), NotificationSeverity::Warning);
                 break;
             case tidal::SessionRestore::unreachable:
-                notifier.invoke_show(messages.invoke_tidal_unreachable());
+                notifier.invoke_show(messages.invoke_tidal_unreachable(), NotificationSeverity::Error);
                 break;
             }
         });
@@ -787,7 +787,7 @@ void AppWindowController::sign_in()
         return;
 
     if (!webview::runtime_version()) {
-        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_webview_runtime_missing("https://go.microsoft.com/fwlink/?LinkId=2124703"));
+        window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_webview_runtime_missing("https://go.microsoft.com/fwlink/?LinkId=2124703"), NotificationSeverity::Error);
         return;
     }
 
@@ -822,7 +822,7 @@ void AppWindowController::sign_in()
                                                   (*window)->set_login_result_visible(true);
                                                   if (!authenticated && !error.empty())
                                                       (*window)->global<Notifier>().invoke_show(ui_error(
-                                                          *window, error, (*window)->global<UiMessages>().invoke_sign_in_failed()));
+                                                          *window, error, (*window)->global<UiMessages>().invoke_sign_in_failed()), NotificationSeverity::Error);
                                               }
                                               if (authenticated) {
                                                   library_.refresh();
@@ -909,13 +909,13 @@ void AppWindowController::open_profile()
         tidal::routes::me_user(), {{"include", "artist"}}, parse_artist_id,
         [this](std::string artist_id) {
             if (artist_id.empty()) {
-                window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_this_account_has_no_artist_profile());
+                window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_this_account_has_no_artist_profile(), NotificationSeverity::Informational);
                 return;
             }
             open_entry({NavEntry::Artist, artist_id}, true);
         },
         [this](const tidal::Error &) {
-            window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_could_not_open_artist_profile());
+            window_->global<Notifier>().invoke_show(window_->global<UiMessages>().invoke_could_not_open_artist_profile(), NotificationSeverity::Error);
         });
 }
 
@@ -942,7 +942,7 @@ void AppWindowController::toggle_favorite(tidal::fav_kind kind, std::string id)
 void AppWindowController::notify_favorite_error(const tidal::Error &error)
 {
     window_->global<Notifier>().invoke_show(ui_error(window_, error.message,
-                         window_->global<UiMessages>().invoke_could_not_update_favorites()));
+                         window_->global<UiMessages>().invoke_could_not_update_favorites()), NotificationSeverity::Error);
 }
 
 void AppWindowController::dismiss_search()

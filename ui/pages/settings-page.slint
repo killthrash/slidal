@@ -16,6 +16,7 @@ import {
     VideoQuality,
     ConfirmAction,
     NormalizationMode,
+    NotificationSeverity,
 } from "../enums/index.slint";
 import {
     Layout,
@@ -427,7 +428,7 @@ export component SettingsPage inherits PageSurface {
                     icon-viewbox: 640;
                     chosen => {
                         if (!Platform.open-url("https://github.com/szaaamerik/slidal/issues/new/choose")) {
-                            Notifier.show(@tr("Couldn't open the link in your browser."));
+                            Notifier.show(@tr("Couldn't open the link in your browser."), NotificationSeverity.error);
                         }
                     }
                 }
@@ -454,7 +455,7 @@ export component SettingsPage inherits PageSurface {
                     icon-viewbox: 640;
                     chosen => {
                         if (!Platform.open-url("https://tidal.com/privacy")) {
-                            Notifier.show(@tr("Could not open the TIDAL Privacy Notice"));
+                            Notifier.show(@tr("Could not open the TIDAL Privacy Notice"), NotificationSeverity.error);
                         }
                     }
                 }
@@ -466,7 +467,7 @@ export component SettingsPage inherits PageSurface {
                     icon-viewbox: 640;
                     chosen => {
                         if (!Platform.open-url("https://tidal.com/terms")) {
-                            Notifier.show(@tr("Could not open the TIDAL Terms & Conditions"));
+                            Notifier.show(@tr("Could not open the TIDAL Terms & Conditions"), NotificationSeverity.error);
                         }
                     }
                 }

@@ -1463,3 +1463,21 @@ msgstr "Zapisane wyjście audio jest niedostępne. Używane jest urządzenie dom
 
 msgid "No other audio outputs found."
 msgstr "Nie znaleziono innych wyjść audio."
+
+msgid "Success"
+msgstr "Sukces"
+
+msgid "Warning"
+msgstr "Ostrzeżenie"
+
+msgid "Error"
+msgstr "Błąd"
+
+msgid "Information"
+msgstr "Informacja"
+
+msgid "{0}: {1}"
+msgstr "{0}: {1}"
+
+msgid "Dismiss notification"
+msgstr "Zamknij powiadomienie"
