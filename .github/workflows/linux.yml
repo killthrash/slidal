@@ -33,11 +33,11 @@ jobs:
         run: |
           build_version="$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
           release_build=OFF
-          package_version="0.0.0~dev.$build_version"
+          package_version="0.0.0~nightly.$build_version"
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            package_version=${GITHUB_REF_NAME#v}
             if [[ "$GITHUB_REF_NAME" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]]; then
-              build_version=$package_version
+              build_version=${GITHUB_REF_NAME#v}
+              package_version=$build_version
               release_build=ON
             fi
           fi
@@ -45,7 +45,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 \
             "-DSLIDAL_BUILD_VERSION=$build_version" "-DSLIDAL_RELEASE_BUILD=$release_build"
-          cmake --build build
+          cmake --build build -j 1
       - name: Package DEB and AppImage
         if: github.event_name != 'pull_request'
         env:
@@ -56,7 +56,8 @@ jobs:
             --output "$RUNNER_TEMP/appimagetool"
           echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $RUNNER_TEMP/appimagetool" | sha256sum --check
           chmod +x "$RUNNER_TEMP/appimagetool"
-          cpack --config build/CPackConfig.cmake -G DEB -B dist -D "CPACK_DEBIAN_PACKAGE_VERSION=$PACKAGE_VERSION"
+          deb_version=${PACKAGE_VERSION/-/\~}
+          cpack --config build/CPackConfig.cmake -G DEB -B dist -D "CPACK_DEBIAN_PACKAGE_VERSION=$deb_version"
           bash platform/linux/package-appimage.sh build "dist/Slidal-$PACKAGE_VERSION-x86_64.AppImage" "$RUNNER_TEMP/appimagetool"
       - name: Verify DEB and AppImage runtime dependencies
         if: github.event_name != 'pull_request'
@@ -132,6 +133,12 @@ jobs:
             echo "::warning::Could not apply MemoryHigh to the Flatpak build."
           fi
           id=io.github.szaaamerik.slidal
+          bundle=Slidal-x86_64.flatpak
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=${GITHUB_REF_NAME#v}
+            sed -i "/-DSLIDAL_UI_COMPILATION_UNITS=8/a\        -DSLIDAL_BUILD_VERSION=$version -DSLIDAL_RELEASE_BUILD=ON" "platform/linux/$id.yml"
+            bundle="Slidal-$version-x86_64.flatpak"
+          fi
           mkdir -p dist build
           "${scope[@]}" flatpak-builder --user --install-deps-from=flathub --disable-rofiles-fuse \
             --default-branch=stable --repo=build/repo --jobs=1 build/flatpak "platform/linux/$id.yml" || {
@@ -143,11 +150,11 @@ jobs:
               exit "$status"
             }
           flatpak build-bundle --runtime-repo=https://flathub.org/repo/flathub.flatpakrepo \
-            build/repo dist/Slidal-x86_64.flatpak "$id" stable
+            build/repo "dist/$bundle" "$id" stable
       - name: Verify Flatpak runtime dependencies
         run: |
           id=io.github.szaaamerik.slidal
-          flatpak install --user --noninteractive --bundle dist/Slidal-x86_64.flatpak
+          flatpak install --user --noninteractive --bundle dist/*.flatpak
           flatpak run --user --env=LD_TRACE_LOADED_OBJECTS=1 "$id" > "$RUNNER_TEMP/flatpak-dependencies"
           cat "$RUNNER_TEMP/flatpak-dependencies"
           test -s "$RUNNER_TEMP/flatpak-dependencies"

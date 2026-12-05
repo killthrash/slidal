@@ -21,7 +21,7 @@
 
 Download Slidal for your platform, then open it and sign in with your TIDAL account. [Browse GitHub Releases](https://github.com/szaaamerik/slidal/releases).
 
-The [development prerelease](https://github.com/szaaamerik/slidal/releases/tag/development) contains the latest manually published Windows and Linux preview from `main`.
+Nightly builds are manually published from `main` for Windows and Linux. The three most recently published nightlies are available under tags such as `nightly-a1b2c3d` on [GitHub Releases](https://github.com/szaaamerik/slidal/releases).
 
 ### Windows specifics
 

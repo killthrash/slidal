@@ -1,7 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$BuildDirectory,
     [Parameter(Mandatory)][string]$Archive,
-    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+\.[0-9]+)?$')][string]$InstallerVersion,
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[0-9]+|-(dev|nightly)\.[0-9]+\.[0-9]+)?$')][string]$InstallerVersion,
     [string]$InstallerCompiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 )
 

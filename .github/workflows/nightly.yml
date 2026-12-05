@@ -1,10 +1,10 @@
-name: Development preview
+name: Nightly
 
 on:
   workflow_dispatch:
     inputs:
-      publish_preview:
-        description: Publish the Windows and Linux development prerelease from main
+      publish_nightly:
+        description: Publish a tagged Windows and Linux nightly from main
         type: boolean
         default: false
 
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: preview-${{ github.ref }}
+  group: nightly-${{ github.ref }}
 
 jobs:
   windows:
@@ -22,7 +22,7 @@ jobs:
     uses: ./.github/workflows/linux.yml
 
   publish:
-    if: inputs.publish_preview && github.ref == 'refs/heads/main'
+    if: inputs.publish_nightly && github.ref == 'refs/heads/main'
     needs: [windows, linux]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -41,7 +41,7 @@ jobs:
         with:
           name: windows-x64
           path: dist
-      - name: Publish development prerelease
+      - name: Publish nightly prerelease
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

@@ -113,7 +113,7 @@ jobs:
           $sccache = $env:SCCACHE_EXE.Replace('\', '/')
           $buildVersion = "$env:GITHUB_RUN_NUMBER.$env:GITHUB_RUN_ATTEMPT"
           $releaseBuild = 'OFF'
-          $packageVersion = "0.0.0-dev.$buildVersion"
+          $packageVersion = "0.0.0-nightly.$buildVersion"
           if ($env:GITHUB_REF_TYPE -eq 'tag') {
             $buildVersion = $env:GITHUB_REF_NAME.Substring(1)
             $releaseBuild = 'ON'
