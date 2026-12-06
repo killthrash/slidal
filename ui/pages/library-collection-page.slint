@@ -151,8 +151,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-commands: Icons.playlists;
                                 icon-viewbox: 640;
                                 clicked => {
-                                    folder-more-popup.close();
                                     root.create-playlist();
+                                    folder-more-popup.close();
                                 }
                             }
 
@@ -161,8 +161,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-commands: Icons.edit;
                                 icon-viewbox: 640;
                                 clicked => {
-                                    folder-more-popup.close();
                                     root.rename-folder(root.page-folder-id, root.page-title);
+                                    folder-more-popup.close();
                                 }
                             }
 
@@ -172,8 +172,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-viewbox: 640;
                                 danger: true;
                                 clicked => {
-                                    folder-more-popup.close();
                                     root.delete-folder(root.page-folder-id);
+                                    folder-more-popup.close();
                                 }
                             }
                         }
@@ -214,8 +214,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-commands: Icons.playlists;
                                 icon-viewbox: 640;
                                 clicked => {
-                                    create-popup.close();
                                     root.create-playlist();
+                                    create-popup.close();
                                 }
                             }
 
@@ -224,8 +224,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-commands: Icons.folder;
                                 icon-viewbox: 640;
                                 clicked => {
-                                    create-popup.close();
                                     root.create-folder();
+                                    create-popup.close();
                                 }
                             }
 
@@ -234,8 +234,8 @@ export component LibraryCollectionPage inherits PageSurface {
                                 icon-commands: Icons.user-circle;
                                 icon-viewbox: 512;
                                 clicked => {
-                                    create-popup.close();
                                     root.join-requested();
+                                    create-popup.close();
                                 }
                             }
                         }
