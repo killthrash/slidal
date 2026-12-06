@@ -9,13 +9,13 @@
   </div>
   <p>
     <a href="LICENSES/GPL-3.0-or-later.txt"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
-    <a href="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml"><img src="https://github.com/szaaamerik/slidal/actions/workflows/reuse.yml/badge.svg?branch=main" alt="Pull request CI"></a>
+    <a href="https://api.reuse.software/info/github.com/szaaamerik/slidal"><img src="https://api.reuse.software/badge/github.com/szaaamerik/slidal" alt="REUSE status"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/downloads/szaaamerik/slidal/total" alt="Downloads across all releases"></a>
     <a href="https://github.com/szaaamerik/slidal/releases"><img src="https://img.shields.io/github/v/release/szaaamerik/slidal?display_name=tag&include_prereleases&sort=semver&label=release" alt="Latest release"></a>
   </p>
 </div>
 
-<img alt="slidal-double-theme-preview" src="https://github.com/user-attachments/assets/c0b7b559-08f7-4ab4-9add-537c5874a88c" />
+![Slidal in dark and light themes, showing My Daily Discovery and the lyrics panel](resources/slidal-preview.png)
 
 ## Getting started
 
