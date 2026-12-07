@@ -34,7 +34,7 @@ export component AlbumPage inherits PageSurface {
         ? (AlbumView.album-type == "SINGLE" ? @tr("Single") : (AlbumView.album-type == "EP" ? @tr("EP") : AlbumView.album-type))
         : "";
 
-    ScrollPage {
+    page-scroll := ScrollPage {
         bottom-inset: Layout.page-bottom-inset;
 
         DetailHeader {
@@ -157,6 +157,8 @@ export component AlbumPage inherits PageSurface {
             embedded: true;
             songs: AlbumView.songs;
             current-track-id: Player.current-track.id;
+            linked-track-id: AlbumView.linked-track-id;
+            reveal-linked-row(window-y) => { page-scroll.reveal-y(window-y); }
             is-playing: Player.is-playing;
             show-covers: false;
             show-album: false;

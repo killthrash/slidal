@@ -9,6 +9,7 @@ export component SearchHost inherits Rectangle {
     height: 100%;
 
     callback search-requested(string);
+    callback open-share-link(string) -> bool;
     callback search-cleared();
     callback search-hit(MediaKind, string);
     callback search-history-deleted(string, string);
@@ -99,6 +100,9 @@ export component SearchHost inherits Rectangle {
     }
 
     function activate-search() {
+        if root.handle-share-link() {
+            return;
+        }
         if keynav
             && SearchView.query == ""
             && SearchView.active-index >= 0
@@ -143,6 +147,15 @@ export component SearchHost inherits Rectangle {
     function open-results() {
         root.dismiss();
         Navigation.open-search-results(bar.text);
+    }
+
+    function handle-share-link() -> bool {
+        if !root.open-share-link(bar.text) {
+            return false;
+        }
+        bar.text = "";
+        root.dismiss();
+        return true;
     }
 
     search-debounce := Timer {

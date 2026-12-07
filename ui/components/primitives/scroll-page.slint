@@ -4,7 +4,15 @@ import { ScrollArea } from "list-view.slint";
 export component ScrollPage inherits Rectangle {
     in property <length> bottom-inset: 0px;
 
-    ScrollArea {
+    public function reveal-y(window-y: length) {
+        let relative-y = window-y - root.absolute-position.y;
+        if relative-y < 0px || relative-y + Theme.control-lg > scroll.visible-height {
+            scroll.content-y = Math.clamp(scroll.content-y - relative-y + Theme.spacing-md,
+                Math.min(0px, scroll.visible-height - scroll.content-height), 0px);
+        }
+    }
+
+    scroll := ScrollArea {
         width: 100%;
         height: 100%;
 

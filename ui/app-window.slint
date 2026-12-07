@@ -227,6 +227,7 @@ export component AppWindow inherits Window {
     callback activate-section(SidebarSection);
     callback music-tab-selected(MusicTab);
     callback search-requested(string);
+    callback open-share-link(string) -> bool;
     callback search-cleared();
     callback search-hit(MediaKind, string);
     callback search-history-deleted(string, string);
@@ -710,6 +711,7 @@ export component AppWindow inherits Window {
 
         search-host := SearchHost {
             search-requested(query) => { root.search-requested(query); }
+            open-share-link(query) => { return root.open-share-link(query); }
             search-cleared => { root.search-cleared(); }
             search-hit(kind, id) => { root.search-hit(kind, id); }
             search-history-deleted(id, query) => { root.search-history-deleted(id, query); }

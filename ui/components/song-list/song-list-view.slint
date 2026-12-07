@@ -16,6 +16,7 @@ export component SongListView inherits Rectangle {
     in property <[Song]> songs;
     in property <string> query: "";
     in property <int> current-track-id: -1;
+    in property <int> linked-track-id: 0;
     in property <bool> is-playing: false;
     in property <length> bottom-inset: 0px;
     in property <bool> show-covers: true;
@@ -33,6 +34,7 @@ export component SongListView inherits Rectangle {
     in property <bool> sort-ascending: true;
 
     callback play(int);
+    callback reveal-linked-row(length);
     callback toggle-favorite(int);
     callback open-artist(ArtistRef);
     callback open-album(int);
@@ -165,11 +167,20 @@ export component SongListView inherits Rectangle {
             }
 
             for song[i] in root.visible-songs: SongListRow {
+                private property <length> linked-y: self.is-linked ? self.absolute-position.y : 0px;
+                private property <bool> revealed: false;
+                changed linked-y => {
+                    if self.is-linked && !self.revealed && self.linked-y != 0px {
+                        self.revealed = true;
+                        root.reveal-linked-row(self.linked-y);
+                    }
+                }
                 song: song;
                 source-index: root.source-index(i);
                 number: root.row-number(song, self.source-index);
                 alternate: Math.mod(i, 2) == 1;
                 is-current: song.track.id == root.current-track-id;
+                is-linked: root.linked-track-id > 0 && song.track.id == root.linked-track-id;
                 is-playing: root.is-playing;
                 shows-cover: root.show-covers;
                 shows-album: root.album-visible;

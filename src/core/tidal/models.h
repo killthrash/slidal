@@ -167,6 +167,8 @@ struct MediaCard {
     std::string owner_id;
 };
 
+[[nodiscard]] std::optional<MediaCard> parse_media_card(simdjson::dom::element root);
+
 struct SearchHistoryEntry {
     std::string id;
     std::string query;

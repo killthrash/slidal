@@ -67,6 +67,7 @@ class AppWindowController
         MusicTab tab{MusicTab::Home};
         LibrarySection section{LibrarySection::Tracks};
         std::string title{};
+        int linked_track_id{};
     };
 
     void restore_session();
@@ -80,6 +81,7 @@ class AppWindowController
     void open_profile();
     void sign_out();
     void dismiss_search();
+    bool open_share_link(std::string_view text);
     void play_video_and_open(std::string id);
     void open_entry(const NavEntry &entry, bool push,
                     std::optional<NavTransition> forced_transition = std::nullopt);
@@ -117,6 +119,7 @@ class AppWindowController
     SettingsController settings_;
     std::vector<NavEntry> history_;
     int history_cursor_{-1};
+    std::uint64_t share_link_generation_{};
 };
 
 } // namespace slidal

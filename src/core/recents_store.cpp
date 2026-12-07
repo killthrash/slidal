@@ -27,6 +27,8 @@ std::string kind_name(tidal::MediaCardKind kind)
         return "artist";
     case tidal::MediaCardKind::playlist:
         return "playlist";
+    case tidal::MediaCardKind::mix:
+        return "mix";
     case tidal::MediaCardKind::video:
         return "video";
     case tidal::MediaCardKind::track:
@@ -44,6 +46,8 @@ std::optional<tidal::MediaCardKind> kind_from_name(std::string_view name)
         return tidal::MediaCardKind::artist;
     if (name == "playlist")
         return tidal::MediaCardKind::playlist;
+    if (name == "mix")
+        return tidal::MediaCardKind::mix;
     if (name == "video")
         return tidal::MediaCardKind::video;
     if (name == "track")

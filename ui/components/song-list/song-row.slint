@@ -16,6 +16,7 @@ export component SongRow inherits Clickable {
     in property <Song> song;
     in property <int> number: 1;
     in property <bool> is-current: false;
+    in property <bool> is-linked: false;
     in property <bool> is-playing: false;
     in property <bool> alternate: false;
     in property <bool> show-covers: true;
@@ -61,7 +62,7 @@ export component SongRow inherits Clickable {
     border-color: root.has-focus ? Theme.accent-dim : transparent;
     background: root.has-hover
         ? Theme.hover-bg
-        : root.is-current
+        : root.is-current || root.is-linked
         ? Theme.selected-bg-dim
         : (root.alternate ? Theme.row-alt-bg : transparent);
     animate background { duration: Theme.duration-fast; }

@@ -8,6 +8,7 @@ export component SongListRow inherits VerticalLayout {
     in property <int> source-index;
     in property <int> number: 1;
     in property <bool> is-current: false;
+    in property <bool> is-linked: false;
     in property <bool> is-playing: false;
     in property <bool> alternate: false;
     in property <bool> shows-cover: true;
@@ -51,6 +52,7 @@ export component SongListRow inherits VerticalLayout {
         number: root.number;
         alternate: root.alternate;
         is-current: root.is-current;
+        is-linked: root.is-linked;
         is-playing: root.is-playing;
         show-covers: root.shows-cover;
         show-album: root.shows-album;
