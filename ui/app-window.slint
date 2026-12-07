@@ -328,6 +328,7 @@ export component AppWindow inherits Window {
                     can-go-back: Navigation.can-go-back;
                     can-go-forward: Navigation.can-go-forward;
                     is-logged-in: root.is-logged-in;
+                    sidebar-collapsed: SidebarState.user-collapsed;
 
                     sidebar-toggled => {
                         root.sidebar-toggle-requested();

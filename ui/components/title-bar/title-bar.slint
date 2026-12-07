@@ -10,6 +10,7 @@ export component TitleBar inherits Rectangle {
     in property <bool> can-go-back: false;
     in property <bool> can-go-forward: false;
     in property <bool> is-logged-in: false;
+    in property <bool> sidebar-collapsed: false;
 
     callback sidebar-toggled();
     callback back();
@@ -37,9 +38,10 @@ export component TitleBar inherits Rectangle {
             spacing: Theme.spacing-sm;
 
             IconButton {
-                label: @tr("Toggle sidebar");
-                icon-commands: Icons.sidebar-collapse;
-                icon-viewbox: 640;
+                label: root.sidebar-collapsed ? @tr("Expand sidebar") : @tr("Collapse sidebar");
+                icon-commands: root.sidebar-collapsed ? Icons.sidebar-expand : Icons.sidebar-collapse;
+                icon-viewbox: 24;
+                icon-fill-rule: evenodd;
                 radius: Theme.radius-l;
                 clicked => { root.sidebar-toggled(); }
             }
