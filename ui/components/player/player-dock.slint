@@ -235,6 +235,14 @@ export component PlayerDock inherits Rectangle {
                 }
             }
 
+            audio-output-button := IconButton {
+                compact: true;
+                icon-commands: Icons.audio-output;
+                icon-viewbox: 24;
+                label: @tr("Audio output");
+                clicked => { root.audio-output-requested(); }
+            }
+
             volume-button := IconButton {
                 compact: true;
                 icon-commands: Player.is-muted ? Icons.volume-muted : Icons.volume;
@@ -275,7 +283,7 @@ export component PlayerDock inherits Rectangle {
         width: Math.min(root.width, actions.preferred-width);
         height: actions.preferred-height;
         close-policy: PopupClosePolicy.close-on-click-outside;
-        forward-focus: audio-output-item;
+        forward-focus: equalizer-item;
 
         PopupPanel {
             width: 100%;
@@ -306,14 +314,7 @@ export component PlayerDock inherits Rectangle {
                     text: Lyrics.visible ? @tr("Hide lyrics") : @tr("Show lyrics");
                     clicked => { root.lyrics-toggled(); playback-menu.close(); }
                 }
-                audio-output-item := MenuItem {
-                    fit-content: true;
-                    text: @tr("Audio output");
-                    icon-commands: Icons.audio-output;
-                    icon-viewbox: 24;
-                    clicked => { playback-menu.close(); root.audio-output-requested(); }
-                }
-                MenuItem {
+                equalizer-item := MenuItem {
                     fit-content: true;
                     text: @tr("Equalizer");
                     icon-commands: Icons.sliders;
